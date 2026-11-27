@@ -18,8 +18,8 @@
 
 
 import time
-from   typing import Optional
 import numpy as np
+from typing import Optional, Union, Tuple, Dict, Any
 
 from   pathlib import Path
 import os
@@ -702,6 +702,49 @@ class Frame(Geometry):
         """Fluent helper to create, attach, and return a RowFramer."""
         cfg = config if config is not None else FrameConfig(**kwargs)
         return RowFramer(self, row_ratios=ratios, padpc=padpc, config=cfg)
+
+
+    @classmethod
+    def resolve_frame_envelope(
+        cls,
+        parent: Any,
+        config: Optional[FrameConfig] = None,
+        visuals: Optional[Any] = None,
+        default_preset: Optional[Any] = None
+        ) -> Tuple[FrameConfig, Any]:
+        """
+        Unified 1-line layout and styling resolution for all Frame components.
+
+        Takes component_name automatically from `cls.__name__`.
+        1. Resolves Visuals: Explicit visuals -> Profile default preset -> Fallback Preset.
+        2. Resolves FrameConfig: Explicit config -> Parent-inherited config (theme/bounds).
+        """
+        from pyvisualiser.styles.profiles import ProfileManager
+        profile = ProfileManager.get_profile() if hasattr(ProfileManager, 'get_profile') else None
+
+        # 1. Resolve Style Dataclass (encapsulates all styling & ballistics)
+        if visuals is not None:
+            resolved_visuals = visuals
+        else:
+            profile_default = None
+            if profile and hasattr(profile, 'get_default_visuals'):
+                profile_default = profile.get_default_visuals(cls.__name__)
+            elif profile and hasattr(profile, 'defaults'):
+                profile_default = profile.defaults.get(cls.__name__)
+
+            resolved_visuals = profile_default if profile_default is not None else default_preset
+
+        # 2. Resolve Spatial Configuration (inheriting theme from parent if omitted)
+        if config is not None:
+            resolved_config = config
+        else:
+            # Automatic parent theme inheritance
+            theme_name = getattr(parent, 'theme', None)
+            if theme_name is None and profile:
+                theme_name = getattr(profile, 'default_theme', 'hifi')
+            resolved_config = FrameConfig(theme=theme_name or 'hifi')
+
+        return resolved_config, resolved_visuals
 
 #End of Frame class
 
