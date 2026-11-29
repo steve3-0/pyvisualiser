@@ -562,3 +562,98 @@ Constructors Modernization   Presets Separation            Ergonomics Dogfooding
 With `barsize_pc` unified into `BarStyle` and first-class dataclasses (`ImageStyle`, `TextStyle`) defined for artwork, typography, and progress widgets, all components now reflect a single architectural pattern.
 
 We are ready to proceed with **Sub-task 3.1.1 (MeterBallistics Integration & Decay Verification)**.
+
+
+29 Nov 26
+
+---
+
+# Updated Overall Phase & Task Plan
+
+```
+[Phase 1 & 2: Foundations & FrameConfig] ───────────────────► COMPLETED & COMMITTED
+[Phase 3: Ballistics Decoupling & Calibration] ─────────────► COMPLETED & COMMITTED
+[Phase 4: Dataclass API Harmonization] ─────────────────────► COMPLETED & COMMITTED
+[Phase 5: Preset Ecosystem & Profile Binding] ──────────────► COMPLETED & COMMITTED (Hero screens verified)
+                                      │
+                                      ▼
+[PHASE 6: PROFILE MANAGER RATIONALISATION & SNAPSHOT INGESTION]  <══ CURRENT FOCUS
+  ├── 6.1 Profile Manager & Theme Binding Harmonisation
+  ├── 6.2 `resolve_frame_envelope()` Deep Integration across Visualisers
+  └── 6.3 Recursive Audio & Media Snapshot Pumping (ScreenController ➔ Frames)
+                                      │
+                                      ▼
+[PHASE 7: THE MASTER PURGE & ARCHITECTURE HARDENING]
+  ├── 7.1 Remove dictionary unpacking in Outlines & Backgrounds
+  ├── 7.2 Remove loose *args and **kwargs in Frame & Framers
+  └── 7.3 Remove platform attribute snooping & clean up dead test files
+                                      │
+                                      ▼
+[PHASE 8: GLSL SHADER PIPELINE & TEMPLATE ENGINE]
+  ├── 8.1 Clean GLSL Preamble & Uniform Bridge
+  └── 8.2 Fragment Shader Boilerplate Prototyping Generator
+                                      │
+                                      ▼
+[PHASE 9: QA SUITE, SYSTEM INTEGRATION & THREE-TIER DOCUMENTATION]
+  ├── 9.1 Master Unified Test Runner (`run_tests.py` / pytest)
+  ├── 9.2 Headless Full-System Integration Test (Audio + Metadata + Render loop)
+  ├── 9.3 Three-Tier `docs/API_REFERENCE.md` (Tutorial -> Advanced -> Ref)
+  └── 9.4 Baseline Freeze & v2.1.0 Tagging
+                                      │
+                                      ▼
+[PHASE 10: REAL-TIME INTERACTIVE DESIGN TOOL (HUD)]
+  ├── 10.1 Zero-leak persistent texture HUD overlay pass
+  ├── 10.2 Dynamic parameter propagation engine
+  └── 10.3 Single-Key Python Preset Code Serializer ('S' key)
+```
+
+---
+
+# Handover Briefing & Continuation Prompt
+
+```markdown
+You are acting as an Elite Principal Software Architect and Lead Systems Engineer on the `pyvisualiser` project.
+
+## 1. Project Background & Context
+* **Repository:** `pyvisualiser` — a high-performance, GPU-accelerated audio visualization framework written in Python (ModernGL 5.8+ / Pygame 2.5+ / OpenGL Core 3.3).
+* **Dual Target Platforms:** Embedded Hi-Fi preamplifier console (Raspberry Pi 5 / Broadcom VideoCore VII KMS-DRM/Wayland on a 1280x400 ultrawide panel) and Desktop floating audio widget (macOS Cocoa/OpenGL Core 3.3).
+* **Current Status:** Phases 1 through 5 are fully complete and committed. Hero test cases (`python tests/run.py --hero`) run successfully with the new dataclass API. We are now advancing to **Phase 6: Profile Manager Rationalisation, `resolve_frame_envelope()` Deep Integration, and Audio/Media Snapshot Pumping.**
+
+---
+
+## 2. Core Architectural Design Decisions (The Invariants)
+
+1. **The 3-Tier Design Hierarchy:**
+   * **Profiles (`VisualiserProfile`):** Master environment contexts (e.g. `EmbeddedHiFiProfile`, `DesktopWidgetProfile`). They define hardware targets, active `ThemePalette`, global background settings, and a master mapping of component classes to default presets (`defaults: Dict[str, Any]`).
+   * **Presets (`BarPresets`, `VUAnalogPresets`, `SpectrumPresets`, etc.):** Self-contained, immutable static classes holding reusable material packages (`VUMeterStyle`, `SpectrumStyle`, `BarStyle`, `ImageStyle`, `TextStyle`, etc.).
+   * **Layout Frames (`Frame`, `ColFramer`, `RowFramer`):** Pure spatial topology constructed via declarative framers. Layout code contains zero hardcoded colors or local ballistics.
+2. **Atomic vs. Composite Frames:**
+   * **Atomic Frames** (`VUMeter`, `VUFrame`, `SpectrumFrame`, `TextFrame`, `MetaImages`) render direct visual primitives.
+   * **Composite Frames** (`PlayProgressFrame`, `MetaDataFrame`, `SamplesFrame`) encapsulate inner multi-frame structures (like `ColFramer`/`RowFramer` and `ShaderFrame`) using clean, independent inner `FrameConfig` envelopes to prevent double-shrinking or padding corruption.
+3. **The Uniform Component Constructor Standard:**
+   Every visualizer adheres strictly to the 4-parameter uniform signature:
+   ```python
+   Component(
+       parent,                               # 1. Structural Container
+       [domain_binding],                     # 2. Primary Data Binding (Channel, MetadataKey, or Shader)
+       config: Optional[FrameConfig] = None, # 3. Spatial Envelope (Scalers, Align, Bounds, Theme, Outline)
+       visuals: Optional[VisualsDataclass],  # 4. Component Aesthetics (Encapsulates all child visual styles)
+                                            #  + Ballistics Motion Dynamics (Decay, smoothing, peak hold, inertia)
+   )
+   ```
+4. **Automatic Context Resolution (`resolve_frame_envelope`):**
+   Every component calls `self.resolve_frame_envelope(parent, config, visuals, default_preset)` as a classmethod on `Frame`. This automatically queries `cls.__name__` to fetch profile defaults, handles theme inheritance up the parent container tree, and eliminates constructor boilerplate.
+5. **Decoupled Colour Palettes (`ThemePalette`):**
+   Colours are managed via frozen `ThemePalette` instances (`ThemeRegistry`). Visualizers reference semantic tokens (`ThemeColour.LIGHT`, `ThemeColour.ALERT`), which resolve to concrete RGB values at draw time based on the active profile.
+6. **State Snapshot Ingestion:**
+   Audio telemetry (`AudioSnapshot`) and media metadata (`MediaSnapshot`) are immutable dataclasses pumped recursively down the frame tree once per render tick (`ScreenController ➔ Frame.update_screen(audio, media)`), eliminating polling and attribute snooping (`self.platform.*`).
+
+---
+
+## 3. Immediate Next Tasks (Phase 6 Execution)
+
+1. **Task 6.1:** Refactor `ProfileManager` and `VisualiserProfile` so profiles fully control global palette resolution, active theme switching, and default component binding lookups.
+2. **Task 6.2:** Ensure every core visualizer class invokes `self.resolve_frame_envelope()` during `__init__`.
+3. **Task 6.3:** Implement full recursive snapshot pumping in `ScreenController.run()` and `Frame.update_screen()`, migrating progress and metadata frames to consume `MediaSnapshot` directly.
+4. **Task 6.4:** Validate changes using headless test harnesses and the selective test runner (`python tests/run.py --hero --meta --vua`).
+```

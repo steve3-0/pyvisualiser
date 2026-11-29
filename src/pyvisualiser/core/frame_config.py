@@ -8,7 +8,7 @@ and styling across all Frame subclasses.
 
 from dataclasses import dataclass, replace
 from typing import Optional, Tuple, Union
-from .base_defs import HorizontalAlign, VerticalAlign
+from ..styles.base_defs import HorizontalAlign, VerticalAlign
 from ..styles.styles import BackgroundStyle, OutlineStyle
 
 

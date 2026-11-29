@@ -22,7 +22,7 @@ import pygame
 pygame.init()
 
 from unittest.mock import MagicMock
-from pyvisualiser.core.state import AudioSnapshot, MediaSnapshot
+from pyvisualiser.styles.state import AudioSnapshot, MediaSnapshot
 from pyvisualiser.core.screenhandler import Platform
 from pyvisualiser.styles.profiles import ProfileManager
 from pyvisualiser.styles.presets import EmbeddedHiFiProfile

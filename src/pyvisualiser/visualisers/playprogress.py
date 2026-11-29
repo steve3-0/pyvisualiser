@@ -25,8 +25,8 @@ from    pyvisualiser.visualisers.text import TextFrame
 from    pyvisualiser.core.frame_config import FrameConfig, Centred, FullScale, PI   
 from    pyvisualiser.styles.styles import TextStyle, PlayProgressStyle, ImageStyle, BarStyle, ShaderStyle
 from    pyvisualiser.styles.profiles import ProfileManager
-from    pyvisualiser.core.base_defs  import *
-from    pyvisualiser.core.state import MediaSnapshot
+from pyvisualiser.styles.base_defs import *
+from pyvisualiser.styles.state import MediaSnapshot
 
 
 """ Play progress indicators frame for displaying elapsed and remaining time with a visual progress bar."""

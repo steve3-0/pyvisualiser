@@ -22,7 +22,7 @@ if SRC_PATH not in sys.path:
 import pygame
 pygame.init()
 
-from pyvisualiser.core.base_defs import HorizontalAlign, VerticalAlign
+from pyvisualiser.styles.base_defs import HorizontalAlign, VerticalAlign
 from pyvisualiser.core.frame_config import FrameConfig
 from pyvisualiser.core.framecore import Frame, ColFramer, RowFramer
 from pyvisualiser.styles.profiles import ProfileManager

@@ -9,9 +9,9 @@ Mar 2026 Baloothebear4. v1.0
 
 from    pyvisualiser.core.framecore  import Frame, get_asset_path, Smoother, RowFramer, ColFramer
 from    pyvisualiser.core.components import Text, Line, Image, Bar
-from    pyvisualiser.core.state      import AudioSnapshot
+from pyvisualiser.styles.state import AudioSnapshot
 from    pyvisualiser.core.frame_config import FrameConfig, Centred, PI
-from    pyvisualiser.core.base_defs  import Channel
+from pyvisualiser.styles.base_defs import Channel
 
 from    pyvisualiser.styles.styles   import *
 from    pyvisualiser.styles.profiles import ProfileManager
@@ -467,7 +467,7 @@ class VUFlipFrame(Frame):
 
 from typing import Optional
 from dataclasses import replace
-from pyvisualiser.core.base_defs import Channel, HorizontalAlign, VerticalAlign
+from pyvisualiser.styles.base_defs import Channel, HorizontalAlign, VerticalAlign
 class VUHorzFrame(Frame):
     """Horizontal stereo/mono channel meter row with a channel label prefix."""
     def __init__(

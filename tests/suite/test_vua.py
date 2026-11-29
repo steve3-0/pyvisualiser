@@ -7,7 +7,7 @@ Part of pyvisualiser v2.1.0 (Refactored to pristine dataclass API)
 from pyvisualiser.visualisers.vumeters import *
 from pyvisualiser.styles.presets import *
 from pyvisualiser.styles.styles import *
-from pyvisualiser.core.base_defs import Channel
+from pyvisualiser.styles.base_defs import Channel
 from pyvisualiser.core.framecore import Frame, ColFramer, RowFramer
 from pyvisualiser.core.frame_config import FrameConfig
 from pyvisualiser.visualisers.metadata import MetaDataFrame, PlayProgressFrame, TextFrame

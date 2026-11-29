@@ -1,148 +1,133 @@
 """
-Digital Bar & LED VU Meter Presets.
-Fast-response, multichannel peak level indicators.
+Digital Bar & LED VU Meter Presets (`vud_presets.py`)
+===================================================
+Predefined aesthetic specifications for digital level meters and LED ladders.
+Strictly uses verified dataclass structures from pyvisualiser.styles.styles.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from ..base_defs import Orientation, ThemeColour
+from dataclasses import dataclass, field
+from ..styles.base_defs import Orientation, ThemeColour
 from ..styles.ballistics import MeterBallistics
-from ..styles.styles import BarEffects, BarStyle, VUDigitalStyle
+from ..styles.styles import BarEffects, BarStyle, VUBarStyle
 
 
 @dataclass(frozen=True)
 class DigitalVUBundle:
     """Cohesive bundle coupling digital level ballistics with bar and ladder styling."""
-    style: VUDigitalStyle
+    style: VUBarStyle
     ballistics: MeterBallistics
 
 
-# 1. Mastering Studio Peak Bar (High precision, instant peak hold, true dB markings)
+# 1. Mastering Studio Peak Bar (High precision, segmented blocks, sharp peaks)
 MASTERING_PEAK_BAR_VU = DigitalVUBundle(
-    style=VUDigitalStyle(
+    style=VUBarStyle(
+        barsize_pc=0.85,
         bar_style=BarStyle(
-            colour=ThemeColour.GREEN,
-            orientation=Orientation.VERTICAL,
-            barsize_pc=0.85,
-            gap_pc=0.15,
-            segmented=True,
-            num_segments=60,
-            segment_gap=1.0,
-            border_radius=0.0,
+            orient='vert',
+            led_h=8,
+            led_gap=1,
+            radius=0,
+            tip=True,
             effects=BarEffects(
-                hot_tip=True,
-                hot_tip_colour=(1.0, 0.25, 0.15, 1.0),
-                hot_tip_decay=0.96,
-                bloom_intensity=0.20,
-            ),
-        ),
-        peak_indicator_colour=(1.0, 0.9, 0.2, 1.0),
-        peak_line_width_px=2.0,
-        db_readout_visible=True,
+                threshold=0.75,
+                scale=2.0,
+                blur=1.0,
+                alpha=180
+            )
+        )
     ),
     ballistics=MeterBallistics(
-        attack_ms=5.0,
-        decay_ms=450.0,
-        peak_hold_ms=2200.0,
-        peak_decay_rate=0.90,
-        inertia=0.0,
+        decay_rate=0.25,
+        peak_decay_rate=0.01,
+        smoothing_samples=5,
+        peak_hold_frames=45,
+        overshoot_damping=0.85
     ),
 )
 
-# 2. OLED Minimal Dual Blade (Ultra-clean solid dual channel with glowing tip)
+# 2. OLED Minimal Dual Blade (Ultra-clean solid bar with smooth edges)
 OLED_MINIMAL_VU = DigitalVUBundle(
-    style=VUDigitalStyle(
+    style=VUBarStyle(
+        barsize_pc=0.55,
         bar_style=BarStyle(
-            colour=ThemeColour.WHITE,
-            orientation=Orientation.VERTICAL,
-            barsize_pc=0.55,
-            gap_pc=0.45,
-            segmented=False,
-            num_segments=1,
-            segment_gap=0.0,
-            border_radius=2.5,
+            orient='vert',
+            led_h=12,
+            led_gap=0,
+            radius=3,
+            tip=True,
+            edge_softness=0.1,
             effects=BarEffects(
-                hot_tip=True,
-                hot_tip_colour=(0.7, 0.85, 1.0, 1.0),
-                hot_tip_decay=0.80,
-                bloom_intensity=0.50,
-            ),
-        ),
-        peak_indicator_colour=(1.0, 1.0, 1.0, 0.9),
-        peak_line_width_px=1.5,
-        db_readout_visible=False,
+                threshold=0.80,
+                scale=2.5,
+                blur=1.5,
+                alpha=200
+            )
+        )
     ),
     ballistics=MeterBallistics(
-        attack_ms=20.0,
-        decay_ms=350.0,
-        peak_hold_ms=1000.0,
-        peak_decay_rate=0.85,
-        inertia=0.05,
+        decay_rate=0.35,
+        peak_decay_rate=0.015,
+        smoothing_samples=8,
+        peak_hold_frames=30,
+        overshoot_damping=0.90
     ),
 )
 
-# 3. Retro Gas-Plasma Ladder (Orange emissive gas discharge tube style)
+# 3. Retro Gas-Plasma Ladder (Segmented orange/amber discharge tube style)
 RETRO_PLASMA_VU = DigitalVUBundle(
-    style=VUDigitalStyle(
+    style=VUBarStyle(
+        barsize_pc=0.80,
         bar_style=BarStyle(
-            colour=ThemeColour.AMBER,
-            orientation=Orientation.VERTICAL,
-            barsize_pc=0.80,
-            gap_pc=0.20,
-            segmented=True,
-            num_segments=36,
-            segment_gap=1.5,
-            border_radius=1.0,
+            orient='vert',
+            led_h=6,
+            led_gap=2,
+            radius=1,
+            tip=False,
             effects=BarEffects(
-                hot_tip=True,
-                hot_tip_colour=(1.0, 0.65, 0.1, 1.0),
-                hot_tip_decay=0.90,
-                bloom_intensity=0.75,
-            ),
-        ),
-        peak_indicator_colour=(1.0, 0.35, 0.1, 1.0),
-        peak_line_width_px=2.5,
-        db_readout_visible=True,
+                threshold=0.65,
+                scale=3.0,
+                blur=2.0,
+                alpha=220,
+                power=1.8
+            )
+        )
     ),
     ballistics=MeterBallistics(
-        attack_ms=15.0,
-        decay_ms=400.0,
-        peak_hold_ms=1400.0,
-        peak_decay_rate=0.88,
-        inertia=0.02,
+        decay_rate=0.20,
+        peak_decay_rate=0.008,
+        smoothing_samples=6,
+        peak_hold_frames=40,
+        overshoot_damping=0.80
     ),
 )
 
 # 4. Neon Horizon Horizontal Bar (Tailored for 1280x400 ultrawide horizontal bounds)
 NEON_HORIZON_VU = DigitalVUBundle(
-    style=VUDigitalStyle(
+    style=VUBarStyle(
+        barsize_pc=0.70,
         bar_style=BarStyle(
-            colour=ThemeColour.CYAN,
-            orientation=Orientation.HORIZONTAL,
-            barsize_pc=0.70,
-            gap_pc=0.30,
-            segmented=False,
-            num_segments=1,
-            segment_gap=0.0,
-            border_radius=3.0,
+            orient='horz',
+            led_h=10,
+            led_gap=0,
+            radius=4,
+            tip=True,
+            edge_softness=0.15,
             effects=BarEffects(
-                hot_tip=True,
-                hot_tip_colour=(1.0, 0.15, 0.85, 1.0),
-                hot_tip_decay=0.92,
-                bloom_intensity=0.85,
-            ),
-        ),
-        peak_indicator_colour=(1.0, 0.2, 0.9, 1.0),
-        peak_line_width_px=3.0,
-        db_readout_visible=True,
+                threshold=0.50,
+                scale=3.0,
+                blur=1.5,
+                alpha=200
+            )
+        )
     ),
     ballistics=MeterBallistics(
-        attack_ms=25.0,
-        decay_ms=380.0,
-        peak_hold_ms=1600.0,
-        peak_decay_rate=0.82,
-        inertia=0.08,
+        decay_rate=0.30,
+        peak_decay_rate=0.01,
+        smoothing_samples=10,
+        peak_hold_frames=35,
+        overshoot_damping=0.85
     ),
 )
 
@@ -154,3 +139,9 @@ class VUDigitalPresets:
     OLED = OLED_MINIMAL_VU
     PLASMA = RETRO_PLASMA_VU
     NEON_HORIZON = NEON_HORIZON_VU
+    
+    # Aliases
+    MASTERING_PEAK_BAR_VU = MASTERING_PEAK_BAR_VU
+    OLED_MINIMAL_VU = OLED_MINIMAL_VU
+    RETRO_PLASMA_VU = RETRO_PLASMA_VU
+    NEON_HORIZON_VU = NEON_HORIZON_VU

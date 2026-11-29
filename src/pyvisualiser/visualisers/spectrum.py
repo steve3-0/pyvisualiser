@@ -20,8 +20,8 @@ from pyvisualiser.core.frame_config import FrameConfig, PI, Centred
 from pyvisualiser.core.components import Bar, Text, Line, Box, Image, ArcsOctaves, BarStyle, SpectrumStyle
 from pyvisualiser.styles.profiles import ProfileManager
 from pyvisualiser.styles.ballistics import MeterBallistics, FFTBallistics
-from pyvisualiser.core.state import AudioSnapshot
-from pyvisualiser.core.base_defs import Channel, Orientation
+from pyvisualiser.styles.state import AudioSnapshot
+from pyvisualiser.styles.base_defs import Channel, Orientation
 
 
 

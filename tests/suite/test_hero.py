@@ -5,7 +5,7 @@ from pyvisualiser.visualisers.metadata import *
 from pyvisualiser.visualisers.spectrum import *
 from pyvisualiser.visualisers.glvisualisers import *
 from pyvisualiser.visualisers.oscillogramme import *
-from pyvisualiser.core.base_defs import *
+from pyvisualiser.styles.base_defs import *
 from pyvisualiser.styles.presets import *
 from pyvisualiser.styles.styles import *
 from pyvisualiser.core.framecore import Frame, RowFramer, ColFramer

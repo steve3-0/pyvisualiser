@@ -7,7 +7,7 @@ from pyvisualiser.visualisers.vumeters import *
 from pyvisualiser.visualisers.metadata import *
 from pyvisualiser.visualisers.spectrum import *
 from pyvisualiser.visualisers.oscillogramme import *
-from pyvisualiser.core.base_defs import CENTERED
+from pyvisualiser.styles.base_defs import CENTERED
 
 class ImageTestScreen(Frame):
 

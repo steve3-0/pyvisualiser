@@ -5,7 +5,7 @@ Part of pyvisualiser v2.1.0 (Refactored to pristine dataclass API)
 """
 
 from pyvisualiser import *
-from pyvisualiser.core.base_defs import Channel, MetadataKey, HorizontalAlign, VerticalAlign
+from pyvisualiser.styles.base_defs import Channel, MetadataKey, HorizontalAlign, VerticalAlign
 from pyvisualiser.core.frame_config import FrameConfig
 from pyvisualiser.core.framecore import Frame, ColFramer, RowFramer
 from pyvisualiser.visualisers.glvisualisers import ShaderFrame

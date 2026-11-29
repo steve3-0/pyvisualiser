@@ -38,7 +38,7 @@ Part of pyvisualiser.
 """
 
 from typing import Optional, Callable
-from pyvisualiser.core.base_defs import Channel
+from pyvisualiser.styles.base_defs import Channel
 from pyvisualiser.core.frame_config import FrameConfig
 from pyvisualiser.core.framecore import Frame, Smoother
 from pyvisualiser.core.components import Bar, Line

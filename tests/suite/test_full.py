@@ -10,7 +10,7 @@ from pyvisualiser.visualisers.spectrum import *
 from pyvisualiser.visualisers.oscillogramme import *
 from pyvisualiser.core.framecore import Frame, ColFramer, RowFramer
 from pyvisualiser.core.frame_config import FrameConfig
-from pyvisualiser.core.base_defs import Channel, MetadataKey
+from pyvisualiser.styles.base_defs import Channel, MetadataKey
 from pyvisualiser.styles.styles import (
     TextStyle, ImageStyle, PlayProgressStyle, SpectrumStyle, BarStyle, 
     BarEffects, OutlineStyle, BackgroundStyle, ReflectionStyle, 

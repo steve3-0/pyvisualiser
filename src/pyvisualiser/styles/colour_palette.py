@@ -8,7 +8,7 @@ and backwards-compatible dictionary lookups for Colour.
 
 from dataclasses import dataclass, field
 from typing import Tuple, Dict, Union, Any
-from pyvisualiser.core.base_defs import ThemeColour
+from pyvisualiser.styles.base_defs import ThemeColour
 
 RGB = Tuple[int, int, int]
 

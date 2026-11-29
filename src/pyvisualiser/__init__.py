@@ -42,7 +42,7 @@ from .core.components import (
     Outline,
     FontCacheManager,
 )
-from .core.base_defs import (
+from .styles.base_defs import (
     Channel,
     Orientation,
     HorizontalAlign,
@@ -51,6 +51,20 @@ from .core.base_defs import (
     MetadataKey,
     RenderLayer,
 )
+from .presets import (
+    BarPresets,
+    VUAnalogPresets,
+    VUDigitalPresets,
+    SpectrumPresets,
+    BackgroundPresets,
+    OutlinePresets,
+    ImagePresets,
+    PlayProgressPresets,
+    OscillogrammePresets,
+    TextPresets,
+    ShaderPresets,
+)
+
 from .core.framecore import Frame, ColFramer, RowFramer, ListNext, Colour, Cache, Smoother
 from .core.screenhandler import ScreenController, Platform, EventHandler, HWInterface
 from .core.render import RenderContext, RenderTarget, Compositor, RenderPass, BlurPass, CompositePass

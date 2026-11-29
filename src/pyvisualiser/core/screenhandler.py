@@ -10,7 +10,7 @@ from    pyvisualiser.endpoints.roon import RoonEndpoint
 from    pyvisualiser.core.displaydriver import GraphicsDriver
 
 from    pyvisualiser.core.framecore import ListNext
-from    pyvisualiser.core.state import AudioSnapshot, MediaSnapshot
+from pyvisualiser.styles.state import AudioSnapshot, MediaSnapshot
 from    pygame.locals import *   # this pulls down all the K_* constants
 import  time
 from    events import Events

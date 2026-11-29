@@ -401,3 +401,33 @@ The execution plan below is fully comprehensive, ensuring 100% coverage of all 6
 This expanded plan covers every single corner of `pyvisualiser`, guarantees zero orphaned legacy code upon purge, and introduces rigorous automated integration testing to ensure a commercial, production-quality release.
 
 Does this comprehensive revision give you full confidence? If so, we are ready to lock this plan in and begin executing **Phase 4, Sub-task 4.1 (`styles.py` Harmonisation: `TextStyle` dataclass and `ShaderStyle`)**.
+
+
+
+
+--------------
+PHASE 5: PRESET ECOSYSTEM & PROFILE EXPANSION
+├─ Task 5.1: Missing Preset Modules Creation (playprogress, osc, text, shader)
+├─ Task 5.2: Unified Presets Exporter in presets/__init__.py
+├─ Task 5.3: Profile Class Modernization (Binding Presets to Profiles)
+└─ Task 5.4: Automated Test Harness: test_presets_and_profiles.py
+     └─ Regression Check: python tests/run.py --hero --vua --vud --desktop
+
+PHASE 6: SNAPSHOT PROPAGATION & COMPONENT STATE MIGRATION
+├─ Task 6.1: Recursive Snapshot Pumping in ScreenController.run()
+├─ Task 6.2: Refactor PlayProgress & TimecodeMixin to consume MediaSnapshot
+├─ Task 6.3: Refactor MetaData & TextFrame to consume MediaSnapshot
+├─ Task 6.4: Refactor VUMeter, VUFrame & Spectrum to consume AudioSnapshot
+└─ Task 6.5: Automated Test Harness: test_snapshot_propagation.py
+     └─ Regression Check: python tests/run.py --meta --vua --spec
+
+PHASE 7: SUB-FRAME HIERARCHY & COMPOSITE WIDGET ISOLATION
+├─ Task 7.1: Strict Sub-frame Inheritance Engine in framecore.py
+├─ Task 7.2: Refactor PlayProgressFrame Composite Architecture (Fixing squashing)
+└─ Task 7.3: Automated Test Harness: test_subframe_isolation.py
+     └─ Regression Check: python tests/run.py --meta --full
+
+PHASE 8: THE MASTER PURGE & REPOSITORY HYGIENE
+├─ Task 8.1: Purge Dict Unpacking & Loose **kwargs
+├─ Task 8.2: Delete Dead Scripts & Obsolete Files (screens.py, screens2.py, trials/)
+└─ Task 8.3: Master Test Suite Runner: run_tests.py

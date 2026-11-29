@@ -1,91 +1,52 @@
 """
-Bar & Segment Styling Presets.
-Hardware-optimised geometry for solid and segmented LED indicator ladders.
+pyvisualiser - Bar & LED Indicator Presets
+==========================================
+Predefined visual specifications for digital bars, LED ladders, and level meters.
 """
 
-from __future__ import annotations
-
-from ..base_defs import Orientation, ThemeColour
-from ..styles.styles import BarEffects, BarStyle
-
-
-# 1. Vintage Hi-Fi Segmented Ladder (Amber/Green/Red split with visible gap)
-VINTAGE_LED_LADDER_BAR = BarStyle(
-    colour=ThemeColour.AMBER,
-    orientation=Orientation.VERTICAL,
-    barsize_pc=0.75,
-    gap_pc=0.25,
-    segmented=True,
-    num_segments=24,
-    segment_gap=2.0,
-    border_radius=1.5,
-    effects=BarEffects(
-        hot_tip=True,
-        hot_tip_colour=(1.0, 0.95, 0.8, 1.0),
-        hot_tip_decay=0.85,
-        bloom_intensity=0.35,
-    ),
-)
-
-# 2. Studio Broadcast Console (High density, strict linear response, muted green)
-STUDIO_BROADCAST_BAR = BarStyle(
-    colour=ThemeColour.GREEN,
-    orientation=Orientation.VERTICAL,
-    barsize_pc=0.88,
-    gap_pc=0.12,
-    segmented=True,
-    num_segments=48,
-    segment_gap=1.0,
-    border_radius=0.0,
-    effects=BarEffects(
-        hot_tip=True,
-        hot_tip_colour=(1.0, 0.2, 0.1, 1.0),
-        hot_tip_decay=0.92,
-        bloom_intensity=0.15,
-    ),
-)
-
-# 3. Minimalist OLED (Solid unsegmented blade with subtle hot-tip bloom)
-MINIMAL_OLED_BAR = BarStyle(
-    colour=ThemeColour.WHITE,
-    orientation=Orientation.VERTICAL,
-    barsize_pc=0.60,
-    gap_pc=0.40,
-    segmented=False,
-    num_segments=1,
-    segment_gap=0.0,
-    border_radius=3.0,
-    effects=BarEffects(
-        hot_tip=True,
-        hot_tip_colour=(0.7, 0.85, 1.0, 1.0),
-        hot_tip_decay=0.70,
-        bloom_intensity=0.45,
-    ),
-)
-
-# 4. Cyberpunk Neon Horizon (High-bloom emissive cyan/magenta driver)
-CYBERPUNK_NEON_BAR = BarStyle(
-    colour=ThemeColour.CYAN,
-    orientation=Orientation.VERTICAL,
-    barsize_pc=0.80,
-    gap_pc=0.20,
-    segmented=False,
-    num_segments=1,
-    segment_gap=0.0,
-    border_radius=2.0,
-    effects=BarEffects(
-        hot_tip=True,
-        hot_tip_colour=(1.0, 0.1, 0.8, 1.0),
-        hot_tip_decay=0.95,
-        bloom_intensity=0.90,
-    ),
-)
+from ..styles.styles import BarStyle, BarEffects
+from ..styles.base_defs import ThemeColour
 
 
 class BarPresets:
-    """Namespace for BarStyle factory lookups."""
+    """Standardized material presets for digital bars and LED ladders."""
 
-    VINTAGE_LADDER = VINTAGE_LED_LADDER_BAR
-    STUDIO_BROADCAST = STUDIO_BROADCAST_BAR
-    MINIMAL_OLED = MINIMAL_OLED_BAR
-    CYBERPUNK_NEON = CYBERPUNK_NEON_BAR
+    # 1. Discrete hardware-style segmented LED block ladder
+    SEGMENTED_LED = BarStyle(
+        led_h=8,
+        led_gap=2,
+        peak_h=2,
+        radius=1,
+        tip=False,
+        effects=BarEffects(threshold=0.8, scale=1.5, blur=0.5, alpha=150)
+    )
+
+    # 2. Continuous analog-style smooth bar with rounded tip
+    SOLID_ANALOG = BarStyle(
+        led_gap=0,
+        radius=4,
+        tip=True,
+        edge_softness=0.1,
+        effects=BarEffects(threshold=0.7, scale=2.0, blur=1.0, alpha=180)
+    )
+
+    # 3. High-intensity neon bloom bar for reactive audio displays
+    NEON_BLOOM = BarStyle(
+        led_gap=1,
+        tip=True,
+        effects=BarEffects(
+            threshold=0.6,
+            scale=3.0,
+            blur=1.5,
+            alpha=200,
+            power=2.0
+        )
+    )
+
+    # 4. Ultra-thin indicator bar for dense multichannel dashboards
+    THIN_LINE = BarStyle(
+        led_gap=0,
+        radius=0,
+        tip=False,
+        effects=BarEffects(threshold=0.9, scale=1.0, blur=0.2, alpha=100)
+    )

@@ -21,8 +21,8 @@ if SRC_PATH not in sys.path:
 import pygame
 pygame.init()
 
-from pyvisualiser.core.state import AudioSnapshot, MediaSnapshot
-from pyvisualiser.core.base_defs import MetadataKey
+from pyvisualiser.styles.state import AudioSnapshot, MediaSnapshot
+from pyvisualiser.styles.base_defs import MetadataKey
 from pyvisualiser.core.framecore import Frame
 from pyvisualiser.visualisers.metadata import (
     TextFrame,

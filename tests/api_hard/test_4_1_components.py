@@ -20,7 +20,7 @@ pygame.init()
 import numpy as np
 import moderngl
 from pyvisualiser.core.render import RenderContext, DisplayMetrics
-from pyvisualiser.core.base_defs import Channel, MetadataKey
+from pyvisualiser.styles.base_defs import Channel, MetadataKey
 from pyvisualiser.core.frame_config import FrameConfig
 from pyvisualiser.styles.ballistics import MeterBallistics, FFTBallistics
 from pyvisualiser.styles.styles import (
@@ -33,7 +33,7 @@ from pyvisualiser.visualisers.glvisualisers import ShaderFrame
 from pyvisualiser.core.framecore import Frame
 from pyvisualiser.styles.profiles import ProfileManager
 from pyvisualiser.styles.presets import EmbeddedHiFiProfile
-from pyvisualiser.core.state import AudioSnapshot, MediaSnapshot
+from pyvisualiser.styles.state import AudioSnapshot, MediaSnapshot
 
 from pyvisualiser.styles.styles import (
     BarStyle, SpectrumStyle, OscillogrammeStyle, TextStyle
