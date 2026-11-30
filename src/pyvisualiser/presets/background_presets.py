@@ -92,3 +92,12 @@ class BackgroundPresets:
     STARDRIVE = STARDRIVE_WARP
     CLOUD = VAPOR_CLOUD
     STAGE = REACTIVE_STAGE
+
+
+seen: set[int] = set()
+BackgroundPresetList: list[BackgroundStyle] = []
+
+for obj in vars(BackgroundPresets).values():
+    if isinstance(obj, BackgroundStyle) and id(obj) not in seen:
+        seen.add(id(obj))
+        BackgroundPresetList.append(obj)

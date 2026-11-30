@@ -63,7 +63,7 @@ class VUTestScreen1(Frame):
 
     def __init__(self, platform):
         back = BackgroundStyle(texture_path='carbonfibre.jpg', texture_opacity=1.0)
-        super().__init__(platform, config=FrameConfig(background=back, theme='meter1', padding=0))
+        super().__init__(platform, config=FrameConfig(background=back, padding=0))
   
         NEEDLE = VUNeedleStyle(
             colour='foreground', width=2, length=0.8, radius_pc=1.0, 
@@ -88,12 +88,12 @@ class VUTestScreen2(Frame):
 
     def __init__(self, platform):
         back = BackgroundStyle(texture_path='carbonfibre.jpg', texture_opacity=1.0)
-        super().__init__(platform, config=FrameConfig(background=back, theme='meter2', padding=0))
+        super().__init__(platform, config=FrameConfig(background=back, padding=0))
 
         glow = AmbientGlowStyle(colour='mid', radius=0.2, softness=0.3, opacity=0.95)
         outline = OutlineStyle(colour='mid', width=10, opacity=1.0, radius=25, glow_intensity=0.3, softness=0.1)  
         background = BackgroundStyle(colour='background', ambient_glow=glow, texture_path='carbonfibre.jpg', texture_opacity=0.3)
-        self += VUMeterFrame4(self, config=FrameConfig(theme='meter2', background=background, outline=outline))
+        self += VUMeterFrame4(self, config=FrameConfig(background=background, outline=outline))
 
 
 class VUNeedleEffectsScreen(Frame):

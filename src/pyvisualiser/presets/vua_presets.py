@@ -11,6 +11,7 @@ from ..styles.styles import (
     VUMeterScale,
     PI
 )
+from ..styles.ballistics import MeterBallistics
 
 class VUAnalogPresets:
     """Curated presets for skeuomorphic analogue needle meters."""
@@ -33,7 +34,14 @@ class VUAnalogPresets:
             font_height=0.05
         ),
         show_peak=True,
-        smooth=12
+        smooth=12,
+        ballistics=MeterBallistics(
+            decay_rate = 0.150,         # Fractional decay per frame (0.01 to 0.99) - useful below 0.2
+            peak_decay_rate = 0.005,    # Fall-off rate for floating peak markers
+            smoothing_samples = 10,       # Moving average window size for needle inertia
+            peak_hold_frames = 30,        # Frames to freeze peak before initiating decay
+            overshoot_damping = 0.85
+        ),
     )
 
     # 2. McIntosh Blue Glass (Legendary Blue Backlight, White Markings, Red Needle)
@@ -57,7 +65,14 @@ class VUAnalogPresets:
             font_height=0.05
         ),
         show_peak=True,
-        smooth=10
+        smooth=10,
+                ballistics=MeterBallistics(
+            decay_rate = 0.150,         # Fractional decay per frame (0.01 to 0.99) - useful below 0.2
+            peak_decay_rate = 0.005,    # Fall-off rate for floating peak markers
+            smoothing_samples = 10,       # Moving average window size for needle inertia
+            peak_hold_frames = 30,        # Frames to freeze peak before initiating decay
+            overshoot_damping = 0.85
+        ),
     )
 
     # 3. BBC Broadcast PPM (Peak Programme Meter - Ballistic standard, 1-7 Scale layout)
@@ -85,7 +100,14 @@ class VUAnalogPresets:
             font_height=0.05
         ),
         show_peak=True,
-        smooth=20 # Heavily damped British broadcast ballistics
+        smooth=20, # Heavily damped British broadcast ballistics
+        ballistics=MeterBallistics(
+            decay_rate = 0.150,         # Fractional decay per frame (0.01 to 0.99) - useful below 0.2
+            peak_decay_rate = 0.005,    # Fall-off rate for floating peak markers
+            smoothing_samples = 10,       # Moving average window size for needle inertia
+            peak_hold_frames = 30,        # Frames to freeze peak before initiating decay
+            overshoot_damping = 0.85
+        ),
     )
 
     # 4. Nagra Precision Studio (Sleek Industrial Instrument, High Accuracy Damping)
@@ -106,7 +128,14 @@ class VUAnalogPresets:
             font_height=0.05
         ),
         show_peak=False,
-        smooth=6 # Snappy, highly responsive professional tape machine needle
+        smooth=6, # Snappy, highly responsive professional tape machine needle
+        ballistics=MeterBallistics(
+            decay_rate = 0.150,         # Fractional decay per frame (0.01 to 0.99) - useful below 0.2
+            peak_decay_rate = 0.005,    # Fall-off rate for floating peak markers
+            smoothing_samples = 10,       # Moving average window size for needle inertia
+            peak_hold_frames = 30,        # Frames to freeze peak before initiating decay
+            overshoot_damping = 0.85
+        ),
     )
 
     # 5. Neve Mixing Console (Vintage Broadcast Green-Amber Metering Standard)
@@ -128,7 +157,14 @@ class VUAnalogPresets:
             font_height=0.05
         ),
         show_peak=True,
-        smooth=14
+        smooth=14,
+        ballistics=MeterBallistics(
+            decay_rate = 0.150,         # Fractional decay per frame (0.01 to 0.99) - useful below 0.2
+            peak_decay_rate = 0.005,    # Fall-off rate for floating peak markers
+            smoothing_samples = 10,       # Moving average window size for needle inertia
+            peak_hold_frames = 30,        # Frames to freeze peak before initiating decay
+            overshoot_damping = 0.85
+        ),
     )
 
     # Aliases mapping directly to short names for convenience
@@ -137,3 +173,12 @@ class VUAnalogPresets:
     BBC_PPM = BBC_BROADCAST_PPM_VU
     NAGRA = NAGRA_PRECISION_VU
     NEVE = NEVE_CONSOLE_VU
+
+
+seen: set[int] = set()
+VUAPresetList: list[VUMeterStyle] = []
+
+for obj in vars(VUAnalogPresets).values():
+    if isinstance(obj, VUMeterStyle) and id(obj) not in seen:
+        seen.add(id(obj))
+        VUAPresetList.append(obj)

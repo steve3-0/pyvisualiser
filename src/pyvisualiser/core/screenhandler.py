@@ -10,7 +10,9 @@ from    pyvisualiser.endpoints.roon import RoonEndpoint
 from    pyvisualiser.core.displaydriver import GraphicsDriver
 
 from    pyvisualiser.core.framecore import ListNext
-from pyvisualiser.styles.state import AudioSnapshot, MediaSnapshot
+from    pyvisualiser.styles.state import AudioSnapshot, MediaSnapshot
+from    pyvisualiser.core.profile import ProfileManager
+from    pyvisualiser.profiles.standard_profiles import *
 from    pygame.locals import *   # this pulls down all the K_* constants
 import  time
 from    events import Events
@@ -81,25 +83,33 @@ class Platform:
     """
     def __init__(self, events, hw_platform: dict):
         self.events = events
-        self.hw_config = hw_platform
+        self.hw = hw_platform
 
         # 1. Compose Subsystems Cleanly
-        self.gfx = GraphicsDriver(events, gfx=hw_platform.get('gfx', 'gl'))
+        self.gfx   = GraphicsDriver(events, gfx=hw_platform.get('gfx', 'gl'))
         self.audio = AudioProcessor(events, device=hw_platform.get('loopback', 'BlackHole 2ch'))
         self.media = RoonEndpoint(events, maxwh=self.gfx.wh, target_name=hw_platform.get('roon_zone', 'MacViz'))
-        self.hw = HWInterface()
+        self.hw    = HWInterface()
 
-    def __getattr__(self, name: str):
-        """
-        Transparently forwards legacy attribute lookups to sub-systems.
-        e.g., self.platform.vu -> self.platform.audio.vu
-              self.platform.track -> self.platform.media.track
-              self.platform.renderer -> self.platform.gfx.renderer
-        """
-        for subsystem in (self.audio, self.media, self.gfx, self.hw):
+
+    def __getattr__(self, name):
+        # Prevent infinite recursion if core subsystem references are looked up
+        if name in ('audio', 'media', 'gfx', 'hw'):
+            raise AttributeError(f"'Platform' object has no attribute '{name}'")
+
+        # Safely search subsystems only if they are present in instance dict
+        subsystems = []
+        for sub in ('audio', 'media', 'gfx', 'hw'):
+            val = self.__dict__.get(sub)
+            if val is not None:
+                subsystems.append(val)
+
+        for subsystem in subsystems:
             if hasattr(subsystem, name):
                 return getattr(subsystem, name)
-        raise AttributeError(f"'Platform' object and its subsystems have no attribute '{name}'")
+
+        raise AttributeError(f"'Platform' object has no attribute '{name}'")
+   
 
     def get_audio_snapshot(self) -> AudioSnapshot:
         """Export an immutable telemetry frame."""
@@ -157,45 +167,77 @@ class ScreenController:
         """ Setup the event callbacks """
         EventHandler(self.events, self.platform, self.screenEvents, self.keyEvents)
 
-
         """Set up the screen for inital Mode"""
         self.startScreen    = screens[0].__name__
         self.preScreenSaver = self.startScreen
         self.activeScreen   = self.startScreen
+
+        self.screen_classes = tuple(screens)
+        self.screen_index = 0
         self.screens        = {}    # dict for the screen objects
-        self.full_update    = True  # force everything to be drawn, else only draw what has changed
 
-        """ Menu functionality - sort out Control (temporary) from main (base) screens"""
+        self.reload_screens()
+
+    def reload_screens(self) -> None:
+        """Rebuilds screens against the current ProfileManager active profile."""
+        self.active_profile = ProfileManager.get_active()
+
+        # Update driver clear color if profile specifies one
+        # Safely look up gfx driver without triggering recursive __getattr__
+        gfx = getattr(self.platform, 'gfx', None)
+        driver = getattr(gfx, 'driver', None) if gfx else None
+        
+        # Or if gfx_driver is directly on self.platform.__dict__:
+        if driver is None:
+            driver = self.platform.__dict__.get('gfx_driver')
+
+        if driver is not None and hasattr(driver, 'clear_color'):
+            driver.clear_color = self.active_profile.clear_color
+
+        # Re-instantiate each screen class cleanly
+        self.screens.clear()
         menuSequence  = []
-        for screen in screens:
-            self.screens.update( {screen.__name__ : screen(self.platform) })
-            is_not_control_screen = hasattr(screen, 'type') and screen.type != 'Control' 
-            # if is_not_control_screen:  #ie create a menu from Test & Base screens
-            menuSequence.append(screen.__name__)
-            print("ScreenController.__init__> intialised screen --> FIX TO EXCLUDE TEST & CONTROL SCREENS", screen.__name__)
-
+        for screen_cls in self.screen_classes:
+            # Re-running screen_cls(self.platform) triggers resolve_frame_envelope()
+            # which pulls the newly active profile's defaults and theme!
+            self.screens[screen_cls.__name__] = screen_cls(self.platform)
+            menuSequence.append(screen_cls.__name__)
+            print(f"[*] Screen loaded -> <{screen_cls.__name__}>")
+        
         self.screenmenu = ListNext(menuSequence, self.startScreen)
+        # Set active screen instance
+        current_cls = self.screen_classes[self.screen_index]
+        self.active_screen = self.screens[current_cls.__name__]
 
-
+    def shift_profile(self, delta: int = 1) -> None:
+        """Switch profile and trigger immediate screen refresh."""
+        new_prof = ProfileManager.cycle_profile(delta)
+        print(f"[*] Profile Switched -> [{new_prof.name}] | Theme: [{new_prof.active_theme_name}]")
+        self.reload_screens()
  
 
     def screenEvents(self, e, option=None):
         if e == 'set':
             self.activeScreen = option
-            self.full_update  = True  # force everything to be drawn, else only draw what has changed
             print("ScreenController.self.events.Control('set',> active screen is ", option)
 
         elif e == 'next':
             self.baseScreen   = self.screenmenu.next
             self.activeScreen = self.baseScreen
-            self.full_update  = True  # force everything to be drawn, else only draw what has changed
-            print("\nScreenController.self.events.Control('next',> active screen is ", self.activeScreen)
+            print("ScreenController.self.events.Control('next',> active screen is ", self.activeScreen)
 
         elif e == 'previous':
             self.baseScreen   = self.screenmenu.prev
             self.activeScreen = self.baseScreen
-            self.full_update  = True  # force everyPlatothing to be drawn, else only draw what has changed
-            print("\nScreenController.self.events.Control('previous',> active screen is ", self.activeScreen)
+            print("ScreenController.self.events.Control('previous',> active screen is ", self.activeScreen)
+
+        elif e == 'previous_profile':
+            self.shift_profile(-1)
+            print("ScreenController.self.events.Control('previous_profile',> active profile is ", self.active_profile.name)
+
+        elif e == 'next_profile':
+            self.shift_profile(+1)
+            print("ScreenController.self.events.Control('next_profile',> active profile is ", self.active_profile.name)
 
         elif e == 'new_track':
             self.full_update  = True  # force everything to be drawn
@@ -204,10 +246,10 @@ class ScreenController:
             self.activeScreen = 'exit'
 
     def keyEvents(self, key):
-        from pyvisualiser.styles.profiles import ProfileManager
-        from pyvisualiser.styles.presets import LUXURY_PROFILE, NEON_PROFILE, MINIMAL_PROFILE
+        from pyvisualiser.core.profile import ProfileManager
+        # from pyvisualiser.styles.presets import LUXURY_PROFILE, NEON_PROFILE, MINIMAL_PROFILE
 
-        controller = ProfileManager.get_controller()
+        # controller = ProfileManager.get_controller()
         # print(f"ScreenController.keyEvents> key={key} id(controller)={id(controller)}")
 
         # Keyboard Render Stage Debugging (1-4)
@@ -265,12 +307,13 @@ class ScreenController:
         self.events.Control('start')
         loop_count = 0
         CRITICAL_LOOPTIME = (1024000/44100)
-        FPS = 50
-        print("ScreenController.run> startup configured")
+        print("ScreenController.run> startup configured profiles-> ", ProfileManager.list_profile_names())
 
         # main loop
         while(self.activeScreen != 'exit'):
             self.events.Control('check_keys')
+
+
             
             if self.activeScreen != 'exit':  
 
@@ -288,6 +331,10 @@ class ScreenController:
                     self.platform.data_available = False # Reset the flag
                     self.audioready = 0
                     did_audio_update = True
+
+                # Make this event driven so it does not hammer performance
+                audio = self.platform.get_audio_snapshot()
+                media = self.platform.get_media_snapshot()    
                     
                 processing_time_ms = (time.perf_counter() - start_audio) * 1000
 
@@ -296,7 +343,7 @@ class ScreenController:
                 
                 # build and update the display
                 screen = self.screens[self.activeScreen]
-                title = screen.title + " > " + type(screen).__name__ if hasattr(screen, 'title') else type(screen).__name__
+                title = "Profile -> [ "+self.active_profile.name +" ] : "+screen.title + " > " + type(screen).__name__ if hasattr(screen, 'title') else type(screen).__name__
                 self.events.Control('loop_start', text=title)
 
                 # Reset compositor passes for this frame
@@ -305,7 +352,7 @@ class ScreenController:
                     # Re-add GeometryPass as UI pass
                     self.platform.compositor.add_ui_pass(self.platform.gfx_driver.geometry_pass)
 
-                screen.update_screen(audio=None, media=None)
+                screen.update_screen(audio=audio, media=media)
                 drawing_time_ms = (time.perf_counter() - start_draw) * 1000
 
                 # 2. Draw and Render the Frame
@@ -413,11 +460,13 @@ class EventHandler:
             self.track_rotate = not self.track_rotate
             print("EventHandler.KeyAction> R: track screen rotate", self.track_rotate)
 
-        # elif key == K_UP:
-        #     print("EventHandler.KeyAction> UP: screen variant scrolling not implemented")
+        elif key == K_UP:
+            self.events.Screen('previous_profile')
+            print("EventHandler.KeyAction> UP: profile change up")
 
-        # elif key == K_DOWN:
-        #     print("EventHandler.KeyAction> DOWN: screen variant scrolling not implemented")
+        elif key == K_DOWN:
+            self.events.Screen('next_profile')
+            print("EventHandler.KeyAction> DOWN: profile change down")
 
         elif key == 'exit':
             print("EventHandler.KeyAction> quit")

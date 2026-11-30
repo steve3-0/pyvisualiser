@@ -57,3 +57,11 @@ class OutlinePresets:
     CHASSIS = CHASSIS_BEZEL
     GLASS = GLASS_CARD
     SHARP = SHARP_BOX
+
+seen: set[int] = set()
+OutlinePresetList: list[OutlineStyle] = []
+
+for obj in vars(OutlinePresets).values():
+    if isinstance(obj, OutlineStyle) and id(obj) not in seen:
+        seen.add(id(obj))
+        OutlinePresetList.append(obj)

@@ -14,10 +14,11 @@ from    pyvisualiser.core.frame_config import FrameConfig, Centred, PI
 from pyvisualiser.styles.base_defs import Channel
 
 from    pyvisualiser.styles.styles   import *
-from    pyvisualiser.styles.profiles import ProfileManager
+# from    pyvisualiser.styles.profiles import ProfileManager
 from    pyvisualiser.styles.ballistics import MeterBallistics
 from    pyvisualiser.visualisers.metadata   import TextFrame
-
+from pyvisualiser.presets.vua_presets import *
+from pyvisualiser.presets.vud_presets import *
 
 class VU:
     """Calculates instantaneous audio level, smoothed ballistics, and floating peaks."""
@@ -42,10 +43,8 @@ class VU:
         Calculates instantaneous ballistic deflection and peak values.
         Accepts optional AudioSnapshot; falls back to self.platform.vu if omitted.
         """
-        if audio_snapshot is not None:
-            target_height = audio_snapshot.get_vu(self.channel)
-        else:
-            target_height = self.platform.vu.get(self.channel, self.platform.vu.get('mono', 0.0))
+        # if audio_snapshot is not None:
+        target_height = audio_snapshot.get_vu(self.channel)
 
         smoothed_val = self.current.smoothed()
 
@@ -82,24 +81,26 @@ class VU:
 Analogue VU Meter frames
 """
 class VUMeter(Frame):
+
     def __init__(
         self,
-        parent,
-        channel: Channel | str = Channel.LEFT,
+        parent: Any,
+        channel: int = 0,
         config: Optional[FrameConfig] = None,
-        visuals: Optional[VUMeterStyle] = None
-    ):
-        self.channel = Channel.from_str(str(channel))
+        visuals: Optional[VUMeterStyle] = None,
+    ) -> None:
+        resolved_config, resolved_visuals = self.resolve_frame_envelope(
+            parent=parent,
+            config=config,
+            visuals=visuals,
+            default_preset=VUAnalogPresets.MCINTOSH,
+        )
 
-        profile = ProfileManager.get_profile()
-        self.style = visuals if visuals is not None else profile.get_style('vu_meter')
-        if self.style is None:
-            self.style = VUMeterStyle()
-
+        super().__init__(parent=parent, config=resolved_config)
+        self.channel = channel
+        self.style: VUMeterStyle = resolved_visuals
         self.ballistics = self.style.ballistics
 
-        # resolved_config = config if config is not None else FrameConfig(theme=self.style.theme)
-        super().__init__(parent, config=config)
         self.configure()
 
     def configure(self):
@@ -172,12 +173,11 @@ class VUMeter(Frame):
                          colour='alert')
 
     def update_screen(self, audio=None, media=None):
-        # self.draw_background(True)
         if self.path is None:
             self.drawVUBackground()
         else:
             self.bgdimage.draw()
-        self.drawNeedle()
+        self.drawNeedle(audio)
         return True
         
 
@@ -201,9 +201,9 @@ class VUMeter(Frame):
         if self.dB:
             self.dB.draw()
 
-    def drawNeedle(self):
-        # print("VUeter._drawNeedle", self.framestr(), "\n", self.needle.framestr())
-        vu, peaks   = self.VU.read()
+    def drawNeedle(self, audio):
+        # print("VUeter._drawNeedle", self.framestr(), "\n", self.needle.framestr(),audio)
+        vu, peaks   = self.VU.read(audio)
 
         frame_rect = self.abs_rect()
         frame_bottom = frame_rect[1] + frame_rect[3]
@@ -310,19 +310,27 @@ class VUMeter(Frame):
 
 
 """ Digital Bar VU"""
+
 class VUFrame(Frame):
+    """Bar Peak / Level Meter Frame."""
     def __init__(
         self,
-        parent,
-        channel: Channel | str = Channel.LEFT,
+        parent: Any,
+        channel: Optional[str] = Channel.MONO,
         config: Optional[FrameConfig] = None,
-        visuals: Optional[VUBarStyle] = None
-    ):
-        self.channel = Channel.from_str(str(channel))
-        self.vubar_style = visuals if visuals is not None else VUBarStyle()
+        visuals: Optional[VUBarStyle] = None,
+    ) -> None:
+        resolved_config, resolved_visuals = self.resolve_frame_envelope(
+            parent=parent,
+            config=config,
+            visuals=visuals,
+            default_preset=VUDigitalPresets.OLED_MINIMAL_VU,
+        )
 
-        resolved_config = config if config is not None else FrameConfig()
-        super().__init__(parent, config=resolved_config)
+        super().__init__(parent=parent, config=resolved_config)
+        self.channel = channel
+        self.vubar_style: VUBarStyle = resolved_visuals
+
         self.configure()
 
     def configure(self):

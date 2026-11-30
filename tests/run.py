@@ -31,6 +31,7 @@ from suite.test_desktop_profile import (
     AuraCanvasScreen,
     StellarPulseScreen,
 )
+from suite.test_presets import *
 from suite.test_hero import (
     H1, H2, H3, H4, H5, H6, H7, H8, H9,
 )
@@ -169,6 +170,20 @@ warnings.filterwarnings("ignore", category=UserWarning, message=".*pkg_resources
 HERO_SCREENS = (H1, H2, H3, H4, H5, H6, H7, H8, H9)
 
 DESKTOP_HERO_SCREENS = (DesktopNexusScreen, AuraCanvasScreen, StellarPulseScreen)
+
+PRESET_SCREENS = (
+     VUDPresetTestScreen,
+    VUAPresetTestScreen,
+    SpectrumPresetTestScreen,
+    TextPresetTestScreen,
+    # MetaPresetTestScreen,
+    OscPresetTestScreen,
+    # BackgroundPresetTestScreen,
+    # OutlinePresetTestScreen,
+    ShaderPresetTestScreen,                        
+    ImagePresetTestScreen,
+    # BarPresetTestScreen,
+    )
 
 VU_METER_SCREENS = (
     VUTungstenScreen,
@@ -314,6 +329,7 @@ ALLSCREENS = tuple(dict.fromkeys(
     + META_TEST_SCREENS
     + GEO_TEST_SCREENS
     + TEST_VISUALS
+    + PRESET_SCREENS
 ))
 
 QUICK = (VUScreen,)
@@ -329,6 +345,7 @@ SCREEN_GROUPS = {
     "meta": (META_TEST_SCREENS, "Metadata, progress and shadow screens"),
     "back": (BACKGROUND_SCREENS, "Background effects, caustics and textures"),
     "visuals": (TEST_VISUALS, "Visual tuning, parameters, audio and coverage tests"),
+    "presets": (PRESET_SCREENS, "Exercising all vis presets and profiles"),
     "art": (ART_SCREENS, "Art & image metadata screens"),
     "full": (FULL_SCREENS, "Full display layout screens"),
     "main": (MAIN_SCREENS, "Main production composite screens"),

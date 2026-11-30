@@ -50,3 +50,13 @@ class ImagePresets:
         corner_radius=0,
         border_width=0
     )
+
+    #Add blur capability
+
+seen: set[int] = set()
+ImagePresetList: list[ImageStyle] = []
+
+for obj in vars(ImagePresets).values():
+    if isinstance(obj, ImageStyle) and id(obj) not in seen:
+        seen.add(id(obj))
+        ImagePresetList.append(obj)

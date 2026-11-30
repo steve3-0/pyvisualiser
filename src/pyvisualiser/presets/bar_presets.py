@@ -50,3 +50,11 @@ class BarPresets:
         tip=False,
         effects=BarEffects(threshold=0.9, scale=1.0, blur=0.2, alpha=100)
     )
+
+seen: set[int] = set()
+BarPresetList: list[BarStyle] = []
+
+for obj in vars(BarPresets).values():
+    if isinstance(obj, BarStyle) and id(obj) not in seen:
+        seen.add(id(obj))
+        BarPresetList.append(obj)

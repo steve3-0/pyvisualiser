@@ -54,7 +54,7 @@ class TextFrame(Frame):
     def update_screen(self, text=None, colour=None, fontmax=None, audio=None, media=None):
         if text is None and self.update_fn is not None:
             try:
-                text = self.update_fn(media)
+                text = self.update_fn(audio=audio,media=media)
             except TypeError:
                 text = self.update_fn()
         elif text is None:

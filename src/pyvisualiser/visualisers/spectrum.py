@@ -22,6 +22,8 @@ from pyvisualiser.styles.profiles import ProfileManager
 from pyvisualiser.styles.ballistics import MeterBallistics, FFTBallistics
 from pyvisualiser.styles.state import AudioSnapshot
 from pyvisualiser.styles.base_defs import Channel, Orientation
+from pyvisualiser.presets.spectrum_presets import SpectrumPresets
+
 
 
 
@@ -141,21 +143,24 @@ class Spectrum:
         # print("Spectrum.read> ", self.current[i].__str__())
 
 class SpectrumFrame(Frame, Spectrum):
+
     def __init__(
         self,
         parent,
         channel: Channel | str = Channel.MONO,
         config: Optional[FrameConfig] = None,
-        visuals: Optional[SpectrumStyle] = None
-    ):
-        self.channel = Channel.from_str(str(channel))
+        visuals: Optional[SpectrumStyle] = None,
+    ) -> None:
+        resolved_config, resolved_visuals = self.resolve_frame_envelope(
+            parent=parent,
+            config=config,
+            visuals=visuals,
+            default_preset=SpectrumPresets.OCTAVE_31_STUDIO_SPECTRUM,
+        )
 
-        self.spectrum_style = visuals if visuals is not None else SpectrumStyle()
-        self.bar_style = self.spectrum_style.bar_style
-
-        resolved_config = config if config is not None else FrameConfig()
-
-        Frame.__init__(self, parent, config=resolved_config)
+        super().__init__(parent=parent, config=resolved_config)
+        self.channel = channel
+        self.spectrum_style: SpectrumStyle = resolved_visuals
         self.configure()
 
     def configure(self):
@@ -169,14 +174,14 @@ class SpectrumFrame(Frame, Spectrum):
             ballistics=self.spectrum_style.ballistics,
             platform=self.platform
         )
-        self.bar = Bar(self, box_size=(self.width, spectrum_h), bar_style=self.bar_style)
+        self.bar = Bar(self, box_size=(self.width, spectrum_h), bar_style=self.spectrum_style.bar_style)
 
     def update_screen(self, audio=None, media=None):
         self.read(self.channel, audio_snapshot=audio)
 
         is_flipped = getattr(self.spectrum_style, 'flip', False)
         col_mode = getattr(self.spectrum_style, 'colour_mode', 'vert')
-        right_offset = getattr(self.bar_style, 'right_offset', 0)
+        right_offset = getattr(self.spectrum_style.bar_style, 'right_offset', 0)
 
         if is_flipped:
             n = len(self.current)
@@ -208,16 +213,20 @@ class Diamondiser(Frame, Spectrum):
         parent,
         channel: Channel | str = Channel.MONO,
         config: Optional[FrameConfig] = None,
-        visuals: Optional[SpectrumStyle] = None,
-        ballistics: Optional[FFTBallistics] = None
+        visuals: Optional[SpectrumStyle] = None
     ):
-        self.channel = Channel.from_str(str(channel))
-        self.ballistics = ballistics
-        self.spectrum_style = visuals if visuals is not None else SpectrumStyle(barsize_pc=1.0)
-        self.bar_style = self.spectrum_style.bar_style
 
-        resolved_config = config if config is not None else FrameConfig(square=True)
-        super().__init__(parent, config=resolved_config)
+        resolved_config, resolved_visuals = self.resolve_frame_envelope(
+            parent=parent,
+            config=config,
+            visuals=visuals,
+            default_preset=None,
+        )
+
+        super().__init__(parent=parent, config=resolved_config)
+        self.channel = channel
+        self.spectrum_style: SpectrumStyle = resolved_visuals
+
         self.configure()
 
     def configure(self):
@@ -226,7 +235,7 @@ class Diamondiser(Frame, Spectrum):
             self.w,
             barsize_pc=self.spectrum_style.barsize_pc,
             bandwidth=8000,
-            ballistics=self.ballistics,
+            ballistics=self.spectrum_style.ballistics,
             platform=self.platform
         )
         self.max_radius = self.h / 2

@@ -24,9 +24,10 @@ from    pyvisualiser.visualisers.glvisualisers import ShaderFrame
 from    pyvisualiser.visualisers.text import TextFrame
 from    pyvisualiser.core.frame_config import FrameConfig, Centred, FullScale, PI   
 from    pyvisualiser.styles.styles import TextStyle, PlayProgressStyle, ImageStyle, BarStyle, ShaderStyle
-from    pyvisualiser.styles.profiles import ProfileManager
+# from    pyvisualiser.styles.profiles import ProfileManager
 from pyvisualiser.styles.base_defs import *
 from pyvisualiser.styles.state import MediaSnapshot
+from pyvisualiser.presets.playprogress_presets import *
 
 
 """ Play progress indicators frame for displaying elapsed and remaining time with a visual progress bar."""
@@ -46,18 +47,26 @@ class TimecodeMixin:
     def _resolve_platform(self, platform: Optional[Any] = None) -> Any:
         return platform if platform is not None else getattr(self, "platform", None)
 
-    def _update_elapsed(self, platform: Optional[Any] = None) -> str:
-        target = self._resolve_platform(platform)
-        elapsed = getattr(target, "elapsed", 0.0) or 0.0
+    def _update_elapsed(self, platform: Optional[Any] = None, audio = None, media = None) -> str:
+        # print("TimecodeMixin",audio, media)
+        if media is not None:
+            elapsed = media.elapsed
+        else:
+            target = self._resolve_platform(platform)
+            elapsed = getattr(target, "elapsed", 0.0) or 0.0
         return f"{self._format_seconds(elapsed)}"
 
-    def _update_remaining(self, platform: Optional[Any] = None) -> str:
-        target = self._resolve_platform(platform)
-        duration = getattr(target, "duration", 0.0) or 0.0
-        elapsed = getattr(target, "elapsed", 0.0) or 0.0
+    def _update_remaining(self, platform: Optional[Any] = None, audio = None, media = None) -> str:
+        if media is not None:
+            duration = media.duration
+            elapsed = media.elapsed
+        else:
+            target = self._resolve_platform(platform)
+            duration = getattr(target, "duration", 0.0) or 0.0
+            elapsed = getattr(target, "elapsed", 0.0) or 0.0
         return f"{self._format_seconds(duration - elapsed)}"
 
-    def _update_duration(self, platform: Optional[Any] = None) -> str:
+    def _update_duration(self, platform: Optional[Any] = None, audio = None) -> str:
         target = self._resolve_platform(platform)
         duration = getattr(target, "duration", 0.0) or 0.0
         return f"  {self._format_seconds(duration)}"
@@ -218,14 +227,21 @@ class PlayProgressFrame(TimecodeMixin, Frame):
 
     def __init__(
         self,
-        parent,
+        parent: Any,
+        source_key: str = "progress",
         config: Optional[FrameConfig] = None,
-        visuals: Optional[PlayProgressStyle] = None
-    ):
-        self.progress_style = visuals if visuals is not None else PlayProgressStyle()
+        visuals: Optional[PlayProgressStyle] = None,
+    ) -> None:
+        resolved_config, resolved_visuals = self.resolve_frame_envelope(
+            parent=parent,
+            config=config,
+            visuals=visuals,
+            default_preset=PlayProgressPresets.AUTO,
+        )
 
-        resolved_config = config if config is not None else parent.config.change(z_order=10)
-        super().__init__(parent, config=resolved_config)
+        super().__init__(parent=parent, config=resolved_config)
+        self.source_key = source_key
+        self.progress_style: PlayProgressStyle = resolved_visuals
         self.configure()
 
 

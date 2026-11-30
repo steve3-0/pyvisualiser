@@ -20,7 +20,7 @@ from pyvisualiser.styles.styles import *
 
 
 class Background:
-    def __init__(self, frame, background=None):
+    def __init__(self, frame, background=None, visuals=None):
         self.frame = frame
         self.background = background
         self.background_base = None

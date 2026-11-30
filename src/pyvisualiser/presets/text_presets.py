@@ -46,3 +46,11 @@ class TextPresets:
         justify=('centre', 'middle'),
         wrap=False
     )
+
+seen: set[int] = set()
+TextPresetList: list[TextStyle] = []
+
+for obj in vars(TextPresets).values():
+    if isinstance(obj, TextStyle) and id(obj) not in seen:
+        seen.add(id(obj))
+        TextPresetList.append(obj)

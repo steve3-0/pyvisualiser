@@ -34,3 +34,12 @@ class OscillogrammePresets:
         decay=0.4,
         bar_style=BarStyle(led_h=6, led_gap=2, radius=1)
     )
+
+
+seen: set[int] = set()
+OscillogrammePresetList: list[OscillogrammeStyle] = []
+
+for obj in vars(OscillogrammePresets).values():
+    if isinstance(obj, OscillogrammeStyle) and id(obj) not in seen:
+        seen.add(id(obj))
+        OscillogrammePresetList.append(obj)

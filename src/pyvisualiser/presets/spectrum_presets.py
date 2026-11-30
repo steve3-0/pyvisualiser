@@ -13,31 +13,29 @@ from ..styles.ballistics import FFTBallistics
 from ..styles.styles import BarEffects, BarStyle, ReflectionStyle, SpectrumStyle
 
 
-@dataclass(frozen=True)
-class SpectrumBundle:
-    """Cohesive bundle coupling FFT dynamics with nested spectrum styles."""
-    style: SpectrumStyle
-    ballistics: FFTBallistics
+# @dataclass(frozen=True)
+# class SpectrumBundle:
+#     """Cohesive bundle coupling FFT dynamics with nested spectrum styles."""
+#     style: SpectrumStyle
+#     ballistics: FFTBallistics
 
 
 # 1. Studio Equalizer Spectrum (Clean standard frequency distribution)
-OCTAVE_31_STUDIO_SPECTRUM = SpectrumBundle(
-    style=SpectrumStyle(
-        barsize_pc=0.75,
-        barw_min=3,
-        barw_max=30,
-        bar_style=BarStyle(
-            orient='vert',
-            led_h=8,
-            led_gap=2,
-            radius=1,
-            tip=False,
-            effects=BarEffects(
-                threshold=0.75,
-                scale=2.0,
-                blur=1.0,
-                alpha=150
-            )
+OCTAVE_31_STUDIO_SPECTRUM =SpectrumStyle(
+    barsize_pc=0.75,
+    barw_min=3,
+    barw_max=30,
+    bar_style=BarStyle(
+        orient='vert',
+        led_h=8,
+        led_gap=2,
+        radius=1,
+        tip=False,
+        effects=BarEffects(
+            threshold=0.75,
+            scale=2.0,
+            blur=1.0,
+            alpha=150
         )
     ),
     ballistics=FFTBallistics(
@@ -49,24 +47,22 @@ OCTAVE_31_STUDIO_SPECTRUM = SpectrumBundle(
 )
 
 # 2. Reflective Horizon Spectrum (Ultrawide panel setup with floor reflection)
-REFLECTIVE_HORIZON_SPECTRUM = SpectrumBundle(
-    style=SpectrumStyle(
-        barsize_pc=0.82,
-        barw_min=2,
-        barw_max=20,
-        bar_style=BarStyle(
-            orient='vert',
-            led_h=10,
-            led_gap=1,
-            radius=2,
-            tip=True,
-            effects=BarEffects(
-                threshold=0.6,
-                scale=2.5,
-                blur=1.5,
-                alpha=200,
-                reflection=ReflectionStyle(size=0.4, opacity=0.4)
-            )
+REFLECTIVE_HORIZON_SPECTRUM = SpectrumStyle(
+    barsize_pc=0.82,
+    barw_min=2,
+    barw_max=20,
+    bar_style=BarStyle(
+        orient='vert',
+        led_h=10,
+        led_gap=1,
+        radius=2,
+        tip=True,
+        effects=BarEffects(
+            threshold=0.6,
+            scale=2.5,
+            blur=1.5,
+            alpha=200,
+            reflection=ReflectionStyle(size=0.4, opacity=0.4)
         )
     ),
     ballistics=FFTBallistics(
@@ -78,23 +74,21 @@ REFLECTIVE_HORIZON_SPECTRUM = SpectrumBundle(
 )
 
 # 3. High-Resolution Lab RTA (Rapid response, precision measurement bars)
-HIRES_LAB_ANALYZER_SPECTRUM = SpectrumBundle(
-    style=SpectrumStyle(
-        barsize_pc=0.90,
-        barw_min=1,
-        barw_max=15,
-        bar_style=BarStyle(
-            orient='vert',
-            led_h=12,
-            led_gap=0,
-            radius=0,
-            tip=False,
-            effects=BarEffects(
-                threshold=0.8,
-                scale=1.5,
-                blur=0.8,
-                alpha=180
-            )
+HIRES_LAB_ANALYZER_SPECTRUM =SpectrumStyle(
+    barsize_pc=0.90,
+    barw_min=1,
+    barw_max=15,
+    bar_style=BarStyle(
+        orient='vert',
+        led_h=12,
+        led_gap=0,
+        radius=0,
+        tip=False,
+        effects=BarEffects(
+            threshold=0.8,
+            scale=1.5,
+            blur=0.8,
+            alpha=180
         )
     ),
     ballistics=FFTBallistics(
@@ -106,24 +100,22 @@ HIRES_LAB_ANALYZER_SPECTRUM = SpectrumBundle(
 )
 
 # 4. Cyberpunk Dual-Gradient Mirror Spectrum (Vibrant multi-segment bars)
-CYBERPUNK_DUAL_SPECTRUM = SpectrumBundle(
-    style=SpectrumStyle(
-        barsize_pc=0.78,
-        barw_min=4,
-        barw_max=25,
-        flip=False,
-        bar_style=BarStyle(
-            orient='vert',
-            led_h=6,
-            led_gap=2,
-            radius=2,
-            tip=True,
-            effects=BarEffects(
-                threshold=0.5,
-                scale=3.0,
-                blur=2.0,
-                alpha=220
-            )
+CYBERPUNK_DUAL_SPECTRUM =SpectrumStyle(
+    barsize_pc=0.78,
+    barw_min=4,
+    barw_max=25,
+    flip=False,
+    bar_style=BarStyle(
+        orient='vert',
+        led_h=6,
+        led_gap=2,
+        radius=2,
+        tip=True,
+        effects=BarEffects(
+            threshold=0.5,
+            scale=3.0,
+            blur=2.0,
+            alpha=220
         )
     ),
     ballistics=FFTBallistics(
@@ -135,23 +127,21 @@ CYBERPUNK_DUAL_SPECTRUM = SpectrumBundle(
 )
 
 # 5. Phosphor CRT Green (Vintage oscillographic phosphor decay rate)
-PHOSPHOR_CRT_SPECTRUM = SpectrumBundle(
-    style=SpectrumStyle(
-        barsize_pc=0.70,
-        barw_min=5,
-        barw_max=35,
-        bar_style=BarStyle(
-            orient='vert',
-            led_h=5,
-            led_gap=2,
-            radius=1,
-            tip=False,
-            effects=BarEffects(
-                threshold=0.7,
-                scale=2.0,
-                blur=1.2,
-                alpha=160
-            )
+PHOSPHOR_CRT_SPECTRUM =SpectrumStyle(
+    barsize_pc=0.70,
+    barw_min=5,
+    barw_max=35,
+    bar_style=BarStyle(
+        orient='vert',
+        led_h=5,
+        led_gap=2,
+        radius=1,
+        tip=False,
+        effects=BarEffects(
+            threshold=0.7,
+            scale=2.0,
+            blur=1.2,
+            alpha=160
         )
     ),
     ballistics=FFTBallistics(
@@ -178,3 +168,11 @@ class SpectrumPresets:
     HIRES_LAB_ANALYZER_SPECTRUM = HIRES_LAB_ANALYZER_SPECTRUM
     CYBERPUNK_DUAL_SPECTRUM = CYBERPUNK_DUAL_SPECTRUM
     PHOSPHOR_CRT_SPECTRUM = PHOSPHOR_CRT_SPECTRUM
+
+seen: set[int] = set()
+SpectrumPresetList: list[SpectrumStyle] = []
+
+for obj in vars(SpectrumPresets).values():
+    if isinstance(obj, SpectrumStyle) and id(obj) not in seen:
+        seen.add(id(obj))
+        SpectrumPresetList.append(obj)

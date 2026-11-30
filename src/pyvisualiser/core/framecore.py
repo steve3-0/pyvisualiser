@@ -24,10 +24,11 @@ from typing import Optional, Union, Tuple, Dict, Any
 from   pathlib import Path
 import os
 
-from pyvisualiser.styles.colour_palette import COLOUR_THEMES, purple
+from pyvisualiser.styles.colour_palette import COLOUR_THEMES, purple, ThemeRegistry
 from pyvisualiser.styles.presets import BackgroundDefault, PaletteDefault, OutlineDefault
-from pyvisualiser.styles.profiles import ProfileManager
-from   pyvisualiser.core.frame_config import FrameConfig, Centred, FullScale, PI
+from pyvisualiser.core.profile import ProfileManager
+from pyvisualiser.core.frame_config import FrameConfig, Centred, FullScale, PI
+from dataclasses import replace
 
 class Geometry():
     def __init__(self, bounds=None, screen_wh=None, scalers=(1.0,1.0), align=Centred, square=False, outline_w=0, padding=0):
@@ -522,41 +523,64 @@ class Frame(Geometry):
         
     """
 
-
     def __init__(self, parent, config: Optional[FrameConfig] = None):
         """
         Initialise a Frame container strictly via a FrameConfig specification.
         Child frames automatically inherit theme and context from the parent container.
+        Top-level screens adopt ambient theme and atmosphere from the active Profile.
         """
-
         # 1. Resolve configuration or fall back to default
         self.config = config if config is not None else FrameConfig.default()
-        
+
         self.scalers = self.config.scalers
         self.alignment = self.config.align
         self.square = self.config.square
         self.padding = self.config.padding
         self.z_order = self.config.z_order
 
-        # 2. Hierarchy & Parent Context Inheritance
+        # 2. Hierarchy & Context Inheritance
         if isinstance(parent, Frame):
+            # -------------------------------------------------------------
             # Sub-frame: scale to parent's inner canvas
+            # -------------------------------------------------------------
             bounds = parent.canvas_coords()
-            
-            # INHERITANCE: If theme is omitted in child config, inherit from parent container
-            self.theme = parent.theme if self.config.theme is None else self.config.theme
             self.platform = parent.platform
-            
+
+            # INHERITANCE: If theme is omitted in child config, inherit from parent container
+            if self.config.theme is not None:
+                self.theme = self.config.theme.lower()
+            else:
+                self.theme = parent.theme.lower()
+
             # Sub-frames default to no background unless explicitly styled in config
             resolved_background = self.config.background
+
         else:
-            # Screen (top-level Frame): scale to display boundary
+            # -------------------------------------------------------------
+            # Screen (top-level Frame): parent is Platform
+            # -------------------------------------------------------------
             bounds = parent.boundary
             self.platform = parent
-            
-            # Top-level screen defaults to theme and default background
-            self.theme = PaletteDefault if self.config.theme is None else self.config.theme
-            resolved_background = BackgroundDefault if self.config.background is None else self.config.background
+
+            active_profile = ProfileManager.get_active()
+
+            # TOP-LEVEL SCREEN THEME: Config theme overrides profile; otherwise use active profile
+            if self.config.theme is not None:
+                self.theme = self.config.theme.lower()
+            else:
+                self.theme = active_profile.theme.name.lower()
+
+            # TOP-LEVEL SCREEN ATMOSPHERE: Config background overrides profile atmosphere
+            if self.config.background is not None:
+                resolved_background = self.config.background
+            elif hasattr(active_profile, "background") and active_profile.background is not None:
+                resolved_background = active_profile.background
+            else:
+                resolved_background = BackgroundDefault
+
+        # Keep self.config in sync with the resolved theme
+        if self.config.theme != self.theme:
+            self.config = replace(self.config, theme=self.theme)
 
         self.frames = []
         self.outline_frame = self.platform.create_outline(self, self.config.outline)
@@ -573,15 +597,13 @@ class Frame(Geometry):
             self.padding,
         )
 
+        # 4. Bind theme palette and construct background surface
         self.colours = Colour(self.theme, self.w)
         self.background_frame = self.platform.create_background(self, resolved_background)
 
+
     def __iadd__(self, frame):
         self.frames.append(frame)
-
-        # if frame.background_frame.is_opaque():
-            # print("Frame.__add__> child %s has opaque background forcing redraw> %s" % (type(frame).__name__, self.__str__()))
-        # self.background_frame.per_frame_update()
 
         return self
 
@@ -589,20 +611,6 @@ class Frame(Geometry):
     # to dynamically change the geometry:
     # 1. scale and realign the current frame
     # 2. update the geometry of the children frames recusively (the scaling & alignment remains, its the change in parent bounds that causes the update)
-    # def update_geometry(self, bounds, scalers=None, align=None, offset=None):
-    #     # print("Frame.update_geometry> ", bounds, scalers, align, offset, self.framestr())
-    #     self.change_bounds(bounds)
-    #     self.scale(scalers)
-    #     self.align(align, offset)
-    #     if hasattr(self, 'configure'): self.configure()
-
-    #     for f in self.frames:
-    #         # print("Frame.update_geometry> child from ", f.bounds, "to new parent", f.abs_coords(), f.scalers, f.align_offset,"has config", hasattr(f, 'configure'), f.framestr())
-    #         f.update_geometry(self.canvas_coords())
-    #         if hasattr(f, 'configure'): 
-    #             # self.background_frame         = self.platform.create_background(self,self.background)
-    #             f.configure()
-
     def update_geometry(self, bounds, scalers=None, align=None, offset=None):
         try:
             self.change_bounds(bounds)
@@ -631,15 +639,14 @@ class Frame(Geometry):
         # Order is critical: draw_outline should register its Glow as a pre-pass BEFORE the background
         # so that the glow sits behind the background layer.
         self.draw_outline()
-        self.draw_background(audio=None, media=None)
-
+        self.draw_background(audio=audio, media=media)
         # Sort frames by z_order for drawing (lowest first)
         draw_list = sorted(self.frames, key=lambda x: x.z_order)
         for f in draw_list:
-            # print("Frame.draw> ", type(f).__name__, "has draw ", hasattr(f, 'draw'), "has undraw ", hasattr(f, 'undraw'))
+            # print("Frame.draw> ", type(f).__name__, "has draw ", hasattr(f, 'draw'), "has undraw ", hasattr(f, 'undraw'), audio)
             f.draw_outline()
-            f.draw_background(audio=None, media=None)
-            f.update_screen(audio=None, media=None)  
+            f.draw_background(audio=audio, media=media)
+            f.update_screen(audio=audio, media=media)  
 
 
     def draw_background(self, audio=None, media=None):
@@ -704,49 +711,70 @@ class Frame(Geometry):
         return RowFramer(self, row_ratios=ratios, padpc=padpc, config=cfg)
 
 
+
     @classmethod
     def resolve_frame_envelope(
         cls,
-        parent: Any,
+        parent: Optional[Any],
         config: Optional[FrameConfig] = None,
         visuals: Optional[Any] = None,
-        default_preset: Optional[Any] = None
-        ) -> Tuple[FrameConfig, Any]:
-        """
-        Unified 1-line layout and styling resolution for all Frame components.
+        default_preset: Optional[Any] = None,
+    ) -> Tuple[FrameConfig, Any]:
+        """Resolves the effective FrameConfig and component Visuals/Ballistics package.
 
-        Takes component_name automatically from `cls.__name__`.
-        1. Resolves Visuals: Explicit visuals -> Profile default preset -> Fallback Preset.
-        2. Resolves FrameConfig: Explicit config -> Parent-inherited config (theme/bounds).
-        """
-        from pyvisualiser.styles.profiles import ProfileManager
-        profile = ProfileManager.get_profile() if hasattr(ProfileManager, 'get_profile') else None
+        Resolution Precedence for Visuals:
+        1. Explicitly provided `visuals` instance
+        2. Profile-configured default (`ProfileManager.get_default_visuals(cls)`)
+        3. Built-in component fallback (`default_preset`)
 
-        # 1. Resolve Style Dataclass (encapsulates all styling & ballistics)
-        if visuals is not None:
-            resolved_visuals = visuals
+        Resolution for Config & Theme:
+        - If config is None, instantiate a clean `FrameConfig()`
+        - Inherit theme from parent frame if not explicitly defined on config
+        - Fallback to active profile theme if parent has no theme
+        """
+            
+        active_profile = ProfileManager.get_active()
+
+        # 1. Theme Resolution
+        inherited_theme = config.theme if config and config.theme else None
+
+        if inherited_theme is None:
+            # Check if parent is a Frame with an explicit theme attribute
+            parent_theme = getattr(parent, "theme", None)
+            # Or a Frame with a config envelope
+            if parent_theme is None and hasattr(parent, "config") and parent.config:
+                parent_theme = getattr(parent.config, "theme", None)
+
+            # If parent is Platform (or None), parent_theme will be None!
+            # Fall back directly to the ambient active profile theme:
+            inherited_theme = parent_theme if parent_theme is not None else active_profile.theme.name
+
+        # Construct safe, frozen FrameConfig
+        if config is None:
+            resolved_config = FrameConfig(theme=inherited_theme)
+        elif config.theme is None:
+            resolved_config = replace(config, theme=inherited_theme)
         else:
-            profile_default = None
-            if profile and hasattr(profile, 'get_default_visuals'):
-                profile_default = profile.get_default_visuals(cls.__name__)
-            elif profile and hasattr(profile, 'defaults'):
-                profile_default = profile.defaults.get(cls.__name__)
-
-            resolved_visuals = profile_default if profile_default is not None else default_preset
-
-        # 2. Resolve Spatial Configuration (inheriting theme from parent if omitted)
-        if config is not None:
             resolved_config = config
-        else:
-            # Automatic parent theme inheritance
-            theme_name = getattr(parent, 'theme', None)
-            if theme_name is None and profile:
-                theme_name = getattr(profile, 'default_theme', 'hifi')
-            resolved_config = FrameConfig(theme=theme_name or 'hifi')
+
+        # print(f"DEBUG: {cls.__name__} resolved theme: '{resolved_config.theme}' inherited_theme '{inherited_theme}'")
+        # 2. Visuals Resolution (Direct from ProfileManager)
+        resolved_visuals = visuals
+        if resolved_visuals is None:
+            resolved_visuals = active_profile.get_default_visuals(cls)
+            if resolved_visuals is None:
+                resolved_visuals = active_profile.get_default_visuals(cls.__name__)
+
+        if resolved_visuals is None:
+            resolved_visuals = default_preset
+            raise ValueError(
+                f"No visuals or preset could be resolved for {cls.__name__}. "
+                f"Provide `visuals`, register a default in the active profile, "
+                f"or specify a `default_preset`."
+            )
 
         return resolved_config, resolved_visuals
 
-#End of Frame class
 
 """
 Is an alignment device to equally align all the subframes in columns, with a padding (ie spacing), that is even.

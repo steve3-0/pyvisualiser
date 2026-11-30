@@ -51,3 +51,11 @@ class ShaderPresets:
         fold_offset=0.5,
         audio_reactivity=1.1
     )
+
+seen: set[int] = set()
+ShaderPresetList: list[ShaderStyle] = []
+
+for obj in vars(ShaderPresets).values():
+    if isinstance(obj, ShaderStyle) and id(obj) not in seen:
+        seen.add(id(obj))
+        ShaderPresetList.append(obj)

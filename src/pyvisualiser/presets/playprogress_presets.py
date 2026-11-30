@@ -39,3 +39,11 @@ class PlayProgressPresets:
         colour='mid',
         text_style=TextStyle(colour='light')
     )
+
+seen: set[int] = set()
+PlayProgressPresetList: list[PlayProgressStyle] = []
+
+for obj in vars(PlayProgressPresets).values():
+    if isinstance(obj, PlayProgressStyle) and id(obj) not in seen:
+        seen.add(id(obj))
+        PlayProgressPresetList.append(obj)
