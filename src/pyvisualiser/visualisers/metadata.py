@@ -27,7 +27,8 @@ from    pyvisualiser.styles.styles import TextStyle, PlayProgressStyle, ImageSty
 from    pyvisualiser.styles.profiles import ProfileManager
 from pyvisualiser.styles.base_defs import *
 from pyvisualiser.styles.state import MediaSnapshot
-
+from pyvisualiser.presets.image_presets import *
+from pyvisualiser.presets.text_presets import *
 
 """ Text based frames for displaying metadata such as track title, album, artist, and play progress."""
 # class TextFrame(Frame):
@@ -72,7 +73,7 @@ from pyvisualiser.styles.state import MediaSnapshot
 #         return True
 
 
-class MetaData(TextFrame):
+class MetaText(TextFrame):
     def __init__(
         self,
         parent,
@@ -80,11 +81,20 @@ class MetaData(TextFrame):
         config: Optional[FrameConfig] = None,
         visuals: Optional[TextStyle] = None
     ):
+        resolved_config, resolved_visuals = self.resolve_frame_envelope(
+            parent=parent,
+            config=config,
+            visuals=visuals,
+            default_preset=TextPresets.DEFAULT,
+        )
+        # self.justify = Centred if resolved_visuals is None else resolved_visuals.justify
+        # # self.justify = Centred if self.justify is None else self.justify
+        # super().__init__(parent, config=config)
         self.metadata_key = str(key).lower()
-        align = config.align if config is not None else Centred
-        colour= visuals.colour if visuals is not None else 'mid'
-        style = visuals if visuals is not None else TextStyle()
-        style = TextStyle(justify=align, colour=colour)
+        # align = config.align if config is not None else Centred
+        # colour= visuals.colour if visuals is not None else 'mid'
+        # style = visuals if visuals is not None else TextStyle()
+        # style = TextStyle(justify=align, colour=colour)
 
         def _resolver(media=None):
             if media is not None:
@@ -94,8 +104,8 @@ class MetaData(TextFrame):
         super().__init__(
             parent,
             text="",
-            config=config,
-            visuals=style,
+            config=resolved_config,
+            visuals=resolved_visuals,
             update_fn=_resolver
         )
 
@@ -107,21 +117,26 @@ class MetaDataFrame(Frame):
     def __init__(
         self,
         parent,
-        justify='centre',
+        visuals: Optional[TextStyle] = None, 
         config: Optional[FrameConfig] = None
     ):
-        resolved_config = config if config is not None else parent.config
+        resolved_config, resolved_visuals = self.resolve_frame_envelope(
+            parent=parent,
+            config=config,
+            visuals=visuals,
+            default_preset=TextPresets.DEFAULT,
+        )
+        self.visuals = resolved_visuals if resolved_visuals is not None else TextStyle()
         super().__init__(parent, config=resolved_config)
-        self.justify = justify
-
         self.configure()
 
     def configure(self):
         # Build 4-row stack: Track, Album, Artist, Progress Bar
         rows = RowFramer(self, row_ratios=(1.5, 1, 1, 1), padpc=0.3, config=FrameConfig(padding=0.0))
-        rows += MetaData(rows, MetadataKey.TRACK,  visuals=TextStyle(colour='foreground', justify=self.justify))
-        rows += MetaData(rows, MetadataKey.ALBUM,  visuals=TextStyle(colour='light', justify=self.justify))
-        rows += MetaData(rows, MetadataKey.ARTIST, visuals=TextStyle(colour='light', justify=self.justify))
+        visuals = replace(self.visuals, colour='foreground', justify=Centred)
+        rows += MetaText(rows, MetadataKey.TRACK,  visuals=visuals)
+        rows += MetaText(rows, MetadataKey.ALBUM,  visuals=replace(self.visuals, colour='light'))
+        rows += MetaText(rows, MetadataKey.ARTIST, visuals=replace(self.visuals, colour='light'))
 
         rows += PlayProgressFrame(rows)
 
@@ -176,12 +191,20 @@ class MetaImages(ArtFrame):
         config: Optional[FrameConfig] = None,
         visuals: Optional[ImageStyle] = None
     ):
+        resolved_config, resolved_visuals = self.resolve_frame_envelope(
+            parent=parent,
+            config=config,
+            visuals=visuals,
+            default_preset=ImagePresets.ALBUM_GLOW_BEZEL,
+        )
+
+        super().__init__(parent=parent, config=resolved_config)
+
         art_key = str(key).lower()
         attr_name = f"{'album' if 'album' in art_key else 'artist'}_art"
         is_square = 'album' in art_key
 
-        self.image_style = visuals if visuals is not None else ImageStyle()
-        resolved_config = config if config is not None else FrameConfig(square=is_square)
+        self.image_style = resolved_visuals if resolved_visuals is not None else ImageStyle()
         resolved_config = resolved_config.change(square=is_square)
 
         ArtFrame.__init__(

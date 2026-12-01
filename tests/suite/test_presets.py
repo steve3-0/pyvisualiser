@@ -148,19 +148,32 @@ class OscPresetTestScreen(PresetTestFrame):
                          visualisercls=Oscilogramme
                          )
 
-# class BackgroundPresetTestScreen(PresetTestFrame):
-#     def __init__(self, platform, config: Optional[FrameConfig] = None):
-#         super().__init__(platform, 
-#                          config=None, 
-#                          presets=BackgroundPresetList, 
-#                          visualisercls=Background)
 
-# class OutlinePresetTestScreen(PresetTestFrame):
-#     def __init__(self, platform, config: Optional[FrameConfig] = None):
-#         super().__init__(platform, 
-#                          config=None, 
-#                          presets=OutlinePresetList, 
-#                          visualisercls=Outline)
+class BackgroundT(Frame):
+    def __init__(self, platform, config: Optional[FrameConfig] = None, visuals=None):
+        Frame.__init__(self, platform, config=FrameConfig(theme='zomp'))
+        # cols = ColFramer(self, config=FrameConfig(        background = BackgroundStyle(colour='background')))
+        # cols += MetaImages(cols, key='artist', config=FrameConfig(outline=None))
+        self += TextFrame(self,"background", visuals=None, config=FrameConfig(background=visuals))
+class BackgroundPresetTestScreen(PresetTestFrame):
+    def __init__(self, platform, config: Optional[FrameConfig] = None):
+        super().__init__(platform, 
+                         config=None, 
+                         presets=BackgroundPresetList, 
+                         visualisercls=BackgroundT)
+
+class OutlineT(Frame):
+    def __init__(self, platform, config: Optional[FrameConfig] = None, visuals=None):
+        Frame.__init__(self, platform, config=FrameConfig(theme='zomp'))
+        # cols = ColFramer(self, config=FrameConfig(        background = BackgroundStyle(colour='background')))
+        # cols += MetaImages(cols, key='artist', config=FrameConfig(outline=None))
+        self += TextFrame(self,"outline", visuals=None, config=FrameConfig(outline=visuals))
+class OutlinePresetTestScreen(PresetTestFrame):
+    def __init__(self, platform, config: Optional[FrameConfig] = None):
+        super().__init__(platform, 
+                         config=None, 
+                         presets=OutlinePresetList, 
+                         visualisercls=OutlineT)
 
 class ShaderPresetTestScreen(PresetTestFrame):                        
     def __init__(self, platform, config: Optional[FrameConfig] = None):

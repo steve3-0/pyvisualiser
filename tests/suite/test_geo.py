@@ -17,7 +17,7 @@ from pyvisualiser.styles.styles import (
     VUBarStyle,
 )
 from pyvisualiser.visualisers.vumeters import VU2chFrame, VUFrame
-from pyvisualiser.visualisers.metadata import MetaImages, TextFrame, MetaData, MetaDataFrame
+from pyvisualiser.visualisers.metadata import MetaImages, TextFrame, MetaText, MetaDataFrame
 from pyvisualiser.visualisers.spectrum import SpectrumFrame
 from pyvisualiser.visualisers.oscillogramme import OscilogrammeBar
 
@@ -82,7 +82,7 @@ class RowAlignedScreen(Frame):
         rowframe = self.add_rows(config=FrameConfig(scalers=(1.0, 1.0), padding=10, background=BackgroundStyle(colour='dark'), outline=out))
         rowframe += TextFrame(parent=rowframe, text='left', config=FrameConfig(scalers=(1.0, 1.0), background=BackgroundStyle(colour='light'), outline=out))
         rowframe += TextFrame(parent=rowframe, text='mid on a very long string that needs to be even longer', visuals=TextStyle(wrap=True), config=FrameConfig(background=BackgroundStyle(colour='mid'), outline=out))
-        rowframe += MetaData(parent=rowframe, key=MetadataKey.TRACK, config=FrameConfig(outline=out), visuals=TextStyle(colour='foreground'))
+        rowframe += MetaText(parent=rowframe, key=MetadataKey.TRACK, config=FrameConfig(outline=out), visuals=TextStyle(colour='foreground'))
 
 
 class F1(Frame):

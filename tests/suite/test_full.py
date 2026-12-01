@@ -70,17 +70,17 @@ class Screen3(Frame):
 
         row1 = colframe.add_rows(ratios=(5, 1))
         row1 += MetaImages(row1, key=MetadataKey.ALBUM, config=FrameConfig(outline=OutlineStyle(colour='light', width=5, opacity=0.8, radius=10)))
-        row1 += MetaData(row1, key=MetadataKey.ALBUM, visuals=TextStyle(justify=('centre', 'middle'), colour='mid'))
+        row1 += MetaText(row1, key=MetadataKey.ALBUM, visuals=TextStyle(justify=('centre', 'middle'), colour='mid'))
 
         row2 = colframe.add_rows(ratios=(5, 0.3, 1), padpc=0.0)
         spec_style = SpectrumStyle(barw_min=3, barsize_pc=1, bar_style=BarStyle(led_gap=5, peak_h=3, radius=4, tip=True))
         row2 += SpectrumFrame(row2, channel=Channel.MONO, visuals=spec_style)
         row2 += PlayProgressFrame(row2)
-        row2 += MetaData(row2, key=MetadataKey.TRACK, visuals=TextStyle(justify=('centre', 'middle')))
+        row2 += MetaText(row2, key=MetadataKey.TRACK, visuals=TextStyle(justify=('centre', 'middle')))
 
         row3 = colframe.add_rows(ratios=(5, 1), padpc=0.0)
         row3 += MetaImages(row3, key=MetadataKey.ARTIST, config=FrameConfig(outline=OutlineStyle(colour='light', width=5, opacity=0.8, radius=10)))
-        row3 += MetaData(row3, key=MetadataKey.ARTIST, visuals=TextStyle(justify=('centre', 'middle'), colour='mid'))
+        row3 += MetaText(row3, key=MetadataKey.ARTIST, visuals=TextStyle(justify=('centre', 'middle'), colour='mid'))
 
 
 class Screen4(Frame):
@@ -130,7 +130,7 @@ class Screen6(Frame):
     def __init__(self, platform):
         super().__init__(platform, config=FrameConfig(theme='hifi', background=BackgroundStyle(texture_path='waves.png'), padding=20))       
         rows = self.add_rows(ratios=(1, 7), padpc=0.1)
-        rows += MetaData(rows, key=MetadataKey.TRACK, config=FrameConfig(background=None))
+        rows += MetaText(rows, key=MetadataKey.TRACK, config=FrameConfig(background=None))
         rows += SpectrumFrame(
             rows,
             channel=Channel.MONO,
@@ -243,9 +243,9 @@ class TrackVisScreen2(Frame):
     def __init__(self, platform):
         super().__init__(platform, config=FrameConfig(theme='tea'))
 
-        self += MetaData(self, key=MetadataKey.ARTIST, config=FrameConfig(scalers=(0.33, 0.2), align=('centre', 'top')))
-        self += MetaData(self, key=MetadataKey.TRACK, config=FrameConfig(scalers=(0.33, 0.2), align=('centre', 'middle')))
-        self += MetaData(self, key=MetadataKey.ALBUM, config=FrameConfig(scalers=(0.33, 0.2), align=('centre', 'bottom')))
+        self += MetaText(self, key=MetadataKey.ARTIST, config=FrameConfig(scalers=(0.33, 0.2), align=('centre', 'top')))
+        self += MetaText(self, key=MetadataKey.TRACK, config=FrameConfig(scalers=(0.33, 0.2), align=('centre', 'middle')))
+        self += MetaText(self, key=MetadataKey.ALBUM, config=FrameConfig(scalers=(0.33, 0.2), align=('centre', 'bottom')))
         self += PlayProgressFrame(self, config=FrameConfig(scalers=(1.0, 0.05), align=('centre', 'bottom')))
 
 
@@ -310,9 +310,9 @@ class TrackSpectrumScreen3(Frame):
         
         self += spectrumframe
         meta = self.add_rows(config=FrameConfig(scalers=(0.3, 1.0), align=('right', 'middle')))
-        meta += MetaData(meta, key=MetadataKey.TRACK, visuals=TextStyle(colour='mid'))
+        meta += MetaText(meta, key=MetadataKey.TRACK, visuals=TextStyle(colour='mid'))
         meta += MetaImages(meta, key=MetadataKey.ARTIST, visuals=ImageStyle(opacity=0.5))
-        meta += MetaData(meta, key=MetadataKey.ARTIST, visuals=TextStyle(colour='dark'))
+        meta += MetaText(meta, key=MetadataKey.ARTIST, visuals=TextStyle(colour='dark'))
 
 
 class TrackSpectrumScreen4(Frame):
@@ -335,7 +335,7 @@ class TrackSpectrumScreen4(Frame):
         spectrumframe += SpectrumFrame(spectrumframe, channel=Channel.RIGHT, config=FrameConfig(scalers=(1.0, 0.5), align=('left', 'bottom')), visuals=spec_r)
         spectrumframe += SpectrumFrame(spectrumframe, channel=Channel.LEFT, config=FrameConfig(scalers=(1.0, 0.5), align=('left', 'top')), visuals=spec_l)
         
-        self += MetaData(self, key=MetadataKey.TRACK, config=FrameConfig(scalers=(1.0, 0.2), align=('centre', 'top')))
+        self += MetaText(self, key=MetadataKey.TRACK, config=FrameConfig(scalers=(1.0, 0.2), align=('centre', 'top')))
 
 
 class TrackVUMeterScreen(Frame):

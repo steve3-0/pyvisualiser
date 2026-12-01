@@ -72,7 +72,7 @@ from .core.frame_config import FrameConfig  # Unified layout, hierarchy, and sty
 
 # Visualiser Components
 from .visualisers.vumeters import VUFrame, VUMeter, VU2chFrame, VU2chHorzFrame, VUFlipFrame, VUMeterImageFrame
-from .visualisers.metadata import MetaDataFrame, MetaData, MetaImages
+from .visualisers.metadata import MetaDataFrame, MetaText, MetaImages
 from .visualisers.playprogress import PlayProgressFrame, CircularProgress
 from .visualisers.text import TextFrame
 from .visualisers.spectrum import SpectrumFrame, Spectrum, Diamondiser, Octaviser
@@ -179,7 +179,7 @@ __all__ = [
     "SpectrumMesh",
     "ShaderFrame",
     "MetaDataFrame",
-    "MetaData",
+    "MetaText",
     "MetaImages",
     "PlayProgressFrame",
     "TextFrame",

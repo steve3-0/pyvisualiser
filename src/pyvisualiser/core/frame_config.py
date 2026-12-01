@@ -26,7 +26,8 @@ class FrameConfig:
     z_order: int = 0
     theme: Optional[str] = None
     background: Optional[BackgroundStyle] = None
-    outline: Optional[OutlineStyle] = None
+    outline: Optional[OutlineStyle] = None  
+    no_profile: bool = False                # When Tue, ignores all profile defaults
 
     def change(self, **changes) -> "FrameConfig":
         """
@@ -76,4 +77,6 @@ class FrameConfig:
 
 FullScale      = (1.0,1.0)
 Centred        = ('centre', 'middle')
-PI             = 3.14159265358979323846    
+PI             = 3.14159265358979323846   
+# Global sentinel for zero profile styling / raw primitive rendering
+NOPROFILE = FrameConfig(no_profile=True, outline=False) 

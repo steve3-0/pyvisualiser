@@ -12,7 +12,7 @@ from pyvisualiser.visualisers.glvisualisers import ShaderFrame
 from pyvisualiser.visualisers.oscillogramme import Oscilogramme
 from pyvisualiser.visualisers.spectrum import SpectrumFrame
 from pyvisualiser.visualisers.vumeters import VUMeter, VUMeterStyle, VUNeedleStyle, VUMeterScale
-from pyvisualiser.visualisers.metadata import MetaDataFrame, MetaImages, MetaData, PlayProgressFrame, TextFrame
+from pyvisualiser.visualisers.metadata import MetaDataFrame, MetaImages, MetaText, PlayProgressFrame, TextFrame
 from pyvisualiser.styles.styles import (
     BackgroundStyle, AmbientGlowStyle, VignetteStyle, NoiseStyle, 
     BarEffects, BarStyle, SpectrumStyle, OutlineStyle, TextStyle, 
@@ -50,11 +50,11 @@ class DesktopNexusScreen(Frame):
         left_stack += MetaImages(left_stack, key=MetadataKey.ALBUM, visuals=ImageStyle(reflection=ReflectionStyle(size=0.3, opacity=0.3)), config=FrameConfig(outline=WidgetOutline))
         
         meta_stack = left_stack.add_rows(ratios=(1, 1), padpc=0.0)
-        meta_stack += MetaData(meta_stack, key=MetadataKey.TRACK, visuals=TextStyle(colour='foreground', justify=('left', 'middle')))
-        meta_stack += MetaData(meta_stack, key=MetadataKey.ARTIST, visuals=TextStyle(colour='light', justify=('left', 'middle')))
+        meta_stack += MetaText(meta_stack, key=MetadataKey.TRACK, visuals=TextStyle(colour='foreground', justify=('left', 'middle')))
+        meta_stack += MetaText(meta_stack, key=MetadataKey.ARTIST, visuals=TextStyle(colour='light', justify=('left', 'middle')))
         left_stack += meta_stack
         
-        left_stack += MetaData(left_stack, key=MetadataKey.SOURCE, visuals=TextStyle(colour='mid', justify=('left', 'middle')))
+        left_stack += MetaText(left_stack, key=MetadataKey.SOURCE, visuals=TextStyle(colour='mid', justify=('left', 'middle')))
 
         # Center Column: 3D Liquid Orb Shader
         center_stack = cols.add_rows(ratios=(5, 1), padpc=0.02)
@@ -116,8 +116,8 @@ class StellarPulseScreen(Frame):
 
         # Header: Track & Source
         header = rows.add_cols(ratios=(3, 1), config=FrameConfig(padding=5))
-        header += MetaData(header, key=MetadataKey.TRACK, visuals=TextStyle(colour='foreground', justify=('left', 'middle')))
-        header += MetaData(header, key=MetadataKey.SOURCE, visuals=TextStyle(colour='light', justify=('right', 'middle')))
+        header += MetaText(header, key=MetadataKey.TRACK, visuals=TextStyle(colour='foreground', justify=('left', 'middle')))
+        header += MetaText(header, key=MetadataKey.SOURCE, visuals=TextStyle(colour='light', justify=('right', 'middle')))
 
         # Middle: Dual Custom Analogue VU Meters flanking a clean Supernova core
         mid_cols = rows.add_cols(ratios=(1.2, 1.6, 1.2), padpc=0.03)

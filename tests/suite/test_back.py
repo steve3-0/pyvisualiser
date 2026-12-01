@@ -30,6 +30,7 @@ from pyvisualiser.visualisers.vumeters import VU2chFrame, VU2chHorzFrame
 from pyvisualiser.visualisers.metadata import MetaImages, TextFrame
 from pyvisualiser.visualisers.oscillogramme import Oscilogramme
 from pyvisualiser.visualisers.spectrum import *
+from pyvisualiser.presets.background_presets import BackgroundPresets
 
 class F9(Frame):
     """Multi-layer background test: textures, outlines, and semi-transparent panels."""
@@ -288,10 +289,10 @@ class ShadowTestScreen(Frame):
             platform,
             config=FrameConfig(
                 theme='hifi',
-                background=BackgroundStyle(texture_path='particles.jpg', texture_opacity=0.9)
+                background=BackgroundStyle(texture_path='particles.jpg', texture_opacity=0.1)
             )
         )
-        cols = self.add_cols(ratios=(1, 1, 1), padpc=0.2, config=FrameConfig(padding=40))
+        cols = self.add_cols(ratios=(1, 1, 1, 1), padpc=0.2, config=FrameConfig(padding=40))
 
         # 2. Soft Diffuse Drop Shadow (Mid-grey card, black shadow offset +18, +18, soft blur)
         s2 = ShadowStyle(colour=(0, 0, 0), opacity=0.9, offset=(18, 18), softness=0.3)
@@ -319,7 +320,8 @@ class ShadowTestScreen(Frame):
 
 
         # 3. Additive Red Glow (Dark card, bright red halo radiating outward, crisp white text)
-        s3 = ShadowStyle(colour=(255, 40, 40), opacity=1.0, offset=(0, 0), softness=0.8)
+        col='light'# (255, 40, 40)
+        s3 = ShadowStyle(colour=col, opacity=1.0, offset=(0, 0), softness=0.1)
         out3 = OutlineStyle(colour='alert', width=2, radius=20)
         bg3 = BackgroundStyle(colour='dark', colour_opacity=1.0, shadow=s3)
         cols += TextFrame(
@@ -329,6 +331,16 @@ class ShadowTestScreen(Frame):
             visuals=TextStyle(colour='foreground', justify=('centre', 'middle'))
         )
 
+        # 4. Using presets
+        out3 = OutlineStyle(colour='alert', width=3, radius=20)
+        bg3 = BackgroundPresets.VU_BACKLIGHT
+        cols += TextFrame(
+            cols,
+            text='VU_BACKLIGHT Preset',
+            config=FrameConfig(outline=out3, background=bg3),
+            visuals=TextStyle(colour='foreground', justify=('centre', 'middle'))
+        )
+        # shadow=ShadowStyle(colour="light", opacity=1.0, softness=4.8, offset=(20.0, 20.0)),
 class BackgroundStarsScreen(Frame):
     """Background procedural effects combined with textures."""
     @property

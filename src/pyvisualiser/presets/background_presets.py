@@ -30,13 +30,24 @@ class BackgroundPresets:
     # 1. Pure OLED Black Void with Subtle Edge Lighting
     OLED_PURE_BLACK = BackgroundStyle(
         colour="background",
-        colour_opacity=1.0,
+        texture_opacity=0.8,
+        texture_path="carbonfibre.jpg",
+        ambient_glow=AmbientGlowStyle(colour="light",radius=0.3, softness=0.5),
+        colour_opacity=0,
         edge_light=EdgeLightStyle(
             enabled=True,
-            intensity=0.5,
-            width=0.1,
-            softness=1.5
+            intensity=0.8,
+            width=0.3,
+            softness=1.8,
+            audio_reactivity=0
         )
+    )
+    VU_BACKLIGHT = BackgroundStyle(
+        colour="dark",
+        ambient_glow=AmbientGlowStyle(colour="foreground",radius=0.2, softness=0.2),
+        colour_opacity=0.8,
+        shadow=ShadowStyle(colour="light", opacity=0.2, softness=0.5, offset=(0.0, 0.0)),
+
     )
 
     # 2. Cinematic Warm Vignette with Film Grain Noise

@@ -28,6 +28,10 @@ class VisualiserProfile:
 
     _cached_palette: Optional[ThemePalette] = field(default=None, init=False, repr=False)
 
+    # Surface Atmosphere (Global console background & frame borders)
+    background: Optional[Any] = None    # BackgroundStyle or preset
+    outline: Optional[Any] = None       # OutlineStyle / OutlineConfig or preset
+
     def __post_init__(self) -> None:
         self._bind_theme(self.active_theme_name)
 
@@ -66,9 +70,12 @@ class VisualiserProfile:
         token_or_rgb: Union[ThemeColour, Tuple[int, int, int], Tuple[int, int, int, int], str]
     ) -> RGB:
         """Resolves a ThemeColour token, string role, or raw RGB(A) to a concrete RGB 8-bit tuple.
-
-        Delegates directly to ThemePalette.get_rgb() for semantic roles.
-        """
+            Delegates directly to ThemePalette.get_rgb() for semantic roles.
+        
+            Resolves a ThemeColour token, string name, or raw RGB(A) to an 8-bit RGB tuple (0-255)."""
+        if token_or_rgb is None:
+            return (0, 0, 0)
+        
         # 1. Raw RGB or RGBA tuples passthrough
         if isinstance(token_or_rgb, (tuple, list)):
             if len(token_or_rgb) in (3, 4):
@@ -81,6 +88,15 @@ class VisualiserProfile:
 
         raise TypeError(f"Cannot resolve color from type: {type(token_or_rgb)}")
 
+    def resolve_color_float(
+        self,
+        token_or_rgb: Union[ThemeColour, Tuple[int, int, int], Tuple[int, int, int, int], str]
+    ) -> Tuple[float, float, float]:
+        """Resolves to normalized (0.0 - 1.0) RGB float tuple for OpenGL / ModernGL uniforms."""
+        r, g, b = self.resolve_color(token_or_rgb)
+        return (r / 255.0, g / 255.0, b / 255.0)
+
+
     # -------------------------------------------------------------------------
     # Component Default Lookups
     # -------------------------------------------------------------------------
@@ -89,9 +105,71 @@ class VisualiserProfile:
         key = component if isinstance(component, str) else component.__name__
         self.defaults[key] = preset_or_visuals
 
-    def get_default_visuals(self, component: Union[Type, str]) -> Optional[Any]:
-        key = component if isinstance(component, str) else component.__name__
-        return self.defaults.get(key, None)
+
+# In src/pyvisualiser/core/profile.py (inside VisualiserProfile)
+
+    def get_default_visuals(self, component: Union[Type, str, Any]) -> Optional[Any]:
+        """Resolves visualizer and surface defaults from the profile defaults dictionary.
+
+        Supports:
+        - Exact class object (e.g. defaults[VUMeter])
+        - Exact class name string (e.g. defaults['VUMeter'])
+        - Bidirectional 'Frame' suffix matching:
+            query 'Background' -> matches 'BackgroundFrame'
+            query 'BackgroundFrame' -> matches 'Background'
+        - Case-insensitive & whitespace-stripped lookups
+        """
+        if not self.defaults:
+            return None
+
+        # 1. Direct object lookup if component is already in dictionary
+        if not isinstance(component, str) and component in self.defaults:
+            return self.defaults[component]
+
+        # Extract string name from Class, Instance, or String
+        if isinstance(component, str):
+            query = component.strip()
+        elif hasattr(component, "__name__"):
+            query = component.__name__.strip()
+        elif hasattr(component, "__class__"):
+            query = component.__class__.__name__.strip()
+        else:
+            query = str(component).strip()
+
+        # 2. Exact match in defaults (e.g. "VUMeter", "VUFrame", "Diamondiser")
+        if query in self.defaults:
+            return self.defaults[query]
+
+        # 3. Bidirectional "Frame" suffix check
+        # Case A: Query is "Background" -> check "BackgroundFrame"
+        query_with_frame = f"{query}Frame"
+        if query_with_frame in self.defaults:
+            return self.defaults[query_with_frame]
+
+        # Case B: Query is "BackgroundFrame" -> check "Background"
+        if query.endswith("Frame"):
+            query_without_frame = query[:-5]
+            if query_without_frame in self.defaults:
+                return self.defaults[query_without_frame]
+
+        # 4. Normalized Case-Insensitive Search
+        # Pre-normalize dictionary keys
+        q_lower = query.lower()
+        q_lower_with_frame = f"{q_lower}frame"
+        q_lower_without_frame = q_lower[:-5] if q_lower.endswith("frame") else q_lower
+
+        for k, v in self.defaults.items():
+            k_name = k if isinstance(k, str) else getattr(k, "__name__", str(k))
+            k_clean = k_name.strip().lower()
+
+            if k_clean == q_lower:
+                return v
+            if k_clean == q_lower_with_frame:
+                return v
+            if k_clean == q_lower_without_frame:
+                return v
+
+        return None
 
 
 # -----------------------------------------------------------------------------
@@ -149,6 +227,10 @@ class ProfileManager:
         token_or_rgb: Union[ThemeColour, Tuple[int, int, int], Tuple[int, int, int, int], str]
     ) -> RGB:
         return cls.get_active().resolve_color(token_or_rgb)
+
+    @classmethod
+    def resolve_color_float(cls, token_or_rgb: Any) -> Tuple[float, float, float]:
+        return cls.get_active().resolve_color_float(token_or_rgb)
 
     @classmethod
     def get_default_visuals(cls, component: Union[Type, str]) -> Optional[Any]:

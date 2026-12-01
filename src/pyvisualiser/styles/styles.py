@@ -78,7 +78,7 @@ class EdgeLightStyle:
 class ShadowStyle:
     """Offset drop shadow for cards and frames."""
     colour: Union[Tuple[int, int, int], str] = (0, 0, 0)
-    opacity: int = 1.0
+    opacity: float = 1.0
     offset: Tuple[int, int] = (10, 10)
     softness: float = 0.5
     

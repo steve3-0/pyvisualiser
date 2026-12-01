@@ -179,15 +179,15 @@ PRESET_SCREENS = (
     TextPresetTestScreen,
     # MetaPresetTestScreen,
     OscPresetTestScreen,
-    # BackgroundPresetTestScreen,
-    # OutlinePresetTestScreen,
+    BackgroundPresetTestScreen,
+    OutlinePresetTestScreen,
     ShaderPresetTestScreen,                        
     ImagePresetTestScreen,
     # BarPresetTestScreen,
     )
 
 TEST_API=(
-    BasicScreen1, BasicScreen2, BasicScreen3
+    BasicScreen1, BasicScreen2, BasicScreen3,BasicScreen4, BasicScreen5, BasicScreen6, BasicScreen7
 )
 
 VU_METER_SCREENS = (

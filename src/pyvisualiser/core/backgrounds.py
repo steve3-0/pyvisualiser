@@ -17,6 +17,7 @@ from pyvisualiser.core.framecore import Frame, Cache, Colour, get_asset_path
 from pyvisualiser.core.components import Image
 from pyvisualiser.core.render import RenderPass, RenderContext, RenderTarget
 from pyvisualiser.styles.styles import *
+from pyvisualiser.core.profile import ProfileManager
 
 
 class Background:
@@ -766,94 +767,96 @@ class BackgroundBase:
         )
         self.is_simple_card = not has_shader_effect
 
-    def _resolve_colour(self, colour_name):
-        if not colour_name:
+    def _resolve_colour(self, colour_token):
+        """Resolves theme tokens, string names, or raw RGB to (0.0 - 1.0) GL float uniforms."""
+        if not colour_token:
             return (0.0, 0.0, 0.0)
-        col = self.frame.colours.get(colour_name)
-        return tuple(c / 255.0 for c in col[:3])
+
+        return ProfileManager.resolve_color_float(colour_token)
 
     def update(self):
         self.lighting.update(self.frame.platform)
         if hasattr(self, 'image') and self.image:
             self.image.update_dynamic_art()
 
+
     def draw(self, audio=None, media=None):
         self.update()
 
-        # 1. Simple Card Panel (Draws via GeometryPass to get exact SDF corner radius and drop shadows)
-        if self.is_simple_card and hasattr(self.engine, 'geometry_pass'):
+        # -----------------------------------------------------------------
+        # 1. ALWAYS render Drop Shadow / Additive Glow first (if configured)
+        # -----------------------------------------------------------------
+        if self.style.shadow is not None and hasattr(self.engine, 'geometry_pass'):
             rect_coords = self.frame.abs_background()
-
             radius = 0
             if hasattr(self.frame, 'outline_frame') and self.frame.outline_frame:
                 radius = getattr(self.frame.outline_frame.style, 'radius', 0) or 0
 
-            # 1. Render Drop Shadow / Glow FIRST (Underneath the card)
-            if self.style.shadow is not None:
-                sh = self.style.shadow
-                if isinstance(sh.colour, str):
-                    resolved_shadow_color = self.frame.colours.get(sh.colour)[:3]
-                else:
-                    resolved_shadow_color = sh.colour[:3]
+            from pyvisualiser.core.profile import ProfileManager
+            resolved_shadow_color = ProfileManager.resolve_color(self.style.shadow.colour)
 
-                raw_opacity = sh.opacity
-                if isinstance(raw_opacity, float) and raw_opacity <= 1.0:
-                    resolved_opacity = int(raw_opacity * 255)
-                else:
-                    resolved_opacity = int(raw_opacity)
+            raw_opacity = self.style.shadow.opacity
+            resolved_opacity = int(raw_opacity * 255) if isinstance(raw_opacity, float) and raw_opacity <= 1.0 else int(raw_opacity)
+            offset_x, offset_y = self.style.shadow.offset
 
-                offset_x, offset_y = sh.offset
-                
-                # Check if this is an additive glow (centered, non-black) vs a directional drop shadow (black/offset)
-                is_centered_glow = (offset_x == 0 and offset_y == 0 and max(resolved_shadow_color) > 50)
-                
-                if is_centered_glow:
-                    # Centered glow: expand bounds outward so it radiates around the card
-                    glow_expand = max(4.0, sh.softness * 12.0)
-                    glow_coords = (
-                        rect_coords[0] - glow_expand,
-                        rect_coords[1] - glow_expand,
-                        rect_coords[2] + glow_expand * 2.0,
-                        rect_coords[3] + glow_expand * 2.0
-                    )
-                    # Keep glow tight and controlled
-                    glow_rgba = [int(c * 0.7) for c in resolved_shadow_color] + [int(resolved_opacity * 0.5)]
-                    self.engine.geometry_pass.draw_rect(
-                        glow_rgba,
-                        glow_coords,
-                        border_radius=radius + glow_expand * 0.5,
-                        softness=sh.softness,
-                        additive=True
-                    )
-                else:
-                    # Directional drop shadow: shift by offset
-                    shadow_coords = (
-                        rect_coords[0] + offset_x,
-                        rect_coords[1] + offset_y,
-                        rect_coords[2],
-                        rect_coords[3]
-                    )
-                    shadow_rgba = list(resolved_shadow_color) + [resolved_opacity]
-                    self.engine.geometry_pass.draw_rect(
-                        shadow_rgba,
-                        shadow_coords,
-                        border_radius=radius,
-                        softness=max(0.01, sh.softness)
-                    )
+            is_centered_glow = (offset_x == 0 and offset_y == 0 and max(resolved_shadow_color) > 50)
 
-            # 2. Render Card Background Surface (Over the shadow)
-            col = self.frame.colours.get(self.style.colour)
+            if is_centered_glow:
+                glow_expand = max(4.0, self.style.shadow.softness * 12.0)
+                glow_coords = (
+                    rect_coords[0] - glow_expand,
+                    rect_coords[1] - glow_expand,
+                    rect_coords[2] + glow_expand * 2.0,
+                    rect_coords[3] + glow_expand * 2.0,
+                )
+                glow_rgba = [int(c * 0.7) for c in resolved_shadow_color] + [int(resolved_opacity * 0.5)]
+                self.engine.geometry_pass.draw_rect(
+                    glow_rgba,
+                    glow_coords,
+                    border_radius=radius + glow_expand * 0.5,
+                    softness=self.style.shadow.softness,
+                    additive=True,
+                )
+            else:
+                shadow_coords = (
+                    rect_coords[0] + offset_x,
+                    rect_coords[1] + offset_y,
+                    rect_coords[2],
+                    rect_coords[3],
+                )
+                shadow_rgba = list(resolved_shadow_color) + [resolved_opacity]
+                self.engine.geometry_pass.draw_rect(
+                    shadow_rgba,
+                    shadow_coords,
+                    border_radius=radius,
+                    softness=max(0.01, self.style.shadow.softness),
+                )
+
+        # -----------------------------------------------------------------
+        # 2. Render Card Surface (Simple Solid Color vs. GPU Shader Pass)
+        # -----------------------------------------------------------------
+        if self.is_simple_card and hasattr(self.engine, 'geometry_pass'):
+            # Simple solid/translucent panel surface
+            rect_coords = self.frame.abs_background()
+            radius = 0
+            if hasattr(self.frame, 'outline_frame') and self.frame.outline_frame:
+                radius = getattr(self.frame.outline_frame.style, 'radius', 0) or 0
+
+            from pyvisualiser.core.profile import ProfileManager
+            bg_color = ProfileManager.resolve_color(self.style.colour)
             alpha = int(self.style.colour_opacity * 255)
-            bg_rgba = list(col[:3]) + [alpha]
+            bg_rgba = list(bg_color[:3]) + [alpha]
 
             self.engine.geometry_pass.draw_rect(
                 bg_rgba,
                 rect_coords,
-                border_radius=radius
+                border_radius=radius,
             )
             return
 
-        # 2. Texture, Artwork, or Procedural Shader Pass (Handles full-screen & sub-frame viewports)
+        # -----------------------------------------------------------------
+        # 3. Procedural Shader Pass (Ambient glow, vignette, noise, clouds)
+        # -----------------------------------------------------------------
         if hasattr(self.engine, 'compositor'):
             x, y, w, h = self.frame.abs_background()
             screen_w = self.frame.platform.W
@@ -873,28 +876,6 @@ class BackgroundBase:
                 self.render_pass.viewport = (phys_x, phys_y, phys_w, phys_h)
 
             self.engine.compositor.add_pre_pass(self.render_pass)
-
-        # 3. Full-screen or complex procedural GPU shader pass (registered as Compositor pre-pass)
-        if hasattr(self.engine, 'compositor'):
-            x, y, w, h = self.frame.abs_background()
-            screen_w = self.frame.platform.W
-            screen_h = self.frame.platform.H
-            dpi_scale = getattr(self.engine.render_context, 'dpi_scale', 1.0)
-
-            is_fullscreen = (x <= 0 and y <= 0 and w >= screen_w and h >= screen_h)
-
-            if is_fullscreen:
-                self.render_pass.viewport = None
-            else:
-                gl_y = screen_h - (y + h)
-                phys_x = int(round(x * dpi_scale))
-                phys_y = int(round(gl_y * dpi_scale))
-                phys_w = int(round(w * dpi_scale))
-                phys_h = int(round(h * dpi_scale))
-                self.render_pass.viewport = (phys_x, phys_y, phys_w, phys_h)
-
-            self.engine.compositor.add_pre_pass(self.render_pass)
-
 
 class ParticleSystem:
     """Drifting particulate dust for atmospheric depth."""
@@ -920,10 +901,13 @@ class ParticleSystem:
         life = random.randint(50, 200)
         return [x, y, vx, vy, life, life]
 
+
     def draw(self):
         w, h = self.frame.abs_wh
         origin_x, origin_y = self.frame.abs_origin()
-        col = self.frame.colours.get(self.colour)
+        
+        from pyvisualiser.core.profile import ProfileManager
+        col = ProfileManager.resolve_color(self.colour)
 
         speed_mult = 1.0
         if self.react_to_music and hasattr(self.frame.platform, 'vu'):

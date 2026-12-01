@@ -58,8 +58,8 @@ class TrackVisScreen3(Frame):
 
         subframe = self.add_rows(config=FrameConfig(scalers=(1.0, 1.0)))
         subframe += SamplesFrame(subframe, config=FrameConfig(scalers=(1.0, 1.0)))
-        subframe += MetaData(subframe, key=MetadataKey.TRACK, config=FrameConfig(scalers=(1.0, 0.7)), visuals=TextStyle(colour='foreground'))
-        subframe += MetaData(subframe, key=MetadataKey.ARTIST, config=FrameConfig(scalers=(1.0, 0.5)), visuals=TextStyle(colour='mid'))
+        subframe += MetaText(subframe, key=MetadataKey.TRACK, config=FrameConfig(scalers=(1.0, 0.7)), visuals=TextStyle(colour='foreground'))
+        subframe += MetaText(subframe, key=MetadataKey.ARTIST, config=FrameConfig(scalers=(1.0, 0.5)), visuals=TextStyle(colour='mid'))
         subframe += PlayProgressFrame(subframe, config=FrameConfig(scalers=(1.0, 0.3)))
 
 class TrackOscScreen(Frame):
