@@ -9,10 +9,19 @@ from __future__ import annotations
 from typing import Dict, Any
 
 from pyvisualiser.core.profile import VisualiserProfile, ProfileManager
-from pyvisualiser.presets.vud_presets import VUDigitalPresets
-from pyvisualiser.presets.vua_presets import VUAnalogPresets
-from pyvisualiser.presets.spectrum_presets import SpectrumPresets
 from pyvisualiser.presets.bar_presets import BarPresets
+
+from pyvisualiser.presets.background_presets import BackgroundPresets
+from pyvisualiser.presets.bar_presets import BarPresets
+from pyvisualiser.presets.image_presets import ImagePresets
+from pyvisualiser.presets.oscillogramme_presets import OscillogrammePresets
+from pyvisualiser.presets.outline_presets import OutlinePresets
+from pyvisualiser.presets.playprogress_presets import PlayProgressPresets
+from pyvisualiser.presets.shader_presets import ShaderPresets
+from pyvisualiser.presets.spectrum_presets import SpectrumPresets
+from pyvisualiser.presets.text_presets import TextPresets
+from pyvisualiser.presets.vua_presets import VUAnalogPresets
+from pyvisualiser.presets.vud_presets import VUDigitalPresets
 
 # -----------------------------------------------------------------------------
 # 1. Embedded Hi-Fi Console Profile (1280x400 Ultrawide Panel)
@@ -20,17 +29,26 @@ from pyvisualiser.presets.bar_presets import BarPresets
 class EmbeddedHiFiProfile(VisualiserProfile):
     def __init__(self) -> None:
         super().__init__(
-            name="Embedded Hi-Fi",
+            name="EmbeddedHiFi",
             target_resolution=(1280, 400),
             fullscreen=True,
             fps_limit=60,
             clear_color=(0.015, 0.015, 0.02, 1.0),
-            active_theme_name="hifi",   # Built-in theme in colour_palette.py
+            active_theme_name="HiFi",   # Resolves via ThemeRegistry.get("MCINTOSH") in colour_palette.py
             defaults={
                 "VUFrame": VUDigitalPresets.OLED_MINIMAL_VU,
-                "VUMeter": VUAnalogPresets.MCINTOSH,
-                "BarVisualiser": BarPresets.SEGMENTED_LED,
-                "SpectrumFrame": SpectrumPresets.OCTAVE_31,
+                "VUMeter": VUAnalogPresets.MCINTOSH_BLUE_VU,
+                "BarFrame": BarPresets.SEGMENTED_LED,
+                "SpectrumFrame": SpectrumPresets.REFLECTIVE_HORIZON,
+                "BackgroundFrame" : BackgroundPresets.OLED_PURE_BLACK,
+                "PlayProgressFrame" : PlayProgressPresets.AUTO,
+                "ImageFrame" : ImagePresets.ALBUM_REFLECTIVE,
+                "OscillogrammeFrame" : OscillogrammePresets.SMOOTH_TRACE,
+                "ShaderFrame": ShaderPresets.MILKDROP,
+                "TextFrame" : TextPresets.HEADER_LARGE,
+                "OutlineFrame" : OutlinePresets.SUBTLE_GLOW,
+                "Diamondiser" : SpectrumPresets.REFLECTIVE_HORIZON,
+
             },
         )
 
@@ -96,6 +114,59 @@ class VintageTapeProfile(VisualiserProfile):
             },
         )
 
+class DesktopWidgetProfile(VisualiserProfile):
+    def __init__(self) -> None:
+        super().__init__(
+            name="DesktopWidget",
+            target_resolution=(800, 480),
+            fullscreen=False,
+            fps_limit=60,
+            clear_color=(0.05, 0.05, 0.06, 0.95),
+            active_theme_name="Ocean",       # Resolves via ThemeRegistry.get("DARK") in colour_palette.py
+            defaults={
+                "VUMeter": VUAnalogPresets.ACCUPHASE_CHAMPAGNE_VU,
+                "VUFrame": VUDigitalPresets.RETRO_PLASMA_VU,
+                "SpectrumFrame": SpectrumPresets.REFLECTIVE_HORIZON_SPECTRUM,
+                "BarVisualiser": BarPresets.SOLID_ANALOG,
+                "BarFrame": BarPresets.SOLID_ANALOG,
+                "BackgroundFrame" : BackgroundPresets.OLED_PURE_BLACK,
+                "PlayProgressFrame" : PlayProgressPresets.AUTO,
+                "ImageFrame" : ImagePresets.ALBUM_REFLECTIVE,
+                "OscillogrammeFrame" : OscillogrammePresets.SMOOTH_TRACE,
+                "ShaderFrame": ShaderPresets.MILKDROP,
+                "TextFrame" : TextPresets.HEADER_LARGE,
+                "OutlineFrame" : OutlinePresets.SUBTLE_GLOW,
+                "Diamondiser" : SpectrumPresets.REFLECTIVE_HORIZON,
+
+            },
+        )
+
+class HeadlessTestProfile(VisualiserProfile):
+    """Profile for headless GL and snapshot pumping validation."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            name="HeadlessTest",
+            target_resolution=(640, 360),
+            fullscreen=False,
+            fps_limit=0,
+            clear_color=(0.0, 0.0, 0.0, 1.0),
+            active_theme_name="Tea",
+            defaults={
+                "VUFrame": VUDigitalPresets.OLED_MINIMAL_VU,
+                "VUMeter": VUAnalogPresets.MCINTOSH,
+                "BarFrame": BarPresets.SEGMENTED_LED,
+                "SpectrumFrame": SpectrumPresets.REFLECTIVE_HORIZON,
+                "BackgroundFrame" : BackgroundPresets.OLED_PURE_BLACK,
+                "PlayProgressFrame" : PlayProgressPresets.AUTO,
+                "ImageFrame" : ImagePresets.ALBUM_REFLECTIVE,
+                "OscillogrammeFrame" : OscillogrammePresets.SMOOTH_TRACE,
+                "ShaderFrame": ShaderPresets.MILKDROP,
+                "TextFrame" : TextPresets.HEADER_LARGE,
+                "OutlineFrame" : OutlinePresets.SUBTLE_GLOW,
+                "Diamondiser" : SpectrumPresets.REFLECTIVE_HORIZON,
+            },
+        )
 
 def register_standard_profiles() -> None:
     """Populates ProfileManager with the standard profiles catalogue."""

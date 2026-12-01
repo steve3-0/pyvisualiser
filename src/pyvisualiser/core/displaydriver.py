@@ -145,7 +145,7 @@ class GraphicsDriverGL:
         self.events = events
         self.W = profile.target_resolution[0]
         self.H = profile.target_resolution[1]
-        self.FPS = profile.framerate
+        self.FPS = profile.fps_limit
         self.PANEL = [self.W, self.H]
 
         self.clock = pygame.time.Clock()

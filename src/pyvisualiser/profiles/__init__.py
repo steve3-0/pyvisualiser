@@ -1,9 +1,8 @@
 """pyvisualiser standard profiles."""
 
 from pyvisualiser.core.profile import ProfileManager
-from pyvisualiser.profiles.embedded_hifi import EmbeddedHiFiProfile
-from pyvisualiser.profiles.desktop_widget import DesktopWidgetProfile
-from pyvisualiser.profiles.headless_test import HeadlessTestProfile
+from pyvisualiser.profiles.standard_profiles import EmbeddedHiFiProfile, DesktopWidgetProfile, HeadlessTestProfile
+
 
 
 def register_standard_profiles() -> None:

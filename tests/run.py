@@ -26,6 +26,7 @@ from pyvisualiser.visualisers.oscillogramme import *
 from pyvisualiser.visualisers.playprogress import *
 
 # --- Suite Imports (Standard Absolute Imports) ---
+from suite.test_api import *
 from suite.test_desktop_profile import (
     DesktopNexusScreen,
     AuraCanvasScreen,
@@ -160,7 +161,7 @@ from suite.test_osc import (
 
 from pyvisualiser import ScreenController
 from pyvisualiser.styles.profiles import ProfileManager
-from pyvisualiser.styles.presets import EmbeddedHiFiProfile, DesktopWidgetProfile
+from pyvisualiser.profiles.standard_profiles import EmbeddedHiFiProfile, DesktopWidgetProfile, HeadlessTestProfile
 
 warnings.filterwarnings("ignore", category=UserWarning, module="pygame.pkgdata")
 warnings.filterwarnings("ignore", category=UserWarning, message=".*pkg_resources is deprecated.*")
@@ -184,6 +185,10 @@ PRESET_SCREENS = (
     ImagePresetTestScreen,
     # BarPresetTestScreen,
     )
+
+TEST_API=(
+    BasicScreen1, BasicScreen2, BasicScreen3
+)
 
 VU_METER_SCREENS = (
     VUTungstenScreen,
@@ -344,6 +349,7 @@ SCREEN_GROUPS = {
     "geo": (GEO_TEST_SCREENS, "Geometry layout test screens"),
     "meta": (META_TEST_SCREENS, "Metadata, progress and shadow screens"),
     "back": (BACKGROUND_SCREENS, "Background effects, caustics and textures"),
+    "api" : (TEST_API, "Very simple to test presets"),
     "visuals": (TEST_VISUALS, "Visual tuning, parameters, audio and coverage tests"),
     "presets": (PRESET_SCREENS, "Exercising all vis presets and profiles"),
     "art": (ART_SCREENS, "Art & image metadata screens"),
@@ -413,9 +419,14 @@ if __name__ == "__main__":
     if args.profile == "d":
         ProfileManager.set_profile(DesktopWidgetProfile)
         print("[*] Active Profile: Desktop Widget Profile")
-    else:
+    elif args.profile == "e":
         ProfileManager.set_profile(EmbeddedHiFiProfile)
         print("[*] Active Profile: Embedded HiFi Profile")
+
+    else:
+        ProfileManager.register(EmbeddedHiFiProfile(), set_active=True)
+        ProfileManager.register(DesktopWidgetProfile(), set_active=False)
+        ProfileManager.register(HeadlessTestProfile(), set_active=False)
 
     selected_screens = []
     group_matched = False

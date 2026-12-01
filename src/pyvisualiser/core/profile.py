@@ -107,7 +107,7 @@ class ProfileManager:
     @classmethod
     def register(cls, profile: VisualiserProfile, set_active: bool = False) -> None:
         cls._profiles[profile.name] = profile
-        # print("ProfileManager.register >",profile.name)
+        print("[*] ProfileManager.register >",profile.name)
         if set_active or cls._active_profile is None:
             cls._active_profile = profile
 

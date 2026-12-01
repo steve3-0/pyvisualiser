@@ -69,7 +69,16 @@ class Bar(Frame):
     def __init__(self, parent, config:Optional[FrameConfig] = None, 
                  box_size=(100, 100), bar_style=None):
 
-        Frame.__init__(self, parent, config=config)
+        resolved_config, resolved_visuals = self.resolve_frame_envelope(
+            parent=parent,
+            config=config,
+            visuals=bar_style,
+            default_preset=None,
+        )
+
+        super().__init__(parent=parent, config=resolved_config)
+        self.vubar_style: VUBarStyle = resolved_visuals
+
         self.resize(box_size)
 
         profile = ProfileManager.get_profile()
@@ -77,7 +86,7 @@ class Bar(Frame):
         if self.bar_style is None:
             self.bar_style = BarStyle()
         
-        self.effects = bar_style.effects if bar_style.effects is not None else profile.effects
+        self.effects = bar_style.effects if bar_style.effects is not None else BarEffects()
         
         colour_range = self.h if self.bar_style.colour_mode == 'vert' else self.w
         self.colours = Colour(self.theme, colour_range)
@@ -733,36 +742,61 @@ class Line(Frame):
         self.platform.renderer.draw_lines(colour_index, False, points, width=self.width)
 
 
+# class Text:
+#     """
+#     Text is all about creating words & numbers that are scaled to fit within
+#     rectangles.
+
+#     Fonts are scaled to fit and cached via FontCacheManager.
+#     Rendered line surfaces are cached across frames to eliminate FreeType rasterization.
+#     """
+
+from dataclasses import replace
+from typing import Optional, Tuple
+
+
+# @dataclass(frozen=True)
+# class TextStyle:
+#     """Complete typographic visual specification."""
+#     typeface: str = 'Inter/Inter-VariableFont_opsz,wght.ttf'
+#     font_size: Optional[int] = None
+#     colour: str = 'foreground'
+#     justify: Tuple[str, str] = ('centre', 'middle')
+#     wrap: bool = False
+#     max_lines: int = 1
+#     glow_intensity: float = 0.0
+#     min_size: int = 18
 class Text:
-    """
-    Text is all about creating words & numbers that are scaled to fit within
-    rectangles.
+    """Scaled and cached text component."""
 
-    Fonts are scaled to fit and cached via FontCacheManager.
-    Rendered line surfaces are cached across frames to eliminate FreeType rasterization.
-    """
-    def __init__(self, parent, text='Default text', fontmax=None, reset=True, wrap=False, justify=('centre', 'middle'),
-                 endstops=(PI / 2, 3 * PI / 2), radius=100, centre_offset=0, colour=None, style=None, z_order=0):
-
-        self.text     = text
-        self.wrap     = wrap
-        self.reset    = reset
-        self.radius   = radius
-        self.justify  = justify if len(justify) == 2 else (justify, 'middle')
-        self.parent   = parent
-        self.z_order  = z_order
-
-        profile = ProfileManager.get_profile()
-        self.style = style if style is not None else profile.get_style('text')
-        if self.style is None:
-             self.style = TextStyle()
+    def __init__(
+        self,
+        parent,
+        text: str = "Default text",
+        fontmax: Optional[int] = None,
+        reset: bool = True,
+        wrap: Optional[bool] = None,
+        justify: Optional[Tuple[str, str] | str] = None,
+        endstops: Tuple[float, float] = (PI / 2, 3 * PI / 2),
+        radius: int = 100,
+        centre_offset: int = 0,
+        colour: Optional[str] = None,
+        style: TextStyle = None,
+        z_order: int = 0,
+    ):
+        self.parent  = parent
+        self.text    = text
+        self.style   = style if style is not None else TextStyle()
+        self.reset   = self.style.reset
+        self.radius  = self.style.radius
+        self.colour  = self.style.colour
+        self.justify = self.style.justify if len(self.style.justify) == 2 else (self.style.justify, 'middle')
+        self.fontmax = parent.abs_h if self.style.fontmax is None else self.style.fontmax 
 
         self.fontfile = get_asset_path('fonts', self.style.typeface)
-
-        self.cache    = Cache()
-        self.colour   = colour
         self.colours  = parent.colours
-        self.fontmax  = parent.abs_h if fontmax is None else fontmax 
+        self.cache    = Cache()
+
         self.rendered_surface = None
         self.last_params      = None
         self._gl_texture      = None
@@ -871,7 +905,7 @@ class Text:
 
         font, fontwh = self.shrink_fontsize(wh, text, fontmax)
 
-        if self.wrap and fontwh[1] < self.style.min_size:
+        if self.style.wrap and fontwh[1] < self.style.min_size:
             try:
                 self.drawtext = wrap(text, width=1 + len(text) // 2, max_lines=self.style.max_lines)
                 font, fontwh = self.shrink_fontsize(wh, self.drawtext[0], fontmax)
@@ -902,7 +936,7 @@ class Text:
             self.text = text
         elif text is None:
             text = self.text 
-        if z_order is None: z_order = self.z_order
+        # if z_order is None: z_order = self.z_order. -- DEPRECATED
 
         fontmax = self.fontmax if fontmax is None else fontmax
 
@@ -957,7 +991,7 @@ class Text:
                 self.parent.platform.renderer.blit(info, line_coords, texture_holder=line_holder, z_order=z_order)
 
     def drawVectoredText(self, val, text=None, colour=None, z_order=None):
-        if z_order is None: z_order = self.z_order
+        if z_order is None: z_order = self.style.z_order
         if text is None:
             text = self.text
 

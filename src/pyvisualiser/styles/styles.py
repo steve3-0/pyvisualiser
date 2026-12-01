@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from typing import Optional, Union, Tuple, Dict, Any
 from pyvisualiser.styles.ballistics import FFTBallistics, MeterBallistics
 
-
+PI = 3.14152
 @dataclass(frozen=True)
 class VignetteStyle:
     strength: float = 0.0
@@ -124,12 +124,18 @@ class TextStyle:
     """Complete typographic visual specification."""
     typeface: str = 'Inter/Inter-VariableFont_opsz,wght.ttf'
     font_size: Optional[int] = None
+    fontmax: Optional[int] = None
     colour: str = 'foreground'
     justify: Tuple[str, str] = ('centre', 'middle')
     wrap: bool = False
     max_lines: int = 1
     glow_intensity: float = 0.0
     min_size: int = 18
+    reset: bool = True
+    radius: int = 100
+    z_order: int = 10
+    endstops: Tuple[float, float] = (PI / 2, 3 * PI / 2)
+    centre_offset: int=0
 
 
 @dataclass(frozen=True)
@@ -262,7 +268,7 @@ class VUMeterScale:
     scale_radius: float = SCALESLEN
     font_height: float = FONTH
 
-PI = 3.14152
+
 
 @dataclass(frozen=True)
 class VUMeterStyle:

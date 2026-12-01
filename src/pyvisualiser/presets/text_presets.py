@@ -8,9 +8,14 @@ Strictly uses verified dataclass structures from pyvisualiser.styles.styles.
 from __future__ import annotations
 from ..styles.styles import TextStyle
 
-
 class TextPresets:
     """Standardized typographic styles for TextFrame and MetaData."""
+    DEFAULT = TextStyle(
+        font_size=16,
+        colour='foreground',
+        justify=('left', 'middle'),
+        wrap=False
+    )
 
     TRACK_TITLE = TextStyle(
         font_size=24,

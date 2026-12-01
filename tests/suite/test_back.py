@@ -351,7 +351,7 @@ class BackgroundStarsScreen(Frame):
                              stardrive=StardriveStyle(density=100, speed=5, comet_length=0.2, warp_sensitivity=2.0))
         rows += SpectrumFrame(
             rows,
-            channel='Mono',
+            channel=Channel.MONO,
             config=FrameConfig(background=s4),
             visuals=SpectrumStyle(barsize_pc=0.5,bar_style=BarStyle(led_gap=0), barw_min=2)
         )

@@ -120,21 +120,24 @@ class VUMeter(Frame):
 
             self.scales = {
                 mark: Text(self, text=current_marks[mark]['text'], 
+                               style= TextStyle(fontmax=self.abs_h * self.style.scale.font_height,
                                colour=current_marks[mark]['colour'],
-                               fontmax=self.abs_h * self.style.scale.font_height,
                                endstops=self.style.endstops,
                                centre_offset=self.style.pivot,
                                radius=radius * self.style.scale.scale_radius,
-                               reset=False)
+                               reset=False))
                 for mark in current_marks
             }
             
             if current_annotate and current_annotate.get('text'):
-                self.dB = Text(self, fontmax=self.abs_h * self.style.scale.font_height * 2,
+                self.dB = Text(self, 
                                text=current_annotate.get('text', ''),
-                               justify=('centre', current_annotate.get('Valign', 'middle')),
-                               colour=current_annotate.get('colour', 'mid'),
-                               reset=True)
+                               style = TextStyle(
+                                   fontmax=self.abs_h * self.style.scale.font_height * 2,
+                                    justify=('centre', current_annotate.get('Valign', 'middle')),
+                                    colour=current_annotate.get('colour', 'mid'),
+                                    reset=True)
+                               )
             else:
                 self.dB = None
             

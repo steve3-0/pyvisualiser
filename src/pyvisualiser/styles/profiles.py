@@ -4,6 +4,9 @@ A Profile is the top-level configuration hierarchy that defines the target envir
 (e.g. Embedded HiFi Preamp, Desktop) and its default aesthetic styling and preset bindings.
 """
 
+
+#************DEPRECATED SEE .core.profile.py **********************
+
 from dataclasses import dataclass, field
 from typing import Optional, Any, Dict
 import logging
