@@ -36,7 +36,7 @@ class EmbeddedHiFiProfile(VisualiserProfile):
             clear_color=(0.015, 0.015, 0.02, 1.0),
             active_theme_name="HiFi",   # Resolves via ThemeRegistry.get("MCINTOSH") in colour_palette.py
             defaults={
-                "VUFrame": VUDigitalPresets.OLED_MINIMAL_VU,
+                "VUBar": VUDigitalPresets.OLED_MINIMAL_VU,
                 "VUMeter": VUAnalogPresets.MCINTOSH_BLUE_VU,
                 "BarFrame": BarPresets.SEGMENTED_LED,
                 "SpectrumFrame": SpectrumPresets.REFLECTIVE_HORIZON,
@@ -65,7 +65,7 @@ class StudioMeterProfile(VisualiserProfile):
             clear_color=(0.04, 0.04, 0.04, 1.0),
             active_theme_name="meter1",  # High-contrast white/red/grey theme
             defaults={
-                "VUFrame": VUDigitalPresets.OLED_MINIMAL_VU,
+                "VUBar": VUDigitalPresets.OLED_MINIMAL_VU,
                 "VUMeter": VUAnalogPresets.MCINTOSH,
                 "BarVisualiser": BarPresets.SEGMENTED_LED,
                 "SpectrumFrame": SpectrumPresets.REFLECTIVE_HORIZON,
@@ -86,7 +86,7 @@ class DesktopOceanProfile(VisualiserProfile):
             clear_color=(0.0, 0.04, 0.08, 0.95),
             active_theme_name="ocean",  # Teal/ocean theme from colour_palette.py
             defaults={
-                "VUFrame": VUDigitalPresets.OLED_MINIMAL_VU,
+                "VUBar": VUDigitalPresets.OLED_MINIMAL_VU,
                 "VUMeter": VUAnalogPresets.MCINTOSH,
                 "BarVisualiser": BarPresets.SEGMENTED_LED,
                 "SpectrumFrame": SpectrumPresets.HIRES_LAB,
@@ -107,7 +107,7 @@ class VintageTapeProfile(VisualiserProfile):
             clear_color=(0.06, 0.05, 0.04, 1.0),
             active_theme_name="meter2",  # Warm cream/parchment theme
             defaults={
-                "VUFrame": VUDigitalPresets.OLED_MINIMAL_VU,
+                "VUBar": VUDigitalPresets.OLED_MINIMAL_VU,
                 "VUMeter": VUAnalogPresets.MCINTOSH,
                 "BarVisualiser": BarPresets.SEGMENTED_LED,
                 "SpectrumFrame": SpectrumPresets.CYBERPUNK,
@@ -125,7 +125,7 @@ class DesktopWidgetProfile(VisualiserProfile):
             active_theme_name="Ocean",       # Resolves via ThemeRegistry.get("DARK") in colour_palette.py
             defaults={
                 "VUMeter": VUAnalogPresets.ACCUPHASE_CHAMPAGNE_VU,
-                "VUFrame": VUDigitalPresets.RETRO_PLASMA_VU,
+                "VUBar": VUDigitalPresets.RETRO_PLASMA_VU,
                 "SpectrumFrame": SpectrumPresets.REFLECTIVE_HORIZON_SPECTRUM,
                 "BarVisualiser": BarPresets.SOLID_ANALOG,
                 "BarFrame": BarPresets.SOLID_ANALOG,
@@ -153,7 +153,7 @@ class HeadlessTestProfile(VisualiserProfile):
             clear_color=(0.0, 0.0, 0.0, 1.0),
             active_theme_name="Tea",
             defaults={
-                "VUFrame": VUDigitalPresets.OLED_MINIMAL_VU,
+                "VUBar": VUDigitalPresets.OLED_MINIMAL_VU,
                 "VUMeter": VUAnalogPresets.MCINTOSH,
                 "BarFrame": BarPresets.SEGMENTED_LED,
                 "SpectrumFrame": SpectrumPresets.REFLECTIVE_HORIZON,

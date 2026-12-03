@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Test Harness for Phase 4.1: Component Dataclass API Harmonisation
-Verifies that VUMeter, VUFrame, SpectrumFrame, MetaImages, TextFrame, MetaData, 
+Verifies that VUMeter, VUBar, SpectrumFrame, MetaImages, TextFrame, MetaData, 
 PlayProgressFrame, and ShaderFrame instantiate cleanly using FrameConfig and harmonised visuals.
 """
 
@@ -22,11 +22,11 @@ import moderngl
 from pyvisualiser.core.render import RenderContext, DisplayMetrics
 from pyvisualiser.styles.base_defs import Channel, MetadataKey
 from pyvisualiser.core.frame_config import FrameConfig
-from pyvisualiser.styles.ballistics import MeterBallistics, FFTBallistics
+from pyvisualiser.styles.ballistics import MeterBallistics, BarBallistics
 from pyvisualiser.styles.styles import (
     VUMeterStyle, BarStyle, SpectrumStyle, ImageStyle, TextStyle, ProgressStyle, ShaderStyle
 )
-from pyvisualiser.visualisers.vumeters import VUMeter, VUFrame
+from pyvisualiser.visualisers.vumeters import VUMeter, VUBar
 from pyvisualiser.visualisers.spectrum import SpectrumFrame
 from pyvisualiser.visualisers.metadata import MetaImages, TextFrame, MetaData, PlayProgressFrame, ArtFrame, MetaDataFrame
 from pyvisualiser.visualisers.glvisualisers import ShaderFrame
@@ -129,13 +129,13 @@ def test_component_harmonisation():
     assert vu.channel == Channel.LEFT
     print("[+] VUMeter constructor harmonised.")
 
-    # 2. VUFrame
-    vuf = VUFrame(root, channel=Channel.RIGHT, config=FrameConfig(), visuals=BarStyle(barsize_pc=0.6))
+    # 2. VUBar
+    vuf = VUBar(root, channel=Channel.RIGHT, config=FrameConfig(), visuals=BarStyle(barsize_pc=0.6))
     assert vuf.bar_style.barsize_pc == 0.6
-    print("[+] VUFrame constructor harmonised.")
+    print("[+] VUBar constructor harmonised.")
 
     # 3. SpectrumFrame
-    spec = SpectrumFrame(root, channel=Channel.MONO, config=FrameConfig(), visuals=SpectrumStyle(), ballistics=FFTBallistics())
+    spec = SpectrumFrame(root, channel=Channel.MONO, config=FrameConfig(), visuals=SpectrumStyle(), ballistics=BarBallistics())
     assert spec.channel == Channel.MONO
     print("[+] SpectrumFrame constructor harmonised.")
 
@@ -189,7 +189,7 @@ def test_component_harmonisation():
 
     # 4. Diamondiser & Octaviser
     print("\n[*] 4. Testing Diamondiser & Octaviser...")
-    diam = Diamondiser(root, channel=Channel.MONO, config=FrameConfig(square=True), visuals=SpectrumStyle(barsize_pc=1.0), ballistics=FFTBallistics())
+    diam = Diamondiser(root, channel=Channel.MONO, config=FrameConfig(square=True), visuals=SpectrumStyle(barsize_pc=1.0), ballistics=BarBallistics())
     diam.update_screen(audio=audio_snap, media=media_snap)
 
     octav = Octaviser(root, channel=Channel.MONO, config=FrameConfig(), visuals=SpectrumStyle())

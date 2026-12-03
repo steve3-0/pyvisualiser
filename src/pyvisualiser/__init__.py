@@ -71,7 +71,7 @@ from .core.render import RenderContext, RenderTarget, Compositor, RenderPass, Bl
 from .core.frame_config import FrameConfig  # Unified layout, hierarchy, and styling specification for any Frame
 
 # Visualiser Components
-from .visualisers.vumeters import VUFrame, VUMeter, VU2chFrame, VU2chHorzFrame, VUFlipFrame, VUMeterImageFrame
+from .visualisers.vumeters import VUBar, VUMeter, VU2chFrame, VU2chHorzFrame, VUFlipFrame, VUMeterImageFrame
 from .visualisers.metadata import MetaDataFrame, MetaText, MetaImages
 from .visualisers.playprogress import PlayProgressFrame, CircularProgress
 from .visualisers.text import TextFrame
@@ -120,7 +120,7 @@ from .styles.presets import (
     OutlineDefault,
 )
 from .styles.profiles import ProfileManager, ProfileControls, ProfileController
-from .styles.ballistics import MeterBallistics, FFTBallistics
+from .styles.ballistics import MeterBallistics, BarBallistics
 
 
 def get_version() -> str:
@@ -157,7 +157,7 @@ __all__ = [
     "RenderPass",
     "BlurPass",
     "CompositePass",
-    "VUFrame",
+    "VUBar",
     "VUMeter",
     "VU2chFrame",
     "VU2chHorzFrame",
@@ -224,5 +224,5 @@ __all__ = [
     "RenderLayer",
     "FrameConfig",
     "MeterBallistics", 
-    "FFTBallistics"
+    "BarBallistics"
 ]

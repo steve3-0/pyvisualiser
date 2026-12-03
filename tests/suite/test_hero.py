@@ -47,7 +47,7 @@ class H1(Frame):
 
     def __init__(self, platform):
         EDGE = EdgeLightStyle(enabled=True, intensity=0.9, width=0.2, softness=1.2, audio_reactivity=0.0)
-        BACKGROUND = BackgroundStyle(colour='background', ambient_glow=None, texture_path='particles.jpg', texture_opacity=0.4, reactive_glow=None, starfield=False, edge_light=EDGE)
+        BACKGROUND = BackgroundStyle(colour='background', ambient_glow=None, texture_path='particles.jpg', texture_style=ImageStyle(opacity=0.4), reactive_glow=None, starfield=False, edge_light=EDGE)
         Frame.__init__(self, platform, config=FrameConfig(background=BACKGROUND, theme='hifi', padding=0, outline=None))
         NEEDLE = VUNeedleStyle(colour='foreground', width=2, length=0.8, radius_pc=1.0, glow_intensity=0.2, glow_colour='foreground', tip_glow=True, shadow=True)
         ENDSTOPS = (3 * PI / 4, 5 * PI / 4)
@@ -110,11 +110,11 @@ class H2(Frame):
         SpectrumGlow = None
         SpectrumReact = None
         edge = EdgeLightStyle(enabled=True, intensity=0.7, width=0.2, softness=1.2, audio_reactivity=0.0)
-        SpectrumBackground = BackgroundStyle(colour='background', ambient_glow=SpectrumGlow, edge_light=Edge, texture_path='particles.jpg', texture_opacity=0.6)
+        SpectrumBackground = BackgroundStyle(colour='background', ambient_glow=SpectrumGlow, edge_light=Edge, texture_path='particles.jpg', texture_style=ImageStyle(opacity=0.6))
         SimpleOutline = OutlineStyle(colour='mid', width=1, radius=10, opacity=1.0, glow_intensity=0.0, softness=0.0)
         Frame.__init__(self, platform, config=FrameConfig(theme='hifi', background=SpectrumBackground))
         cols = ColFramer(self, col_ratios=(1, 2), padpc=0.05, config=FrameConfig(padding=10))
-        cols += MetaImages(cols, key=MetadataKey.ALBUM, visuals=ImageStyle(opacity=1.0), config=FrameConfig(padding=10, background=None, outline=ArtOutline))
+        cols += MetaImages(cols, key=MetadataKey.ALBUM, visuals=ImageStyle(opacity=1.0), config=FrameConfig(margin=20, background=None, outline=ArtOutline))
         centre = RowFramer(cols, row_ratios=(1.5, 3, 1), padpc=0.0, config=FrameConfig(padding=0))
         metadata = RowFramer(centre, padpc=0.0)
         metadata += MetaText(metadata, key=MetadataKey.TRACK, visuals=TextStyle(justify='left', colour='foreground'))
@@ -142,8 +142,8 @@ class H3(Frame):
         colframe = ColFramer(self, padpc=0.0, col_ratios=(2, 8, 0.8), config=FrameConfig(padding=10, background=None))
         vu_style = BarStyle(orient='vert', flip=False, tip=True, led_h=10)
         vu_frame = RowFramer(colframe)
-        vu_frame += VUFrame(vu_frame, 'left', visuals=VUBarStyle(bar_style=BarStyle(orient='vert', flip=False, tip=True, led_h=10)))
-        vu_frame += VUFrame(vu_frame, 'right', visuals=VUBarStyle(bar_style=BarStyle(orient='vert', flip=True, tip=True, led_h=10)))
+        vu_frame += VUBar(vu_frame, 'left', visuals=VUBarStyle(bar_style=BarStyle(orient='vert', flip=False, tip=True, led_h=10)))
+        vu_frame += VUBar(vu_frame, 'right', visuals=VUBarStyle(bar_style=BarStyle(orient='vert', flip=True, tip=True, led_h=10)))
         colframe += ShaderFrame(colframe, shader='liquidorb', colour='mid')
         colframe += Frame(colframe)
         self += VolumeSource(self)
@@ -162,7 +162,7 @@ class H4(Frame):
         Frame.__init__(self, platform, config=FrameConfig(theme='hifi', padding=0, background=ScreenBackground))
         colframe = ColFramer(self, padpc=0.05, col_ratios=(3, 4, 0.8), config=FrameConfig(padding=15, background=None))
         image = RowFramer(colframe, row_ratios=(4, 1), config=FrameConfig(outline=ArtOutline))
-        image += MetaImages(image, key=MetadataKey.ARTIST, config=FrameConfig(background=BackgroundStyle(colour='background', colour_opacity=1.0)), visuals=ImageStyle(reflection=True))
+        image += MetaImages(image, key=MetadataKey.ARTIST, config=FrameConfig(margin=20,background=BackgroundStyle(colour='background', colour_opacity=1.0)), visuals=ImageStyle(reflection=True))
         image += MetaText(image, key=MetadataKey.ARTIST, visuals=TextStyle(colour='mid', justify='centre'))
         metadata_col = RowFramer(colframe, row_ratios=(1, 3, 3), padpc=0.0, config=FrameConfig(padding=0))
         metadata_col += MetaText(metadata_col, key=MetadataKey.TRACK, visuals=TextStyle(colour='foreground'))
@@ -196,7 +196,7 @@ class H5(Frame):
         ANNOTATE = {'Valign': 'middle', 'text': 'dB', 'colour': VUTEXT}
         vuglow = AmbientGlowStyle(colour='foreground', radius=0.4, softness=0.3, opacity=0.5)
         vuoutline = OutlineStyle(colour='light', width=1.0, opacity=1.0, radius=25, glow_intensity=0.4, softness=1.5)
-        vubackground = BackgroundStyle(colour='background', colour_opacity=0.3, ambient_glow=vuglow, texture_opacity=0.0, texture_path='particles.jpg')
+        vubackground = BackgroundStyle(colour='background', colour_opacity=0.3, ambient_glow=vuglow, texture_style=ImageStyle(opacity=0.0), texture_path='particles.jpg')
         style = VUMeterStyle(pivot=-0.7, endstops=(3 * PI / 4, 5 * PI / 4), pivotcoverpc=0.25, pivotcovercolour='dark', needle=VUNeedleStyle(width=3, colour='foreground', length=0.8, radius_pc=0.75, glow_intensity=0.0, glow_colour='foreground', tip_glow=True, shadow=True), scale=VUMeterScale(marks=MARKS, arcs=ARCS, annotate=ANNOTATE, scale_radius=SCALESLEN, font_height=FONTHEIGHT, tick_length=TICKLEN, tick_width=TICK_W, tick_radius_pc=TICK_PC, tick_colour=MARKCOLOUR))
         cols_all = ColFramer(self, col_ratios=(10, 1))
         rows = RowFramer(cols_all, row_ratios=(4, 1), padpc=0.0, config=FrameConfig(padding=10))
@@ -214,9 +214,11 @@ class H6(Frame):
     def __init__(self, parent):
         Frame.__init__(self, parent, config=FrameConfig(theme='hifi', background=ScreenBackground))
         cols = ColFramer(self, col_ratios=(4, 7, 1), padpc=0.05, config=FrameConfig(padding=10))
-        image = RowFramer(cols, row_ratios=(4, 1), config=FrameConfig(outline=None))
-        image += MetaImages(image, key=MetadataKey.ALBUM, visuals=ImageStyle(reflection=True), config=FrameConfig(padding=0, background=BackgroundStyle(colour='background', colour_opacity=1.0), outline=OutlineStyle(width=0, softness=1.8, glow_intensity=0.2, glow_colour='foreground')))
-        image += Frame(image)
+        # image = RowFramer(cols, row_ratios=(4, 1), config=FrameConfig(outline=None))
+        cols += MetaImages(cols, key=MetadataKey.ALBUM, visuals=ImageStyle(reflection=True), 
+                           config=FrameConfig(margin=50, background=BackgroundStyle(colour='background', colour_opacity=1.0), 
+                                              outline=OutlineStyle(width=0, softness=1.8, glow_intensity=0.2, glow_colour='foreground')))
+        # image += Frame(image)
         rows = RowFramer(cols, row_ratios=(3, 1), padpc=0.05, config=FrameConfig(padding=5))
         rows += MetaDataFrame(rows)
         # bar_style = BarStyle(led_gap=0, peak_h=2, radius=3, tip=True, flip=False, effects=effects_style)
@@ -240,7 +242,7 @@ class H7(Frame):
         SpectrumGlow = None
         SpectrumReact = None
         edge = EdgeLightStyle(enabled=True, intensity=0.7, width=0.2, softness=1.2, audio_reactivity=0.0)
-        SpectrumBackground = BackgroundStyle(colour='background', ambient_glow=SpectrumGlow, edge_light=edge, texture_path='particles.jpg', texture_opacity=0.6)
+        SpectrumBackground = BackgroundStyle(colour='background', ambient_glow=SpectrumGlow, edge_light=edge, texture_path='particles.jpg', texture_style=ImageStyle(opacity=0.6))
         SimpleOutline = OutlineStyle(colour='mid', width=1, radius=10, opacity=1.0, glow_intensity=0.0, softness=0.0)
         cols = ColFramer(self, col_ratios=(4, 1), padpc=0.05, config=FrameConfig(padding=0))
         centre = RowFramer(cols, row_ratios=(1.5, 3, 1), padpc=0.0, config=FrameConfig(padding=0))
@@ -260,7 +262,7 @@ class H8(Frame):
 
     def __init__(self, parent):
         Frame.__init__(self, parent, config=FrameConfig(theme='hifi', background=ScreenBackground))
-        basepanel = BackgroundStyle(colour='background', colour_opacity=0.2, ambient_glow=None, texture_opacity=0.0, texture_path='particles.jpg')
+        basepanel = BackgroundStyle(colour='background', colour_opacity=0.2, ambient_glow=None, texture_style=ImageStyle(opacity=0.0), texture_path='particles.jpg')
         baseoutline = OutlineStyle(colour='mid', width=0, radius=10, opacity=1.0, glow_intensity=0.2, softness=0.7)
         effects_style = BarEffects(reflection=None, threshold=0.6, scale=2.0, alpha=200, blur=1.5)
         left_bar_style = BarStyle(led_gap=2, peak_h=2, radius=3, tip=True, flip=False, effects=effects_style)
@@ -270,8 +272,8 @@ class H8(Frame):
         cols = ColFramer(self, col_ratios=(1, 10, 1), padpc=0.1, config=FrameConfig(padding=10))
         vu_style = VUBarStyle(bar_style=BarStyle(orient='vert', flip=False, tip=True, led_h=10))
         vu_frame = ColFramer(cols, config=FrameConfig(padding=10, background=basepanel, outline=baseoutline))
-        vu_frame += VUFrame(vu_frame, 'left', visuals=vu_style)
-        vu_frame += VUFrame(vu_frame, 'right', visuals=vu_style)
+        vu_frame += VUBar(vu_frame, 'left', visuals=vu_style)
+        vu_frame += VUBar(vu_frame, 'right', visuals=vu_style)
         col2 = RowFramer(cols, row_ratios=(3, 0.3, 1), padpc=0.0, config=FrameConfig(padding=0))
         spectrum = RowFramer(col2, row_ratios=(1, 1), padpc=0.0, config=FrameConfig(padding=0, background=basepanel, outline=baseoutline))
         spectrum += SpectrumFrame(spectrum, channel='left', visuals=spectrum_style_left)

@@ -21,6 +21,7 @@ from ..styles.styles import (
     CloudStyle,
     EdgeLightStyle,
     ShadowStyle,
+    ImageStyle
 )
 
 
@@ -30,7 +31,7 @@ class BackgroundPresets:
     # 1. Pure OLED Black Void with Subtle Edge Lighting
     OLED_PURE_BLACK = BackgroundStyle(
         colour="background",
-        texture_opacity=0.8,
+        texture_style=ImageStyle(opacity=0.8),
         texture_path="carbonfibre.jpg",
         ambient_glow=AmbientGlowStyle(colour="light",radius=0.3, softness=0.5),
         colour_opacity=0,

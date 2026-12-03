@@ -1,113 +1,66 @@
 #!/usr/bin/env python
 """
- Visualiser classes for MetaData
-    - album/track/artist 
-    - source
-    - volume
-    - data rate
+Visualiser classes for MetaData
+ - album/track/artist text
+ - album art and artist photography
+ - play progress bar
 
- Part of pyvisualiser
-
- v1.0 Baloothebear4 Apr 2026
-   - refactored from frames.py
-   -added source & volume classes
-   
+Part of pyvisualiser.
 """
 
 from collections.abc import Callable
-from typing import Optional, Union, Tuple, Dict, Any
+from typing import Optional, Union, Any
 from dataclasses import replace
 
-from    pyvisualiser.core.framecore  import Frame, RowFramer, ColFramer, get_asset_path, Smoother
-from    pyvisualiser.core.components import Line, Box, Image, Text
-from    pyvisualiser.visualisers.text import TextFrame
-from    pyvisualiser.visualisers.playprogress import PlayProgressFrame
-from    pyvisualiser.core.frame_config import FrameConfig, Centred, FullScale, PI   
-from    pyvisualiser.styles.styles import TextStyle, PlayProgressStyle, ImageStyle, BarStyle, ShaderStyle
-from    pyvisualiser.styles.profiles import ProfileManager
-from pyvisualiser.styles.base_defs import *
-from pyvisualiser.styles.state import MediaSnapshot
-from pyvisualiser.presets.image_presets import *
-from pyvisualiser.presets.text_presets import *
+from pyvisualiser.core.framecore import Frame, RowFramer, ColFramer
+from pyvisualiser.core.components import Image, Text
+from pyvisualiser.visualisers.text import TextFrame
+from pyvisualiser.visualisers.playprogress import PlayProgressFrame
+from pyvisualiser.core.frame_config import FrameConfig, Centred
+from pyvisualiser.styles.styles import TextStyle, ImageStyle
+from pyvisualiser.styles.base_defs import MetadataKey
+from pyvisualiser.presets.image_presets import ImagePresets
+from pyvisualiser.presets.text_presets import TextPresets
 
-""" Text based frames for displaying metadata such as track title, album, artist, and play progress."""
-# class TextFrame(Frame):
-#     def __init__(
-#         self,
-#         parent,
-#         text: str = "Default Text",
-#         config: Optional[FrameConfig] = None,
-#         visuals: Optional[TextStyle] = None,
-#         update_fn: Optional[Callable[..., str]] = None
-#     ):
-#         self.text = text
-#         self.update_fn = update_fn
-#         self.style = visuals if visuals is not None else TextStyle()
 
-#         resolved_config = config if config is not None else FrameConfig()
-#         super().__init__(parent, config=resolved_config)
-#         self.configure()
-
-#     def configure(self):
-#         self.textcomp = Text(
-#             self,
-#             text=self.text,
-#             fontmax=self.style.font_size or self.h,
-#             reset=True,
-#             colour=self.style.colour,
-#             wrap=self.style.wrap,
-#             justify=self.style.justify,
-#             z_order=self.z_order
-#         )
-
-#     def update_screen(self, text=None, colour=None, fontmax=None, audio=None, media=None):
-#         if text is None and self.update_fn is not None:
-#             try:
-#                 text = self.update_fn(media)
-#             except TypeError:
-#                 text = self.update_fn()
-#         elif text is None:
-#             text = self.text
-
-#         self.textcomp.draw(text=text, colour=colour or self.style.colour, fontmax=fontmax)
-#         return True
-
+# -----------------------------------------------------------------------------
+# Text-Based Metadata Elements
+# -----------------------------------------------------------------------------
 
 class MetaText(TextFrame):
+    """Single-line metadata text readout (Track, Album, Artist)."""
     def __init__(
         self,
-        parent,
+        parent: Any,
         key: MetadataKey | str = MetadataKey.TRACK,
         config: Optional[FrameConfig] = None,
         visuals: Optional[TextStyle] = None
-    ):
+    ) -> None:
         resolved_config, resolved_visuals = self.resolve_frame_envelope(
             parent=parent,
             config=config,
             visuals=visuals,
             default_preset=TextPresets.DEFAULT,
         )
-        # self.justify = Centred if resolved_visuals is None else resolved_visuals.justify
-        # # self.justify = Centred if self.justify is None else self.justify
-        # super().__init__(parent, config=config)
-        self.metadata_key = str(key).lower()
-        # align = config.align if config is not None else Centred
-        # colour= visuals.colour if visuals is not None else 'mid'
-        # style = visuals if visuals is not None else TextStyle()
-        # style = TextStyle(justify=align, colour=colour)
 
-        def _resolver(media=None):
-            if media is not None:
-                return str(getattr(media, self.metadata_key, ""))
-            return str(getattr(parent.platform, self.metadata_key, ""))
+        self.metadata_key = key if isinstance(key, MetadataKey) else MetadataKey(str(key).lower())
+        key_name = self.metadata_key.value if hasattr(self.metadata_key, 'value') else str(self.metadata_key).lower().replace("metadatakey.", "")
+
+        def _resolver(media=None, audio=None) -> str:
+            if media is not None and hasattr(media, key_name):
+                val = getattr(media, key_name, None)
+                if val is not None:
+                    return str(val)
+            return str(getattr(parent.platform, key_name, ""))
 
         super().__init__(
-            parent,
+            parent=parent,
             text="",
             config=resolved_config,
             visuals=resolved_visuals,
             update_fn=_resolver
         )
+
 
 class MetaDataFrame(Frame):
     """
@@ -116,10 +69,10 @@ class MetaDataFrame(Frame):
     """
     def __init__(
         self,
-        parent,
+        parent: Any,
         visuals: Optional[TextStyle] = None, 
         config: Optional[FrameConfig] = None
-    ):
+    ) -> None:
         resolved_config, resolved_visuals = self.resolve_frame_envelope(
             parent=parent,
             config=config,
@@ -127,63 +80,84 @@ class MetaDataFrame(Frame):
             default_preset=TextPresets.DEFAULT,
         )
         self.visuals = resolved_visuals if resolved_visuals is not None else TextStyle()
-        super().__init__(parent, config=resolved_config)
+        super().__init__(parent=parent, config=resolved_config)
         self.configure()
 
-    def configure(self):
-        # Build 4-row stack: Track, Album, Artist, Progress Bar
-        rows = RowFramer(self, row_ratios=(1.5, 1, 1, 1), padpc=0.3, config=FrameConfig(padding=0.0))
+    def configure(self) -> None:
+        rows = RowFramer(self, row_ratios=(1.5, 1, 1, 1), padpc=0.3, config=FrameConfig(padding=0))
         visuals = replace(self.visuals, colour='foreground', justify=Centred)
         rows += MetaText(rows, MetadataKey.TRACK,  visuals=visuals)
         rows += MetaText(rows, MetadataKey.ALBUM,  visuals=replace(self.visuals, colour='light'))
         rows += MetaText(rows, MetadataKey.ARTIST, visuals=replace(self.visuals, colour='light'))
 
-        rows += PlayProgressFrame(rows)
+        # Composite frame shielding: internal progress bar does not take card outline
+        rows += PlayProgressFrame(rows, config=FrameConfig(outline=False))
 
 
-""" Play progress indicators frame for displaying elapsed and remaining time with a visual progress bar."""
-'''
-Image based meta data frames
-'''
+# -----------------------------------------------------------------------------
+# Image-Based Metadata Elements
+# -----------------------------------------------------------------------------
+# In src/pyvisualiser/visualisers/metadata.py
 
 class ArtFrame(Frame):
     """
-    Base container for rendering album art or artist photography
-    with optional floor reflections and rounded corners.
+    Container for rendering album art or artist photography
+    with optional floor reflections, blur, and margin insets.
     """
     def __init__(
         self,
         parent,
-        update_fn: Optional[Callable[..., str]] = None,
+        update_fn: Optional[Callable[..., Any]] = None,
         config: Optional[FrameConfig] = None,
         visuals: Optional[ImageStyle] = None
     ):
+        resolved_config, self.image_style = self.resolve_frame_envelope(
+            parent=parent,
+            config=config,
+            visuals=visuals,
+            default_preset=getattr(ImagePresets, 'DEFAULT', ImageStyle()),
+        )
         self.update_fn = update_fn
-        self.image_style = visuals if visuals is not None else ImageStyle()
 
-        super().__init__(parent, config=config)
+        # If ImageStyle defines a margin and config didn't set padding/margin, adopt it:
+        style_margin = getattr(self.image_style, 'margin', 0) or 0
+        if style_margin > 0 and resolved_config.padding is None and resolved_config.margin is None:
+            resolved_config = replace(resolved_config, margin=style_margin)
+
+        super().__init__(parent, config=resolved_config)
         self.configure()
 
     def configure(self):
+        blur_val = getattr(self.image_style, 'blur', 0.0) or 0.0
         self.image_container = Image(
             self,
             opacity=self.image_style.opacity,
             reflection=self.image_style.reflection,
-            default_image=self.image_style.default_texture
+            default_image=self.image_style.default_texture,
+            blur=blur_val,                        # <--- Forward blur to Image component
         )
 
     def update_screen(self, audio=None, media=None):
         art_ref = None
         if self.update_fn is not None:
             try:
-                art_ref = self.update_fn(media)
+                art_ref = self.update_fn(media=media, audio=audio)
             except TypeError:
-                art_ref = self.update_fn()
+                try:
+                    art_ref = self.update_fn(media)
+                except TypeError:
+                    art_ref = self.update_fn()
         
         self.image_container.draw(art_ref)
         return True
 
-class MetaImages(ArtFrame):
+
+class MetaImages(Frame):
+    """
+    Top-level album art / artist photography card.
+    Encapsulates aspect ratio handling (square for album, rectangular for artist)
+    and passes outline & margin envelopes to ArtFrame.
+    """
     def __init__(
         self,
         parent,
@@ -195,33 +169,28 @@ class MetaImages(ArtFrame):
             parent=parent,
             config=config,
             visuals=visuals,
-            default_preset=ImagePresets.ALBUM_GLOW_BEZEL,
+            default_preset=getattr(ImagePresets, 'DEFAULT', ImageStyle()),
         )
 
-        super().__init__(parent=parent, config=resolved_config)
+        super().__init__(parent=parent, config=FrameConfig(outline=False))
 
         art_key = str(key).lower()
         attr_name = f"{'album' if 'album' in art_key else 'artist'}_art"
         is_square = 'album' in art_key
 
         self.image_style = resolved_visuals if resolved_visuals is not None else ImageStyle()
-        resolved_config = resolved_config.change(square=is_square)
+        art_config = replace(resolved_config, square=is_square)
 
-        ArtFrame.__init__(
+        def _art_resolver(media=None, audio=None):
+            if media is not None and hasattr(media, attr_name):
+                val = getattr(media, attr_name, None)
+                if val is not None:
+                    return val
+            return getattr(parent.platform, attr_name, None)
+
+        self += ArtFrame(
             self,
-            parent,
-            update_fn=lambda *args: getattr(parent.platform, attr_name, None),
-            visuals = self.image_style,
-            config=resolved_config
+            update_fn=_art_resolver,
+            visuals=self.image_style,
+            config=art_config,
         )
-
-
-'''
-Control, Source & Quality metadata
-- Volume
-- Source
-- Quality
-'''
-
-# Not implemented yet - will be a set of icons for source, volume, and quality
- 

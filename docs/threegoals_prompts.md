@@ -351,7 +351,7 @@ Accept audio_state: AudioState and playback_state: PlaybackState as arguments.
 
 Pass these states recursively to all child frames.
 
-Update SpectrumFrame, VUFrame, and MetaDataFrame to read from the passed state objects instead of querying self.platform.
+Update SpectrumFrame, VUBar, and MetaDataFrame to read from the passed state objects instead of querying self.platform.
 
 Provide backward compatibility so self.platform remains accessible during the transition period.
 

@@ -62,7 +62,7 @@ class VUTestScreen1(Frame):
     def type(self): return 'Test'
 
     def __init__(self, platform):
-        back = BackgroundStyle(texture_path='carbonfibre.jpg', texture_opacity=1.0)
+        back = BackgroundStyle(texture_path='carbonfibre.jpg')
         super().__init__(platform, config=FrameConfig(background=back, padding=0))
   
         NEEDLE = VUNeedleStyle(
@@ -87,12 +87,12 @@ class VUTestScreen2(Frame):
     def type(self): return 'Test'
 
     def __init__(self, platform):
-        back = BackgroundStyle(texture_path='carbonfibre.jpg', texture_opacity=1.0)
+        back = BackgroundStyle(texture_path='carbonfibre.jpg')
         super().__init__(platform, config=FrameConfig(background=back, padding=0))
 
         glow = AmbientGlowStyle(colour='mid', radius=0.2, softness=0.3, opacity=0.95)
         outline = OutlineStyle(colour='mid', width=10, opacity=1.0, radius=25, glow_intensity=0.3, softness=0.1)  
-        background = BackgroundStyle(colour='background', ambient_glow=glow, texture_path='carbonfibre.jpg', texture_opacity=0.3)
+        background = BackgroundStyle(colour='background', ambient_glow=glow, texture_path='carbonfibre.jpg', texture_style=ImageStyle(opacity=0.3))
         self += VUMeterFrame4(self, config=FrameConfig(background=background, outline=outline))
 
 
@@ -103,7 +103,7 @@ class VUNeedleEffectsScreen(Frame):
     def type(self): return 'Test'
 
     def __init__(self, platform):
-        back = BackgroundStyle(texture_path='particles.jpg', texture_opacity=0.5)
+        back = BackgroundStyle(texture_path='particles.jpg', texture_style=ImageStyle(opacity=0.5))
         super().__init__(platform, config=FrameConfig(theme='hifi', background=back))
         
         cols = self.add_cols(config=FrameConfig(padding=30), padpc=0.05)
@@ -135,7 +135,7 @@ class VUNeedleStylesScreen(Frame):
     def type(self): return 'Test'
 
     def __init__(self, platform):
-        super().__init__(platform, config=FrameConfig(theme='std', background=BackgroundStyle(texture_path='particles.jpg', texture_opacity=0.5)))
+        super().__init__(platform, config=FrameConfig(theme='std', background=BackgroundStyle(texture_path='particles.jpg', texture_style=ImageStyle(opacity=0.5))))
         
         cols = self.add_cols(config=FrameConfig(padding=30), padpc=0.05)
         
@@ -168,7 +168,7 @@ class VUImageScreen(Frame):
     def type(self): return 'VU Image'
 
     def __init__(self, platform, type='blueVU'):
-        back = BackgroundStyle(texture_path='particles.jpg', texture_opacity=0.8)
+        back = BackgroundStyle(texture_path='particles.jpg', texture_style=ImageStyle(opacity=0.8))
         super().__init__(platform, config=FrameConfig(theme='hifi', background=back, padding=0))
 
         rows = self.add_rows(ratios=(15, 1), padpc=0.05, config=FrameConfig(padding=0))
@@ -184,7 +184,7 @@ class VUVintageScreen(Frame):
 
     def __init__(self, platform, type='Vintage-VU.png'):
         glow = AmbientGlowStyle(colour='foreground', radius=0.5, softness=0.1, opacity=0.6)
-        back = BackgroundStyle(texture_path='particles.jpg', texture_opacity=0.8, ambient_glow=glow)
+        back = BackgroundStyle(texture_path='particles.jpg', texture_style=ImageStyle(opacity=0.8), ambient_glow=glow)
         super().__init__(platform, config=FrameConfig(theme='hifi', background=back, padding=0))
         self += VUMeterImageFrame(self, type='OldVU', config=FrameConfig(outline=OutlineDefault))
 
@@ -196,7 +196,7 @@ class VUModernScreen(Frame):
     def type(self): return 'VU Image'
 
     def __init__(self, platform, type='blueVU'):       
-        back = BackgroundStyle(texture_path='metal.jpg', texture_opacity=0.8)
+        back = BackgroundStyle(texture_path='metal.jpg', texture_style=ImageStyle(opacity=0.8))
         super().__init__(platform, config=FrameConfig(theme='hifi', background=back, padding=0))
         self += VUMeterImageFrame(self, type='ModVU', config=FrameConfig(outline=None))
 

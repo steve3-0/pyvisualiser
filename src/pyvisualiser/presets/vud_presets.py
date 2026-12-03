@@ -121,6 +121,7 @@ NEON_HORIZON_VU = VUBarStyle(
 class VUDigitalPresets:
     """Namespace for digital VU meter bundle lookups."""
 
+    DEFAULT = MASTERING_PEAK_BAR_VU
     MASTERING = MASTERING_PEAK_BAR_VU
     OLED = OLED_MINIMAL_VU
     PLASMA = RETRO_PLASMA_VU

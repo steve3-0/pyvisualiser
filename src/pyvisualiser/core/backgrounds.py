@@ -39,7 +39,7 @@ class Background:
 
     def draw(self, audio=None, media=None):
         if self.background_base is not None:
-            self.background_base.draw(audio=None, media=None)
+            self.background_base.draw(audio=audio, media=media)
 
     def __str__(self):
         return str(self.background)
@@ -58,9 +58,13 @@ class BackgroundLighting:
         self.audio_analysis = {}
         self.last_update = time.time()
 
-    def update(self, audio_processor):
-        if not audio_processor:
+    def update(self, audio=None, media=None):
+        if audio is None:
+            print("BackgroundLighting> WARNING:No audio processor provided for update.")
             return
+
+        if hasattr(audio, 'vu'):
+            vu = audio.vu['mono'] if 'mono' in audio.vu else 0.0
 
         now = time.time()
         dt = now - self.last_update
@@ -72,10 +76,9 @@ class BackgroundLighting:
             if not isinstance(rg, ReactiveGlowStyle):
                 rg = ReactiveGlowStyle()
             target = 0.0
-            if hasattr(audio_processor, 'vu'):
-                vu = audio_processor.vu.get('mono', 0.0)
-                if vu > rg.threshold:
-                    target = (vu - rg.threshold) / max(0.001, (1.0 - rg.threshold))
+
+            if vu > rg.threshold:
+                target = (vu - rg.threshold) / max(0.001, (1.0 - rg.threshold))
             rate = rg.attack if target > self.reactive_intensity else rg.decay
             self.reactive_intensity += (target - self.reactive_intensity) * rate
 
@@ -85,18 +88,17 @@ class BackgroundLighting:
             if not isinstance(pa, PeakAccentStyle):
                 pa = PeakAccentStyle()
             target_peak = 0.0
-            if hasattr(audio_processor, 'vu') and audio_processor.vu.get('mono', 0.0) > pa.threshold:
+            if vu> pa.threshold:
                 target_peak = 1.0
             rate = pa.attack if target_peak > self.peak_intensity else pa.decay
             self.peak_intensity += (target_peak - self.peak_intensity) * rate
 
         # 3. Direct Audio Metrics
-        if hasattr(audio_processor, 'vu'):
-            self.audio_vu = float(audio_processor.vu.get('mono', 0.0))
-            self.bass = float(getattr(audio_processor, 'bass', 0.0))
-            self.treble = float(getattr(audio_processor, 'treble', 0.0))
-            if hasattr(audio_processor, 'get_analysis'):
-                self.audio_analysis = audio_processor.get_analysis() or {}
+
+        self.audio_vu = float(vu)
+        self.bass = float(audio.bass)
+        self.treble = float(audio.treble)
+        self.audio_analysis = audio.analysis
 
 
 class BackgroundImage:
@@ -110,9 +112,18 @@ class BackgroundImage:
         self._last_art_ref = None
         self._has_updated_dynamic = False
 
-        # Reuse one Image instance so its internal Cache persists across frames
-        default_img = getattr(self.style, 'default_texture', 'blank_art.png') or 'blank_art.png'
-        self.image_container = Image(self.parent, default_image=default_img)
+        # Extract material properties from ImageStyle:
+        img_style = self.style.effective_image_style
+        default_img = getattr(img_style, 'default_texture', 'blank_art.png') or 'blank_art.png'
+        blur_val = getattr(img_style, 'blur', 0.0) or 0.0
+
+        # Construct image container with blur and opacity
+        self.image_container = Image(
+            self.parent,
+            default_image=default_img,
+            opacity=img_style.opacity,
+            blur=blur_val
+        )
 
         self._load_texture()
 
@@ -173,14 +184,6 @@ class BackgroundImage:
                 pass
             self.texture = None
 
-
-    def __del__(self):
-        if hasattr(self, 'texture') and self.texture is not None:
-            try:
-                self.texture.release()
-            except Exception:
-                pass
-            self.texture = None
 
 class BackgroundRenderPass(RenderPass):
     """
@@ -618,10 +621,10 @@ vec4 run_pattern(vec2 screenSize, vec2 screen_coords) {{
         if self.image.texture:
             self.image.texture.use(location=0)
             self.prog['u_texture'].value = 0
-            op=float(self.style.texture_opacity)
-            if op > 1.0:
-                op = 1.0
-                print("WARNING> Background.texture_opacity >1.0")
+            
+            # Opacity pulled directly from ImageStyle:
+            img_style = self.style.effective_image_style
+            op = min(1.0, max(0.0, float(img_style.opacity)))
             self.prog['u_texture_opacity'].value = op
             self.prog['u_has_texture'].value = True
         else:
@@ -755,6 +758,7 @@ class BackgroundBase:
         has_shader_effect = bool(
             style.shader
             or style.texture_path
+            or (style.texture_style and style.texture_path)
             or style.vignette
             or style.noise
             or style.ambient_glow
@@ -774,14 +778,14 @@ class BackgroundBase:
 
         return ProfileManager.resolve_color_float(colour_token)
 
-    def update(self):
-        self.lighting.update(self.frame.platform)
+    def update(self, audio=None, media=None):
+        self.lighting.update(audio=audio, media=media)
         if hasattr(self, 'image') and self.image:
             self.image.update_dynamic_art()
 
 
     def draw(self, audio=None, media=None):
-        self.update()
+        self.update(audio=audio, media=media)
 
         # -----------------------------------------------------------------
         # 1. ALWAYS render Drop Shadow / Additive Glow first (if configured)

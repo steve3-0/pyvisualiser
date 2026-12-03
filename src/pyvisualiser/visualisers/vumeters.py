@@ -43,8 +43,11 @@ class VU:
         Calculates instantaneous ballistic deflection and peak values.
         Accepts optional AudioSnapshot; falls back to self.platform.vu if omitted.
         """
-        # if audio_snapshot is not None:
-        target_height = audio_snapshot.get_vu(self.channel)
+        if audio_snapshot is not None:
+            target_height = audio_snapshot.get_vu(self.channel)
+        else:
+            target_height = 0.0
+            print("VU.read > WARNING: audio_snapshot is None, defaulting to 0.0 for channel", self.channel)
 
         smoothed_val = self.current.smoothed()
 
@@ -93,7 +96,7 @@ class VUMeter(Frame):
             parent=parent,
             config=config,
             visuals=visuals,
-            default_preset=VUAnalogPresets.MCINTOSH,
+            default_preset=VUAnalogPresets.DEFAULT,
         )
 
         super().__init__(parent=parent, config=resolved_config)
@@ -314,7 +317,7 @@ class VUMeter(Frame):
 
 """ Digital Bar VU"""
 
-class VUFrame(Frame):
+class VUBar(Frame):
     """Bar Peak / Level Meter Frame."""
     def __init__(
         self,
@@ -327,7 +330,7 @@ class VUFrame(Frame):
             parent=parent,
             config=config,
             visuals=visuals,
-            default_preset=VUDigitalPresets.OLED_MINIMAL_VU,
+            default_preset=VUDigitalPresets.DEFAULT,
         )
 
         super().__init__(parent=parent, config=resolved_config)
@@ -415,26 +418,26 @@ class VU2chFrame(Frame):
 
     def configure(self):
         if self.vubar_style.bar_style.orient == 'horz':
-            self += VUFrame(
+            self += VUBar(
                 self,
                 channel=Channel.LEFT,
                 config=FrameConfig(scalers=(1.0, 0.5), align=('centre', 'top')),
                 visuals=self.vubar_style
             )
-            self += VUFrame(
+            self += VUBar(
                 self,
                 channel=Channel.RIGHT,
                 config=FrameConfig(scalers=(1.0, 0.5), align=('left', 'bottom')),
                 visuals=self.vubar_style
             )
         else:
-            self += VUFrame(
+            self += VUBar(
                 self,
                 channel=Channel.LEFT,
                 config=FrameConfig(scalers=(0.5, 1.0), align=('left', 'middle')),
                 visuals=self.vubar_style
             )
-            self += VUFrame(
+            self += VUBar(
                 self,
                 channel=Channel.RIGHT,
                 config=FrameConfig(scalers=(0.5, 1.0), align=('right', 'bottom')),
@@ -468,12 +471,12 @@ class VUFlipFrame(Frame):
 
         if self.vubar_style.bar_style.orient == 'horz':
             cols = ColFramer(self, col_ratios=(1, 1))
-            cols += VUFrame(cols, channel=Channel.LEFT, visuals=style_l)
-            cols += VUFrame(cols, channel=Channel.RIGHT, visuals=style_r)
+            cols += VUBar(cols, channel=Channel.LEFT, visuals=style_l)
+            cols += VUBar(cols, channel=Channel.RIGHT, visuals=style_r)
         else:
             rows = RowFramer(self, row_ratios=(1, 1))
-            rows += VUFrame(rows, channel=Channel.LEFT, visuals=style_l)
-            rows += VUFrame(rows, channel=Channel.RIGHT, visuals=style_r)
+            rows += VUBar(rows, channel=Channel.LEFT, visuals=style_l)
+            rows += VUBar(rows, channel=Channel.RIGHT, visuals=style_r)
 
 
 from typing import Optional
@@ -510,7 +513,7 @@ class VUHorzFrame(Frame):
             config=FrameConfig(align=(HorizontalAlign.CENTRE, VerticalAlign.MIDDLE)),
             visuals=TextStyle(colour='light')
         )
-        cols += VUFrame(cols, channel=self.channel, visuals=self.vubar_style)
+        cols += VUBar(cols, channel=self.channel, visuals=self.vubar_style)
 
 class VU2chHorzFrame(Frame):
     def __init__(self, parent, tip=False, config=None, visuals=None):
@@ -522,4 +525,4 @@ class VU2chHorzFrame(Frame):
         rows = RowFramer(self)
         rows += VUHorzFrame(rows, Channel.LEFT, visuals=visuals)
         rows += VUHorzFrame(rows, Channel.RIGHT, visuals=visuals)
-        # self += VUFrame(self, channel='left', visuals=visuals)
+        # self += VUBar(self, channel='left', visuals=visuals)

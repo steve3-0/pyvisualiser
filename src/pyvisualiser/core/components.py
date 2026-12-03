@@ -443,22 +443,114 @@ class Bar(Frame):
                 pass
             self._gl_texture = None
 
+
 class Image:
     DEFAULT_OPACITY = 255
     DEFAULT_CACHE   = 300
-    def __init__(self, parent=None, path=None, opacity=None, target_wh=None, reflection=None, default_image='blank_art.png'):
+
+    def __init__(
+        self,
+        parent=None,
+        path=None,
+        opacity=None,
+        target_wh=None,
+        reflection=None,
+        default_image='blank_art.png',
+        blur: float = 0.0,                  # <--- NEW: blur parameter
+    ):
         self.image_cache = Cache(Image.DEFAULT_CACHE)
         self.path        = path
         self.parent      = parent
-        self.opacity     = Image.DEFAULT_OPACITY if opacity is None or opacity > Image.DEFAULT_OPACITY else opacity*255
+        self.opacity     = Image.DEFAULT_OPACITY if opacity is None or opacity > Image.DEFAULT_OPACITY else opacity * 255
         self.old_image_data = None
         self.target_wh   = parent.abs_rect()[-2:] if target_wh is None else target_wh 
         self._gl_texture = None
         self.reflection  = reflection
         self.default_path= default_image
+        self.blur        = float(blur) if blur is not None else 0.0  # <--- Store blur
 
-        # if path is not None:
         self.scaleInProportion(path)
+
+    @staticmethod
+    def apply_blur(surface: pygame.Surface, radius: float) -> pygame.Surface:
+        """Applies Gaussian blur using native Pygame 2.2+ C-accelerated gaussian_blur."""
+        if radius <= 0.0:
+            return surface
+
+        int_r = max(1, int(round(radius)))
+        if hasattr(pygame.transform, 'gaussian_blur'):
+            try:
+                return pygame.transform.gaussian_blur(surface, int_r)
+            except Exception as e:
+                print(f"Image.apply_blur> gaussian_blur failed: {e}")
+
+        # High-speed fallback: downscale then smoothscale back up
+        w, h = surface.get_size()
+        scale = max(2, int_r)
+        small = pygame.transform.smoothscale(surface, (max(1, w // scale), max(1, h // scale)))
+        return pygame.transform.smoothscale(small, (w, h))
+
+    def scaleInProportion(self, image_ref, target_wh=None):
+        if target_wh is None: target_wh = self.target_wh
+
+        # Cache key includes blur radius to prevent collision with unblurred art
+        cache_key = f"{image_ref}#b{self.blur}" if image_ref else f"_BLANK_ART_SENTINEL#b{self.blur}"
+
+        cached_image = self.image_cache.find(cache_key)
+        if cached_image is not None:
+            return cached_image
+
+        resolved_ref = image_ref if image_ref else get_asset_path('defaults', self.default_path)
+
+        imagesurface = None
+        try:
+            if 'http' in resolved_ref:
+                path = self.download_image(resolved_ref) 
+                if path is None: 
+                    fallback = self._get_fallback_surface(target_wh)
+                    self.image_cache.add(cache_key, fallback)
+                    return fallback
+            else:
+                path = resolved_ref
+
+            imagesurface = pygame.image.load(path).convert_alpha()
+        except Exception as e:
+            fallback = self._get_fallback_surface(target_wh)
+            self.image_cache.add(cache_key, fallback)
+            print("scaleInProportion ERROR: failed to load image from", resolved_ref, e)
+            return fallback
+
+        if imagesurface is None:
+            fallback = self._get_fallback_surface(target_wh)
+            self.image_cache.add(cache_key, fallback)
+            return fallback
+
+        # 1. Scale and crop to target box
+        image = self.scaleInProportion_and_crop(imagesurface, target_wh)
+
+        # 2. Apply Gaussian Blur if configured
+        if self.blur > 0.0:
+            image = self.apply_blur(image, self.blur)
+
+        self.image_cache.add(cache_key, image)
+        return image
+
+# class Image:
+#     DEFAULT_OPACITY = 255
+#     DEFAULT_CACHE   = 300
+#     def __init__(self, parent=None, path=None, opacity=None, target_wh=None, reflection=None, default_image='blank_art.png'):
+#         self.image_cache = Cache(Image.DEFAULT_CACHE)
+#         self.path        = path
+#         self.parent      = parent
+#         self.opacity     = Image.DEFAULT_OPACITY if opacity is None or opacity > Image.DEFAULT_OPACITY else opacity*255
+#         self.old_image_data = None
+#         self.target_wh   = parent.abs_rect()[-2:] if target_wh is None else target_wh 
+#         self._gl_texture = None
+#         self.reflection  = reflection
+#         self.default_path= default_image
+
+#         # if path is not None:
+#         self.scaleInProportion(path)
 
     def download_image(self, url):
         try:
@@ -490,48 +582,48 @@ class Image:
         cropped_surface.blit(scaled_image, (-crop_x_offset, -crop_y_offset))
         return cropped_surface
 
-    def scaleInProportion(self, image_ref, target_wh=None):
-            if target_wh is None: target_wh = self.target_wh
+#     def scaleInProportion(self, image_ref, target_wh=None):
+#             if target_wh is None: target_wh = self.target_wh
 
-            # Use a stable cache key even if image_ref is None or empty
-            cache_key = image_ref if image_ref else "_BLANK_ART_SENTINEL"
+#             # Use a stable cache key even if image_ref is None or empty
+#             cache_key = image_ref if image_ref else "_BLANK_ART_SENTINEL"
 
             
-            cached_image = self.image_cache.find(cache_key)
-            # print(cached_image)
-            if cached_image is not None:
-                return cached_image
+#             cached_image = self.image_cache.find(cache_key)
+#             # print(cached_image)
+#             if cached_image is not None:
+#                 return cached_image
 
-            resolved_ref = image_ref if image_ref else get_asset_path('defaults', self.default_path)
+#             resolved_ref = image_ref if image_ref else get_asset_path('defaults', self.default_path)
 
-            imagesurface = None
-            try:
-                if 'http' in resolved_ref:
-                    path = self.download_image(resolved_ref) 
-                    if path is None: 
-                        fallback = self._get_fallback_surface(target_wh)
-                        self.image_cache.add(cache_key, fallback)
-                        return fallback
-                else:
-                    path = resolved_ref
+#             imagesurface = None
+#             try:
+#                 if 'http' in resolved_ref:
+#                     path = self.download_image(resolved_ref) 
+#                     if path is None: 
+#                         fallback = self._get_fallback_surface(target_wh)
+#                         self.image_cache.add(cache_key, fallback)
+#                         return fallback
+#                 else:
+#                     path = resolved_ref
 
-                imagesurface = pygame.image.load(path).convert_alpha()
-                # print("loaded", cache_key, path, imagesurface)
+#                 imagesurface = pygame.image.load(path).convert_alpha()
+#                 # print("loaded", cache_key, path, imagesurface)
                 
-            except Exception as e:
-                fallback = self._get_fallback_surface(target_wh)
-                self.image_cache.add(cache_key, fallback)
-                print("scaleInProportion ERROR: failed to load image from", resolved_ref, e)
-                return fallback
+#             except Exception as e:
+#                 fallback = self._get_fallback_surface(target_wh)
+#                 self.image_cache.add(cache_key, fallback)
+#                 print("scaleInProportion ERROR: failed to load image from", resolved_ref, e)
+#                 return fallback
 
-            if imagesurface is None:
-                fallback = self._get_fallback_surface(target_wh)
-                self.image_cache.add(cache_key, fallback)
-                return fallback
+#             if imagesurface is None:
+#                 fallback = self._get_fallback_surface(target_wh)
+#                 self.image_cache.add(cache_key, fallback)
+#                 return fallback
 
-            image = self.scaleInProportion_and_crop(imagesurface, target_wh)
-            self.image_cache.add(cache_key, image)
-            return image
+#             image = self.scaleInProportion_and_crop(imagesurface, target_wh)
+#             self.image_cache.add(cache_key, image)
+#             return image
 
 
 
@@ -679,21 +771,58 @@ class Line(Frame):
         colour_index = self.colours.get(colour, opacity=opacity)
         self.platform.renderer.draw_line(colour_index, ab, xy, width, **kwargs)
 
+
     def draw_mod_line(self, points, colour=None, amplitude=1.0, gain=1.0):
-        size   = len(points)
-        yscale = self.h
-        xscale = self.w / size
+        if not points:
+            return
+
+        size = len(points)
+        w, h = self.w, self.h
+        half_h = h * 0.5
+        xscale = w / max(1, size - 1)
+        eff_amp = amplitude * getattr(self, 'amp_scale', 1.0) * gain
+
+        # 1. Pre-compute origin once outside the loop (100x faster)
+        origin_x, origin_y = self.abs_origin()
 
         line = []
-        for i, v in enumerate(points):
-            if self.circle:
-                line.append(self.anglexy(i / size, self.radius, gain=v * gain, amp_scale=self.amp_scale * amplitude, xyscale=self.xyscale))
-            else:
-                line.append(self.abs_origin(offset=(xscale * i, 0.5 * yscale * (1 + v * amplitude * self.amp_scale))))
 
-        colour = self.radius * (self.amp_scale * amplitude) if colour is None else 'alert'
-        colour_index = self.colours.get(colour)
-        self.platform.renderer.draw_lines(colour_index, self.circle, line, width=self.width)
+        if self.circle:
+            for i, v in enumerate(points):
+                pt = self.anglexy(
+                    i / max(1, size),
+                    self.radius,
+                    gain=v * gain,
+                    amp_scale=self.amp_scale * amplitude,
+                    xyscale=self.xyscale
+                )
+                # Deduplicate adjacent points to prevent zero-length segments
+                if not line or pt != line[-1]:
+                    line.append(pt)
+        else:
+            for i, v in enumerate(points):
+                # Continuous floating-to-integer pixel mapping
+                px = int(round(origin_x + xscale * i))
+                py = int(round(origin_y + half_h - (v * half_h * eff_amp)))
+
+                # CRITICAL FIX: Only append if point moved from previous point!
+                # Prevents P_i == P_{i-1} which causes NaN division in GPU shaders!
+                if not line or (px, py) != line[-1]:
+                    line.append((px, py))
+
+        # 2. Fallback: If completely flat silence, draw a solid horizontal beam across the center
+        if len(line) < 2:
+            cy = int(origin_y + half_h)
+            line = [(origin_x, cy), (origin_x + w, cy)]
+
+        # 3. Fix inverted colour logic
+        resolved_colour = colour if colour is not None else 'foreground'
+        colour_index = self.colours.get(resolved_colour)
+
+        # 4. Use a solid width (min 2px) so the trace doesn't drop alpha on Retina displays
+        line_width = max(2, getattr(self, 'width', 2))
+
+        self.platform.renderer.draw_lines(colour_index, self.circle, line, width=line_width)
 
     def make_ripple(self, size):
         wh = (self.xyscale[0] * size, self.xyscale[1] * size)

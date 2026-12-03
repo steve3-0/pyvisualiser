@@ -65,7 +65,7 @@ A comprehensive review of the code reveals that `pyvisualiser` is not merely a c
 ### Pillar 4: Ballistics, Motion Physics & Temporal Envelopes
 * **Mechanical Analogue Physics (`MeterBallistics`):**
   * Moving-average inertia windows (`smoothing_samples`), exponential release timings (`decay_rate`), and peak hold timers (`peak_hold_frames`).
-* **Digital Spectrum Dynamics (`FFTBallistics`):**
+* **Digital Spectrum Dynamics (`BarBallistics`):**
   * Fast attack envelopes, fluid linear/log decay, and floating peak markers.
 * **Time-Domain Smoothing (`Smoother`):**
   * Multi-stage triangular and rectangular smoothing filters applied to raw FFT bins and RMS voltage rails.
@@ -154,8 +154,8 @@ Refactor constructors across visualizers, backgrounds, and layout managers to st
    * Enforce `MetaImages(parent, config: Optional[FrameConfig] = None, art_type: str = 'album', reflection: Optional[ReflectionStyle] = None)`.
 3. **Pillar 3 & 4 (Gauges, Bars & Decoupled Ballistics):**
    * Refactor `VUMeter(parent, channel: Channel, visuals: VUMeterStyle, ballistics: MeterBallistics, config: Optional[FrameConfig] = None)`.
-   * Refactor `VUFrame(parent, channel: Channel, visuals: BarStyle, ballistics: MeterBallistics, config: Optional[FrameConfig] = None)`.
-   * Refactor `SpectrumFrame(parent, channel: Channel, visuals: SpectrumStyle, bar_visuals: BarStyle, ballistics: FFTBallistics, config: Optional[FrameConfig] = None)`.
+   * Refactor `VUBar(parent, channel: Channel, visuals: BarStyle, ballistics: MeterBallistics, config: Optional[FrameConfig] = None)`.
+   * Refactor `SpectrumFrame(parent, channel: Channel, visuals: SpectrumStyle, bar_visuals: BarStyle, ballistics: BarBallistics, config: Optional[FrameConfig] = None)`.
 4. **Pillar 5 (Emissive Shaders):**
    * `ShaderFrame(parent, shader_name: str, colour_theme: Optional[str] = None, config: Optional[FrameConfig] = None)`.
 5. **Pillar 6 (Telemetry & Media):**
@@ -221,7 +221,7 @@ Once the Phase 4 dogfooding suite passes, **delete all technical debt, bridges, 
 
 ### Tasks
 * **Task 5.1: Purge Constructor Fallbacks & Loose Arguments:**
-  * Remove `*args` and loose `**kwargs` from `Frame`, `AxisFramer`, `ColFramer`, `RowFramer`, `VUMeter`, `VUFrame`, and `SpectrumFrame`.
+  * Remove `*args` and loose `**kwargs` from `Frame`, `AxisFramer`, `ColFramer`, `RowFramer`, `VUMeter`, `VUBar`, and `SpectrumFrame`.
   * Make `config: FrameConfig` the mandatory/first-class contract.
 * **Task 5.2: Purge Dictionary Unpacking in Styles & Outlines:**
   * Delete all `if isinstance(outline, dict):` and `if isinstance(background, dict):` branches across `components.py` and `backgrounds.py`.
@@ -331,7 +331,7 @@ The execution plan below is fully comprehensive, ensuring 100% coverage of all 6
 │ • 4.2 Core Component Signatures Across All 6 Pillars                   │
 │     - Pillar 1: Frame, ColFramer, RowFramer                            │
 │     - Pillar 2 & 3: BackgroundBase, Outline, Line, Box, MetaImages     │
-│     - Pillar 3 & 4: VUMeter, VUFrame, SpectrumFrame, Diamondiser       │
+│     - Pillar 3 & 4: VUMeter, VUBar, SpectrumFrame, Diamondiser       │
 │     - Pillar 5: ShaderFrame & GLSLFrame                                │
 │     - Pillar 6: TextFrame, MetaData, PlayProgressFrame, Oscillogramme  │
 │ • 4.3 Modular Domain Preset Libraries (`presets/`)                     │
@@ -417,7 +417,7 @@ PHASE 6: SNAPSHOT PROPAGATION & COMPONENT STATE MIGRATION
 ├─ Task 6.1: Recursive Snapshot Pumping in ScreenController.run()
 ├─ Task 6.2: Refactor PlayProgress & TimecodeMixin to consume MediaSnapshot
 ├─ Task 6.3: Refactor MetaData & TextFrame to consume MediaSnapshot
-├─ Task 6.4: Refactor VUMeter, VUFrame & Spectrum to consume AudioSnapshot
+├─ Task 6.4: Refactor VUMeter, VUBar & Spectrum to consume AudioSnapshot
 └─ Task 6.5: Automated Test Harness: test_snapshot_propagation.py
      └─ Regression Check: python tests/run.py --meta --vua --spec
 

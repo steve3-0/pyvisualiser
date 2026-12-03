@@ -79,7 +79,7 @@ def test_dynamic_theme_switching() -> None:
 def test_default_component_binding_lookup() -> None:
     ProfileManager.register(EmbeddedHiFiProfile(), set_active=True)
 
-    vu_preset = ProfileManager.get_default_visuals("VUFrame")
+    vu_preset = ProfileManager.get_default_visuals("VUBar")
     assert vu_preset is not None
 
     bar_preset = ProfileManager.get_default_visuals("BarVisualiser")

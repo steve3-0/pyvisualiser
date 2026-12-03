@@ -52,8 +52,8 @@ class TimecodeMixin:
         if media is not None:
             elapsed = media.elapsed
         else:
-            target = self._resolve_platform(platform)
-            elapsed = getattr(target, "elapsed", 0.0) or 0.0
+            print("TimecodeMixin > WARNING: audio is None",audio)
+
         return f"{self._format_seconds(elapsed)}"
 
     def _update_remaining(self, platform: Optional[Any] = None, audio = None, media = None) -> str:
@@ -61,15 +61,16 @@ class TimecodeMixin:
             duration = media.duration
             elapsed = media.elapsed
         else:
-            target = self._resolve_platform(platform)
-            duration = getattr(target, "duration", 0.0) or 0.0
-            elapsed = getattr(target, "elapsed", 0.0) or 0.0
+            print("TimecodeMixin > WARNING: audio is None",audio)
         return f"{self._format_seconds(duration - elapsed)}"
 
-    def _update_duration(self, platform: Optional[Any] = None, audio = None) -> str:
-        target = self._resolve_platform(platform)
-        duration = getattr(target, "duration", 0.0) or 0.0
-        return f"  {self._format_seconds(duration)}"
+    def _update_duration(self, platform: Optional[Any] = None, audio = None, media = None) -> str:
+        if media is not None:
+            duration = media.duration
+        else:
+            print("TimecodeMixin > WARNING: audio is None",audio)
+        return f"{self._format_seconds(duration)}"
+
 
 class CircularProgress(TimecodeMixin,Frame):
     """Circular progress dial with centered timecode readout."""
@@ -89,12 +90,7 @@ class CircularProgress(TimecodeMixin,Frame):
         update_elapsed: Optional[Callable[[], str]] = None,
         update_remaining: Optional[Callable[[], str]] = None,
     ):
-        resolved_config = config if config is not None else FrameConfig(
-            theme='hifi',
-            padding=0,
-            square=True # <<<<<work on this
-        )
-        resolved_config = replace(resolved_config, square=True)
+        resolved_config = replace(config, square=True)
         super().__init__(parent, config=resolved_config)
 
         self.visuals = visuals if visuals is not None else PlayProgressStyle()
@@ -236,7 +232,7 @@ class PlayProgressFrame(TimecodeMixin, Frame):
             parent=parent,
             config=config,
             visuals=visuals,
-            default_preset=PlayProgressPresets.AUTO,
+            default_preset=PlayProgressPresets.DEFAULT,
         )
 
         super().__init__(parent=parent, config=resolved_config)

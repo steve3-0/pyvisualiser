@@ -94,12 +94,14 @@ class Platform:
 
     def __getattr__(self, name):
         # Prevent infinite recursion if core subsystem references are looked up
+
         if name in ('audio', 'media', 'gfx', 'hw'):
             raise AttributeError(f"'Platform' object has no attribute '{name}'")
 
-        # Safely search subsystems only if they are present in instance dict
+        # # Safely search subsystems only if they are present in instance dict
         subsystems = []
         for sub in ('audio', 'media', 'gfx', 'hw'):
+            # print("Platform.__getattr__> DEPRECATED looking up attribute:", name)
             val = self.__dict__.get(sub)
             if val is not None:
                 subsystems.append(val)
@@ -109,20 +111,43 @@ class Platform:
                 return getattr(subsystem, name)
 
         raise AttributeError(f"'Platform' object has no attribute '{name}'")
-   
+
 
     def get_audio_snapshot(self) -> AudioSnapshot:
         """Export an immutable telemetry frame."""
+        # Resolve analysis safely whether it is a dict or a getter method
+        if hasattr(self.audio, 'get_analysis'):
+            analysis_dict = self.audio.get_analysis() or {}
+        elif hasattr(self.audio, 'analysis') and isinstance(self.audio.analysis, dict):
+            analysis_dict = self.audio.analysis.copy()
+        else:
+            analysis_dict = {}
+
         return AudioSnapshot(
-            vu=self.audio.vu.copy(),
+            vu=self.audio.vu.copy() if hasattr(self.audio, 'vu') else {},
+            analysis=analysis_dict,
             peaks=self.audio.peak.copy() if hasattr(self.audio, 'peak') else {},
-            bins=self.audio.bins.copy(),
-            samples=self.audio.samples.copy(),
+            bins=self.audio.bins.copy() if hasattr(self.audio, 'bins') else [],
+            samples=self.audio.samples.copy() if hasattr(self.audio, 'samples') else {},
             bass=getattr(self.audio, 'bass', 0.0),
             treble=getattr(self.audio, 'treble', 0.0),
             bpm=getattr(self.audio, 'bpm', 0.0),
             is_beat='beat' in getattr(self.audio, 'trigger_detected', []),
         )
+
+    # def get_audio_snapshot(self) -> AudioSnapshot:
+    #     """Export an immutable telemetry frame."""
+    #     return AudioSnapshot(
+    #         vu=self.audio.vu.copy(),
+    #         analysis=self.audio.audioanalysis.copy(),
+    #         peaks=self.audio.peak.copy() if hasattr(self.audio, 'peak') else {},
+    #         bins=self.audio.bins.copy(),
+    #         samples=self.audio.samples.copy(),
+    #         bass=getattr(self.audio, 'bass', 0.0),
+    #         treble=getattr(self.audio, 'treble', 0.0),
+    #         bpm=getattr(self.audio, 'bpm', 0.0),
+    #         is_beat='beat' in getattr(self.audio, 'trigger_detected', []),
+        # )
 
     def get_media_snapshot(self) -> MediaSnapshot:
         """Export an immutable media frame."""

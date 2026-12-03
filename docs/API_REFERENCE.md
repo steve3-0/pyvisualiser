@@ -159,12 +159,12 @@ PlayProgressFrame(parent, barsize_pc=0.5, orient='horz', led_h=1, led_gap=0, **k
 
 GPU-accelerated components that react dynamically to real-time audio.
 
-### `VUFrame` (LED Bar)
+### `VUBar` (LED Bar)
 A responsive segmented or solid channel level meter.
 
 **Constructor:**
 ```python
-VUFrame(parent, channel, orient='vert', flip=False, barsize_pc=0.7, bar_style=None, **kwargs)
+VUBar(parent, channel, orient='vert', flip=False, barsize_pc=0.7, bar_style=None, **kwargs)
 ```
 
 **Parameters:**

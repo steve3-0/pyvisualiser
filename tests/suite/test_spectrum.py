@@ -107,7 +107,7 @@ class MonoSpectrumLEDScreen(Frame):
                        config=FrameConfig(outline=OutlineStyle(colour='alert', width= 5), theme='hifi', padding=30, background=BackgroundStyle(colour='background')))
         col = ColFramer(self)
         col += SpectrumFrame(col, 'mono', visuals=SpectrumStyle(barw_min=6, barsize_pc=0.2, bar_style=BarStyle(peak_h=2, led_gap=3, led_h=4),
-                             ballistics=FFTBallistics(attack_rate=0.9, decay_rate=0.05, peak_decay_rate=0.005, smoothing_factor=0.5)))
+                             ballistics=BarBallistics(attack_rate=0.9, decay_rate=0.05, peak_decay_rate=0.005, smoothing_factor=0.5)))
 
 class TestSpectrumScreen(Frame):
 

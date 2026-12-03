@@ -124,7 +124,7 @@ class VisualiserProfile:
     # Master preset mapping dictionary: Component Class Name -> Default Preset Style
     defaults: Dict[str, Any] = field(default_factory=lambda: {
         "VUMeter": VUAnalogPresets.NEVE,
-        "VUFrame": VUDigitalPresets.MASTERING,
+        "VUBar": VUDigitalPresets.MASTERING,
         "SpectrumFrame": SpectrumPresets.OCTAVE_31,
         "MetaImages": ImagePresets.ALBUM_REFLECTIVE,
         "TextFrame": TextPresets.ARTIST_SUBTITLE,

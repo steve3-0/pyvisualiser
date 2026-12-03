@@ -7,17 +7,9 @@ Part of pyvisualiser v2.1.0 (Refactored to pristine dataclass API)
 from pyvisualiser.styles.base_defs import Channel, MetadataKey, HorizontalAlign, VerticalAlign
 from pyvisualiser.core.frame_config import FrameConfig
 from pyvisualiser.core.framecore import Frame, ColFramer, RowFramer
-from pyvisualiser.styles.styles import (
-    BackgroundStyle,
-    OutlineStyle,
-    TextStyle,
-    ImageStyle,
-    BarStyle,
-    SpectrumStyle,
-    VUBarStyle,
-)
-from pyvisualiser.visualisers.vumeters import VU2chFrame, VUFrame
-from pyvisualiser.visualisers.metadata import MetaImages, TextFrame, MetaText, MetaDataFrame
+from pyvisualiser.styles.styles import *
+from pyvisualiser.visualisers.vumeters import VU2chFrame, VUBar
+from pyvisualiser.visualisers.metadata import MetaImages, TextFrame, MetaText, MetaDataFrame, ArtFrame
 from pyvisualiser.visualisers.spectrum import SpectrumFrame
 from pyvisualiser.visualisers.oscillogramme import OscilogrammeBar
 
@@ -41,6 +33,25 @@ class MixedLEDScreen(Frame):
         cols += VU2chFrame(cols, config=FrameConfig(background=None), visuals=VUBarStyle(bar_style=BarStyle(orient='vert', flip=False, led_gap=3, led_h=5)))
 
 
+# class TestScreen(Frame):
+#     @property
+#     def title(self): return 'Tests out Frames, nesting and components'
+#     @property
+#     def type(self): return 'Test'
+
+#     def __init__(self, platform):
+#         super().__init__(platform
+#                          )
+#         b1=BackgroundStyle(colour='mid', colour_opacity=1.0)
+#         cols = self.add_cols(ratios=(1, 1, 1), config=FrameConfig(padding=30, outline=OutlineStyle(colour='alert', width=2)))
+#         cols += TextFrame(cols, text='m10,p0', config=FrameConfig(margin=10,padding=0, background=b1, outline=OutlineStyle(colour='alert', width=2)))
+#         cols += TextFrame(cols, text='m0,p10', config=FrameConfig(margin=0,padding=10, background=b1, outline=OutlineStyle(colour='alert', width=2)))
+#         cols += TextFrame(cols, text='m20p20', config=FrameConfig(margin=20,padding=20, background=b1, outline=OutlineStyle(colour='alert', width=2)))
+                     
+       
+        # self += Frame(parent=self, config=FrameConfig(scalers=(0.5, 0.3), align=(HorizontalAlign.RIGHT, VerticalAlign.BOTTOM)))
+        # self += Frame(parent=self, config=FrameConfig(scalers=(1.0, 0.25), align=(HorizontalAlign.CENTRE, VerticalAlign.MIDDLE)))
+
 class TestScreen(Frame):
     @property
     def title(self): return 'Tests out Frames, nesting and components'
@@ -48,13 +59,35 @@ class TestScreen(Frame):
     def type(self): return 'Test'
 
     def __init__(self, platform):
-        super().__init__(platform, config=FrameConfig())
-        subframe = Frame(parent=self, config=FrameConfig(scalers=(1.0, 0.5), align=(HorizontalAlign.CENTRE, VerticalAlign.TOP)))
-        self += Frame(parent=self, config=FrameConfig(scalers=(0.5, 0.3), align=(HorizontalAlign.LEFT, VerticalAlign.TOP)))
-        self += Frame(parent=self, config=FrameConfig(scalers=(0.5, 0.3), align=(HorizontalAlign.RIGHT, VerticalAlign.BOTTOM)))
-        self += Frame(parent=self, config=FrameConfig(scalers=(1.0, 0.25), align=(HorizontalAlign.CENTRE, VerticalAlign.MIDDLE)))
-
-
+        super().__init__(platform)
+        b1 = BackgroundStyle(colour='mid', colour_opacity=1.0)
+        
+        # Outer column framer with 40px outer padding
+        cols = self.add_cols(ratios=(1, 1, 1, 1), config=FrameConfig(padding=0))
+        
+        # 1. Zero padding: Text hugs the top-left corner right against the cyan line
+        cols += TextFrame(
+            cols, 
+            text='p0 (Hugging)', 
+            config=FrameConfig(margin=0, padding=0, align=('left', 'top'), background=b1, outline=OutlineStyle(colour='alert', width=2))
+        )
+        
+        # 2. 40px padding: Text is pushed 40px down and 40px right from the cyan line
+        # cols += TextFrame(
+        #     cols, 
+        #     text='p40 (Inset)', 
+        #     config=FrameConfig(margin=0, padding=60, align=('left', 'top'), background=b1, outline=OutlineStyle(colour='alert', width=2))
+        # )
+        
+        # 3. 20px margin + 40px padding: Card is floating 20px away, text is inset 40px inside
+        cols += TextFrame(
+            cols, 
+            text='m20, p40', 
+            config=FrameConfig(margin=20, padding=60, align=('left', 'top'), background=b1, outline=OutlineStyle(colour='alert', width=2))
+        )
+        cols += MetaImages(cols, key=MetadataKey.ALBUM, config=FrameConfig(margin=20, padding=0, outline=OutlineStyle(colour='alert', width=2)))
+        cols += MetaImages(cols, key=MetadataKey.ALBUM, config=FrameConfig(margin=20, padding=60, outline=OutlineStyle(colour='alert', width=2)))
+    
 class ColAlignedScreen(Frame):
     @property
     def title(self): return 'ColAlignedScreen> Creates 3 box frames and aligns them horizontally, evenly'
@@ -168,7 +201,7 @@ class F5(Frame):
         
         colframe = self.add_cols(ratios=(1, 1, 2), config=FrameConfig(scalers=(1.0, 1.0), background=None, outline=OutlineStyle(colour='foreground', width=1), padding=0))
         colframe += TextFrame(parent=colframe, text='twoCM', config=FrameConfig(scalers=(1.0, 1.0), align=(HorizontalAlign.RIGHT, VerticalAlign.TOP), background=BackgroundStyle(colour='light'), outline=OutlineStyle(colour='alert', width=1)), visuals=TextStyle(justify=('centre', 'middle'), colour='dark'))
-        colframe += VUFrame(parent=colframe, channel=Channel.LEFT, config=FrameConfig(align=(HorizontalAlign.RIGHT, VerticalAlign.MIDDLE), scalers=(1.0, 1.0), background=BackgroundStyle(colour='dark')), 
+        colframe += VUBar(parent=colframe, channel=Channel.LEFT, config=FrameConfig(align=(HorizontalAlign.RIGHT, VerticalAlign.MIDDLE), scalers=(1.0, 1.0), background=BackgroundStyle(colour='dark')), 
                             visuals=VUBarStyle(barsize_pc=1.0,bar_style=BarStyle(orient='horz',  led_gap=0, tip=True)))
         
         rowframe = colframe.add_rows(ratios=(1, 3, 1), config=FrameConfig(scalers=(1.0, 1.0), align=(HorizontalAlign.RIGHT, VerticalAlign.MIDDLE), background=BackgroundStyle(colour='dark'), padding=0.0))
@@ -197,7 +230,7 @@ class F6(Frame):
     def create(self):
         colframe = self.add_cols(ratios=(1, 1, 1), config=FrameConfig(scalers=(1.0, 1.0), background=None, outline=OutlineStyle(colour='foreground', width=1), padding=10))
         colframe += MetaDataFrame(parent=colframe)
-        colframe += VUFrame(parent=colframe, channel=Channel.LEFT, config=FrameConfig(align=(HorizontalAlign.RIGHT, VerticalAlign.MIDDLE), scalers=(1.0, 1.0), background=BackgroundStyle(colour='dark')), visuals=VUBarStyle(barsize_pc=1.0,bar_style=BarStyle(orient='vert',  led_gap=0, tip=True)))
+        colframe += VUBar(parent=colframe, channel=Channel.LEFT, config=FrameConfig(align=(HorizontalAlign.RIGHT, VerticalAlign.MIDDLE), scalers=(1.0, 1.0), background=BackgroundStyle(colour='dark')), visuals=VUBarStyle(barsize_pc=1.0,bar_style=BarStyle(orient='vert',  led_gap=0, tip=True)))
 
 
 class F7(Frame):
@@ -213,7 +246,7 @@ class F7(Frame):
 
     def create(self):
         col = self.add_cols(ratios=(2, 1, 1), config=FrameConfig(background=BackgroundStyle(colour='dark')))
-        col += VUFrame(parent=col, channel=Channel.LEFT, config=FrameConfig(align=(HorizontalAlign.RIGHT, VerticalAlign.MIDDLE), scalers=(1.0, 1.0), background=BackgroundStyle(colour='dark')), 
+        col += VUBar(parent=col, channel=Channel.LEFT, config=FrameConfig(align=(HorizontalAlign.RIGHT, VerticalAlign.MIDDLE), scalers=(1.0, 1.0), background=BackgroundStyle(colour='dark')), 
                        visuals=VUBarStyle(barsize_pc=1.0, bar_style=BarStyle(orient='horz', led_gap=0, tip=True)))
 
 

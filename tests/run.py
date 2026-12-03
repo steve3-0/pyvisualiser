@@ -156,7 +156,8 @@ from suite.test_osc import (
     TestOscScreen,
     TestOscBarScreen,
     TrackVisScreen3,
-    TrackOscScreen
+    TrackOscScreen,
+    # TrackOscScreen1
 )
 
 from pyvisualiser import ScreenController

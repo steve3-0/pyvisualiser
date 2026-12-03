@@ -5,7 +5,7 @@ pyvisualiser - Robust AST Screen API Migrator v2
 Parses Python screen files into an Abstract Syntax Tree to accurately refactor:
 - Frame.__init__ / super().__init__
 - ColFramer & RowFramer (scans padding, outline, background -> config=FrameConfig(...))
-- VUMeter & VUFrame
+- VUMeter & VUBar
 - MetaImages & MetaData (preserving exact string metadata keys)
 - Injects required modern imports cleanly.
 

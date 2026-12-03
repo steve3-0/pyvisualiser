@@ -26,7 +26,7 @@ class MeterBallistics:
 
 
 @dataclass(frozen=True)
-class FFTBallistics:
+class BarBallistics:
     """Motion dynamics and temporal filtering for spectrum analysers."""
     attack_rate: float = 0.95         # Rising responsiveness factor (0.0 to 1.0)
     decay_rate: float = 0.07          # Falling decay rate per frame

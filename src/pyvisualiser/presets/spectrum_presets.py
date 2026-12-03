@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from ..styles.base_defs import Orientation, ThemeColour
-from ..styles.ballistics import FFTBallistics
+from ..styles.ballistics import BarBallistics
 from ..styles.styles import BarEffects, BarStyle, ReflectionStyle, SpectrumStyle
 
 
@@ -17,7 +17,7 @@ from ..styles.styles import BarEffects, BarStyle, ReflectionStyle, SpectrumStyle
 # class SpectrumBundle:
 #     """Cohesive bundle coupling FFT dynamics with nested spectrum styles."""
 #     style: SpectrumStyle
-#     ballistics: FFTBallistics
+#     ballistics: BarBallistics
 
 
 # 1. Studio Equalizer Spectrum (Clean standard frequency distribution)
@@ -38,7 +38,7 @@ OCTAVE_31_STUDIO_SPECTRUM =SpectrumStyle(
             alpha=150
         )
     ),
-    ballistics=FFTBallistics(
+    ballistics=BarBallistics(
         attack_rate=0.85,
         decay_rate=0.25,
         peak_decay_rate=0.02,
@@ -65,7 +65,7 @@ REFLECTIVE_HORIZON_SPECTRUM = SpectrumStyle(
             reflection=ReflectionStyle(size=0.4, opacity=0.4)
         )
     ),
-    ballistics=FFTBallistics(
+    ballistics=BarBallistics(
         attack_rate=0.90,
         decay_rate=0.20,
         peak_decay_rate=0.015,
@@ -91,7 +91,7 @@ HIRES_LAB_ANALYZER_SPECTRUM =SpectrumStyle(
             alpha=180
         )
     ),
-    ballistics=FFTBallistics(
+    ballistics=BarBallistics(
         attack_rate=0.95,
         decay_rate=0.30,
         peak_decay_rate=0.03,
@@ -118,7 +118,7 @@ CYBERPUNK_DUAL_SPECTRUM =SpectrumStyle(
             alpha=220
         )
     ),
-    ballistics=FFTBallistics(
+    ballistics=BarBallistics(
         attack_rate=0.85,
         decay_rate=0.22,
         peak_decay_rate=0.018,
@@ -144,7 +144,7 @@ PHOSPHOR_CRT_SPECTRUM =SpectrumStyle(
             alpha=160
         )
     ),
-    ballistics=FFTBallistics(
+    ballistics=BarBallistics(
         attack_rate=0.80,
         decay_rate=0.15,
         peak_decay_rate=0.01,
@@ -156,6 +156,7 @@ PHOSPHOR_CRT_SPECTRUM =SpectrumStyle(
 class SpectrumPresets:
     """Namespace for audio spectrum bundle lookups."""
 
+    DEFAULT = OCTAVE_31_STUDIO_SPECTRUM
     OCTAVE_31 = OCTAVE_31_STUDIO_SPECTRUM
     REFLECTIVE_HORIZON = REFLECTIVE_HORIZON_SPECTRUM
     HIRES_LAB = HIRES_LAB_ANALYZER_SPECTRUM

@@ -136,7 +136,7 @@ class VisualiserProfile:
         else:
             query = str(component).strip()
 
-        # 2. Exact match in defaults (e.g. "VUMeter", "VUFrame", "Diamondiser")
+        # 2. Exact match in defaults (e.g. "VUMeter", "VUBar", "Diamondiser")
         if query in self.defaults:
             return self.defaults[query]
 

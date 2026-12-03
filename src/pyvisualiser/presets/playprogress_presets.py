@@ -40,6 +40,8 @@ class PlayProgressPresets:
         text_style=TextStyle(colour='light')
     )
 
+    DEFAULT = AUTO
+    
 seen: set[int] = set()
 PlayProgressPresetList: list[PlayProgressStyle] = []
 

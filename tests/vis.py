@@ -80,7 +80,7 @@ SUBFRAMES = (TrackScreen, TrackVisScreen, TrackVisScreen2, TrackVisScreen3, Trac
 #frames.py
 #
 BASE_FRAMES = (TextFrame, PlayProgressFrame, ArtFrame, MetaImages, MetaData,\
-               VUMeter, VUFrame, SpectrumFrame, OscilogrammeBar, Oscilogramme,\
+               VUMeter, VUBar, SpectrumFrame, OscilogrammeBar, Oscilogramme,\
                Octaviser, Diamondiser)
 
 SUBFRAMES2 = (Spectrum2chFrame, SpectrumStereoFrame,  SpectrumStereoLRFrame,  SpectrumStereoSplitFrame,\

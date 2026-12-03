@@ -68,7 +68,7 @@ SpectrumOutline       = OutlineStyle(colour='foreground', width=4, opacity=1.0, 
 #
 VUGlow          = AmbientGlowStyle(colour='foreground', radius=0.2, softness=0.4, opacity=0.7)
 VUOutline       = OutlineStyle(colour='mid', width=4, opacity=1.0, radius=25, glow_intensity=0.1, softness=0.05)  
-VUBackground    = BackgroundStyle(colour='background', texture_opacity=0.4, ambient_glow=VUGlow)
+VUBackground    = BackgroundStyle(colour='background', texture_style=ImageStyle(opacity=0.4), ambient_glow=VUGlow)
 
 # VU Meter presets (bar based)
 
@@ -99,7 +99,7 @@ EmbeddedHiFiProfile = VisualiserProfile(
     framerate=60,
     default_palette='hifi',
     effects=StrongEffect,
-    background_style=BackgroundStyle(colour='background', texture_opacity=0.0),
+    background_style=BackgroundStyle(colour='background', texture_style=ImageStyle(opacity=0.0)),
     spectrum_style=SpectrumStyle(),
     vu_meter_style=VUMeterStyle(show_peak=True)  # Driven by default VU styles
     )
@@ -112,5 +112,5 @@ DesktopWidgetProfile = VisualiserProfile(
     framerate=60,  # Lighter footprint for desktop
     default_palette='std',
     effects=BarEffects(scale=1.0, blur=0.5, alpha=100),
-    background_style=BackgroundStyle(colour='background', texture_opacity=0.0)
+    background_style=BackgroundStyle(colour='background', texture_style=ImageStyle(opacity=0.0))
 )

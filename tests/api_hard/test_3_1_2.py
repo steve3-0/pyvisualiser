@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-Test Harness for Sub-task 3.1.2: FFTBallistics Integration & Verification
+Test Harness for Sub-task 3.1.2: BarBallistics Integration & Verification
 Verifies:
-1. FFTBallistics parameter validation and defaults.
-2. Spectrum class step response with custom FFTBallistics (attack, decay, peak hold).
-3. SpectrumFrame instantiation with ballistics=FFTBallistics(...) and clean rendering.
+1. BarBallistics parameter validation and defaults.
+2. Spectrum class step response with custom BarBallistics (attack, decay, peak hold).
+3. SpectrumFrame instantiation with ballistics=BarBallistics(...) and clean rendering.
 """
 
 import os
@@ -20,7 +20,7 @@ if SRC_PATH not in sys.path:
 import pygame
 pygame.init()
 
-from pyvisualiser.styles.ballistics import FFTBallistics
+from pyvisualiser.styles.ballistics import BarBallistics
 from pyvisualiser.visualisers.spectrum import Spectrum, SpectrumFrame
 from pyvisualiser.core.framecore import Frame
 from pyvisualiser.styles.profiles import ProfileManager
@@ -67,27 +67,27 @@ class MockPlatform:
 
 def test_fft_ballistics():
     print("=" * 70)
-    print("Running Sub-task 3.1.2 Verification Test: FFTBallistics")
+    print("Running Sub-task 3.1.2 Verification Test: BarBallistics")
     print("=" * 70)
 
     # 1. Parameter Validation
-    print("[*] Test 1: Testing FFTBallistics parameter validation...")
-    fb = FFTBallistics(attack_rate=0.85, decay_rate=0.2, peak_decay_rate=0.03)
+    print("[*] Test 1: Testing BarBallistics parameter validation...")
+    fb = BarBallistics(attack_rate=0.85, decay_rate=0.2, peak_decay_rate=0.03)
     assert fb.attack_rate == 0.85
     assert fb.decay_rate == 0.2
     assert fb.peak_decay_rate == 0.03
 
     try:
-        FFTBallistics(decay_rate=1.2)
+        BarBallistics(decay_rate=1.2)
         assert False, "decay_rate >= 1.0 must raise ValueError"
     except ValueError:
         pass
-    print("[+] FFTBallistics parameter validation verified.")
+    print("[+] BarBallistics parameter validation verified.")
 
     # 2. Step Response on Spectrum Class
-    print("\n[*] Test 2: Testing Spectrum step response with FFTBallistics...")
+    print("\n[*] Test 2: Testing Spectrum step response with BarBallistics...")
     plat = MockPlatform()
-    custom_ballistics = FFTBallistics(decay_rate=0.3, peak_decay_rate=0.05)
+    custom_ballistics = BarBallistics(decay_rate=0.3, peak_decay_rate=0.05)
 
     spec = Spectrum(width=600, ballistics=custom_ballistics)
     spec.platform = plat
@@ -124,12 +124,12 @@ def test_fft_ballistics():
     print("[+] Spectrum FFT attack, exponential release, and band peak hold verified.")
 
     # 3. SpectrumFrame Constructor Integration
-    print("\n[*] Test 3: Testing SpectrumFrame constructor with FFTBallistics...")
+    print("\n[*] Test 3: Testing SpectrumFrame constructor with BarBallistics...")
     root_frame = Frame(plat, scalers=(1.0, 1.0))
     spec_frame = SpectrumFrame(
         root_frame,
         channel='mono',
-        ballistics=FFTBallistics(decay_rate=0.15)
+        ballistics=BarBallistics(decay_rate=0.15)
     )
     assert spec_frame.channel == 'mono'
     assert spec_frame.ballistics.decay_rate == 0.15

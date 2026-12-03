@@ -14,9 +14,9 @@ from pyvisualiser.core.frame_config import FrameConfig
 from pyvisualiser.presets.vua_presets import VUAnalogPresets
 from pyvisualiser.presets.spectrum_presets import SpectrumPresets
 from pyvisualiser.presets.bar_presets import BarPresets
-from pyvisualiser.visualisers.vumeters import VUFrame
+from pyvisualiser.visualisers.vumeters import VUBar
 from pyvisualiser.visualisers.spectrum import SpectrumFrame
-from pyvisualiser.visualisers.vumeters import VUFrame
+from pyvisualiser.visualisers.vumeters import VUBar
 
 try:
     from pyvisualiser.core.framecore import Boundary
@@ -111,7 +111,7 @@ def test_explicit_visuals_precedence():
     parent = MockParent()
     explicit_visuals = VUAnalogPresets.RETRO_AMBER
 
-    vu = VUFrame(parent=parent, channel=0, visuals=explicit_visuals)
+    vu = VUBar(parent=parent, channel=0, visuals=explicit_visuals)
     assert vu.visuals == explicit_visuals
 
 
@@ -119,12 +119,12 @@ def test_profile_default_precedence_over_builtin_preset():
     """Profile defaults must take precedence when no explicit visuals are provided."""
     profile = VisualiserProfile(
         name="CustomHiFi",
-        defaults={"VUFrame": VUAnalogPresets.DARK_MINIMAL}
+        defaults={"VUBar": VUAnalogPresets.DARK_MINIMAL}
     )
     ProfileManager.register(profile, set_active=True)
 
     parent = MockParent()
-    vu = VUFrame(parent=parent, channel=0)
+    vu = VUBar(parent=parent, channel=0)
     assert vu.visuals == VUAnalogPresets.DARK_MINIMAL
 
 
@@ -134,14 +134,14 @@ def test_builtin_preset_fallback():
     ProfileManager.register(profile, set_active=True)
 
     parent = MockParent()
-    vu = VUFrame(parent=parent, channel=0)
+    vu = VUBar(parent=parent, channel=0)
     assert vu.visuals == VUAnalogPresets.MCINTOSH
 
 
 def test_parent_theme_inheritance():
     """FrameConfig without explicit theme inherits parent's theme."""
     parent = MockParent(theme="tea")
-    vu = VUFrame(parent=parent, channel=0)
+    vu = VUBar(parent=parent, channel=0)
     assert vu.config.theme == "tea"
 
 
@@ -149,15 +149,15 @@ def test_explicit_theme_not_overwritten():
     """Explicitly specified theme in FrameConfig must not be overwritten by parent."""
     parent = MockParent(theme="tea")
     custom_config = FrameConfig(theme="space")
-    vu = VUFrame(parent=parent, channel=0, config=custom_config)
+    vu = VUBar(parent=parent, channel=0, config=custom_config)
     assert vu.config.theme == "space"
 
 
 def test_all_core_visualisers_resolve():
-    """Validate VUFrame, SpectrumFrame, and BarVisualiser all execute resolve_frame_envelope cleanly."""
+    """Validate VUBar, SpectrumFrame, and BarVisualiser all execute resolve_frame_envelope cleanly."""
     parent = MockParent()
 
-    vu = VUFrame(parent=parent, channel=0)
+    vu = VUBar(parent=parent, channel=0)
     assert vu.visuals is not None
     assert vu.ballistics is not None
 

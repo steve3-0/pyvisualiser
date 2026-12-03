@@ -30,8 +30,30 @@ from pyvisualiser.core.profile import ProfileManager
 from pyvisualiser.core.frame_config import FrameConfig, Centred, FullScale, PI, NOPROFILE
 from dataclasses import replace
 
+"""
+Geometry is a fundemental class that manages the coordinate system of a frame, and provides methods to convert between relative and absolute coordinates, as well as alignment and scaling.
+
+┌────────────────────────────────────────────────────────────────────────┐
+│ CELL / BOUNDS (Allocated by ColFramer / RowFramer / Parent)            │
+│   ┌────────────────────────────────────────────────────────────────┐   │
+│   │ ◄────────────────────── MARGIN ──────────────────────────────► │   │
+│   │   ┌────────────────────────────────────────────────────────┐   │   │
+│   │   │ OUTLINE / BEZEL / GLOW (abs_outline)                   │   │   │
+│   │   │   ┌────────────────────────────────────────────────┐   │   │   │
+│   │   │   │ ◄────────────── PADDING ─────────────────────► │   │   │   │
+│   │   │   │   ┌────────────────────────────────────────┐   │   │   │   │
+│   │   │   │   │ CONTENT (Image / Needle / FFT / Bars)  │   │   │   │   │
+│   │   │   │   │ (abs_rect / canvas_coords)             │   │   │   │   │
+│   │   │   │   └────────────────────────────────────────┘   │   │   │   │
+│   │   │   └────────────────────────────────────────────────┘   │   │   │
+│   │   └────────────────────────────────────────────────────────┘   │   │
+│   └────────────────────────────────────────────────────────────────┘   │
+└────────────────────────────────────────────────────────────────────────┘
+
+"""
+
 class Geometry():
-    def __init__(self, bounds=None, screen_wh=None, scalers=(1.0,1.0), align=Centred, square=False, outline_w=0, padding=0):
+    def __init__(self, bounds=None, screen_wh=None, scalers=(1.0,1.0), align=Centred, square=False, outline_w=0, padding=0, margin=0):
         """
             bounds is list of the bottom left and upper right corners eg (0,0,64,32)
             screen_wh is the size of the actual display screen - needed for absolute coordinates
@@ -47,8 +69,9 @@ class Geometry():
         self.alignment      = align
         self.scalers        = scalers
         self.square         = square
-        self.outline_w      = outline_w
-        self.padding        = padding
+        self.outline_w      = int(outline_w) if outline_w else 0
+        self.padding        = int(padding) if padding else 0
+        self.margin         = int(margin) if margin else 0
 
         self.min_offset     = 0
         self.align_offset   = 0
@@ -304,12 +327,6 @@ class Geometry():
         return [self._bounds[0]+self.a, self._bounds[1]+self.b, self._bounds[0]+self.c, self._bounds[1]+self.d]
         # return [self._bounds[0]+self.a, self._bounds[1]+self.b, self._bounds[0]+self.w, self._bounds[1]+self.h]
 
-    # the drawing canvas is the space inside the perimeter of the Frame, inside the outline and the padding
-    # this is also the bounds coordiantes of a child frame
-    def canvas_coords(self):
-        canvas_a, canvas_b, canvas_c, canvas_d = self.norm()
-        shrink=self.outline_w+self.padding
-        return [canvas_a+shrink, canvas_b+shrink, canvas_c-shrink, canvas_d-shrink]
 
 
     """ return the absolute coordinates for drawing on screen with pygame, using Top Left ordinates: w,h,x,y """
@@ -326,16 +343,63 @@ class Geometry():
         # print("Geometry.abs>",type(self).__name__, self.coords, self.bounds, self.screen_wh[1], self.wh, self.h, "offset", offset, xy_shrink, wh_shrink, "rect", rect)
         return rect
 
-    def abs_rect(self,offset=(0, 0), wh=None):
-        return self.abs(offset,wh,xy_shrink=int(self.outline_w+self.padding), wh_shrink=(self.outline_w+self.padding)*2)
+    # the drawing canvas is the space inside the perimeter of the Frame, inside the outline and the padding
+    # this is also the bounds coordiantes of a child frame
+    # def canvas_coords(self):
+    #     canvas_a, canvas_b, canvas_c, canvas_d = self.norm()
+    #     shrink=self.outline_w+self.padding
+    #     return [canvas_a+shrink, canvas_b+shrink, canvas_c-shrink, canvas_d-shrink]
+
+    # def abs_rect(self,offset=(0, 0), wh=None):
+    #     return self.abs(offset,wh,xy_shrink=int(self.outline_w+self.padding), wh_shrink=(self.outline_w+self.padding)*2)
     
-    def abs_background(self, offset=(0, 0), wh=None):
-        return self.abs(offset, wh, xy_shrink=int(self.outline_w), wh_shrink=self.outline_w*2)
+    # def abs_background(self, offset=(0, 0), wh=None):
+    #     return self.abs(offset, wh, xy_shrink=int(self.outline_w), wh_shrink=self.outline_w*2)
     
-    # from Pygame 2.1 the outline is drawn inwards, hence abds_outline = abs_perimeter
+    # # from Pygame 2.1 the outline is drawn inwards, hence abds_outline = abs_perimeter
+    # def abs_outline(self, offset=(0, 0), wh=None):
+    #     return self.abs_perimeter(offset, wh) # pygame >v2.1 Outline width draws within the perimiter of the rect ###xy_shrink=int(self.outline_w/2), wh_shrink=self.outline_w)
+    
+   # 1. OUTLINE PERIMETER (Drawn at outer bounds MINUS margin)
     def abs_outline(self, offset=(0, 0), wh=None):
-        return self.abs_perimeter(offset, wh) # pygame >v2.1 Outline width draws within the perimiter of the rect ###xy_shrink=int(self.outline_w/2), wh_shrink=self.outline_w)
-    
+        return self.abs(
+            offset=offset,
+            wh=wh,
+            xy_shrink=self.margin,
+            wh_shrink=self.margin * 2
+        )
+
+    # 2. BACKGROUND SURFACE (Sits directly inside the outline perimeter)
+    def abs_background(self, offset=(0, 0), wh=None):
+        return self.abs(
+            offset=offset,
+            wh=wh,
+            xy_shrink=self.margin + self.outline_w,
+            wh_shrink=(self.margin + self.outline_w) * 2
+        )
+
+    # 3. CONTENT RECTANGLE (Image / Needles / Inner Canvas: Inset past margin + outline + padding)
+    def abs_rect(self, offset=(0, 0), wh=None):
+        total_inset = self.margin + self.outline_w + self.padding
+        return self.abs(
+            offset=offset,
+            wh=wh,
+            xy_shrink=total_inset,
+            wh_shrink=total_inset * 2
+        )
+
+    # 4. CHILD FRAME BOUNDS (Canvas area for nested child frames)
+    def canvas_coords(self):
+        canvas_a, canvas_b, canvas_c, canvas_d = self.norm()
+        total_inset = self.margin + self.outline_w + self.padding
+        return [
+            canvas_a + total_inset,
+            canvas_b + total_inset,
+            canvas_c - total_inset,
+            canvas_d - total_inset
+        ]
+
+
     def abs_perimeter(self, offset=(0, 0), wh=None):
         return self.abs(offset, wh)
     
@@ -530,10 +594,11 @@ class Frame(Geometry):
         self.scalers = self.config.scalers
         self.alignment = self.config.align
         self.square = self.config.square
-        # Map either config.padding OR config.margin to the content inset inside outline:
-        raw_padding = self.config.padding if self.config.padding is not None else self.config.margin
-        self.padding = int(raw_padding) if raw_padding is not None else 0
         self.z_order = self.config.z_order
+
+        self.padding = int(self.config.padding) if self.config.padding is not None else 0
+        self.margin  = int(self.config.margin)  if self.config.margin is not None else 0
+
 
         # 2. Hierarchy & Context Inheritance
         if isinstance(parent, Frame):
@@ -605,6 +670,7 @@ class Frame(Geometry):
             self.square,
             self.outline_frame.w,
             self.padding,
+            self.margin,
         )
 
         # 4. Bind theme palette and construct background surface

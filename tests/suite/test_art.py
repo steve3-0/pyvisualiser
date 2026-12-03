@@ -8,6 +8,7 @@ from pyvisualiser.visualisers.metadata import *
 from pyvisualiser.visualisers.spectrum import *
 from pyvisualiser.visualisers.oscillogramme import *
 from pyvisualiser.styles.base_defs import CENTERED
+from pyvisualiser.presets.outline_presets import OutlinePresets
 
 class ImageTestScreen(Frame):
 
@@ -55,6 +56,7 @@ class ReflectionTestScreen(Frame):
         col3 += MetaImages(col3,key='album', visuals=ImageStyle(reflection=ReflectionStyle(size= 0.2, opacity= 0.5)), 
                            config=FrameConfig(outline=OutlineStyle(colour='mid', width= 2), z_order=1))
 
+
 class ArtistScreen(Frame):
 
     @property
@@ -66,11 +68,24 @@ class ArtistScreen(Frame):
         return 'Visualiser and metadata'
 
     def __init__(self, platform):
-        Frame.__init__(self, platform, config=FrameConfig(theme='zomp'))
-        cols = ColFramer(self, config=FrameConfig(        background = BackgroundStyle(colour='background')))
-        cols += MetaImages(cols, key='artist', config=FrameConfig(outline=None))
-        cols += MetaDataFrame(cols)
-        cols += VUFlipFrame(cols, visuals=VUBarStyle(bar_style=BarStyle(orient='vert')))
+        s2 = BackgroundStyle(texture_path='artist', texture_style=ImageStyle(opacity=0.8, blur=10.7))
+        Frame.__init__(self, platform, config=FrameConfig(theme='zomp', padding=0, outline=False, background=s2))
+        cols = ColFramer(self, padpc=0.1)
+
+        visuals = ImageStyle(opacity=1.0)
+        cols += MetaImages(cols, key='album', config=FrameConfig(outline=False, margin=20,background=BackgroundStyle(shadow=ShadowStyle(colour='alert', softness=0.5))), 
+                                                                 visuals=visuals)
+
+        visuals = ImageStyle(opacity=1.0)
+        cols += MetaImages(cols, key='artist', config=FrameConfig(margin=20, outline=OutlinePresets.SUBTLE_GLOW), visuals=visuals)
+        # cols += MetaDataFrame(cols)
+        # cols += VUFlipFrame(cols, visuals=VUBarStyle(bar_style=BarStyle(orient='vert')))
+        cols += MetaImages(cols, key=MetadataKey.ALBUM, config=FrameConfig(margin=20, padding=0, 
+                                                            outline=OutlineStyle(colour='alert', width=2, glow_intensity=0.8, softness=0.8)))
+        s2 = BackgroundStyle(texture_path='artist', texture_style=ImageStyle(opacity=0.8), colour_opacity=0.5)
+        cols += MetaImages(cols, key=MetadataKey.ALBUM, config=FrameConfig(margin=20, padding=60, 
+                                                                           outline=OutlineStyle(colour='alert', width=2),
+                                                                           background=s2))
 
 class ImageTestScreen2(Frame):
 
@@ -87,6 +102,6 @@ class ImageTestScreen2(Frame):
         cols = ColFramer(self, ratios=(4,3,2,2), padpc=0.1, config=FrameConfig(padding=10))
         cols += MetaImages(cols, key='album', config=FrameConfig(outline=OutlineStyle(width=2)))
         cols += MetaImages(cols, key='album', config=FrameConfig(outline=OutlineStyle(width=2)))
-        cols += MetaImages(cols, key='album', config=FrameConfig(outline=OutlineStyle(width=2)))
+        cols += MetaImages(cols, key='album', visuals=ImageStyle(blur=10.7))
         cols += MetaImages(cols, key='particles.jpg', config=FrameConfig(outline=OutlineStyle(width=2)))
      

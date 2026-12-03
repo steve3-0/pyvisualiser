@@ -9,9 +9,9 @@ Collating all the classes that hold the styles of how visualisers work enables:
 
 from dataclasses import dataclass, field
 from typing import Optional, Union, Tuple, Dict, Any
-from pyvisualiser.styles.ballistics import FFTBallistics, MeterBallistics
+from pyvisualiser.styles.ballistics import BarBallistics, MeterBallistics
+from numpy import pi as PI
 
-PI = 3.14152
 @dataclass(frozen=True)
 class VignetteStyle:
     strength: float = 0.0
@@ -81,24 +81,7 @@ class ShadowStyle:
     opacity: float = 1.0
     offset: Tuple[int, int] = (10, 10)
     softness: float = 0.5
-    
-@dataclass(frozen=True)
-class BackgroundStyle:
-    colour: str = 'background'
-    colour_opacity: float = 1.0
-    texture_path: Optional[str] = None
-    texture_opacity: float = 0.5 #max 1.0
-    vignette: Union[VignetteStyle, bool] = False
-    noise: Union[NoiseStyle, bool] = False
-    ambient_glow: Union[AmbientGlowStyle, bool] = False
-    reactive_glow: Union[ReactiveGlowStyle, bool] = False
-    peak_accent: Union[PeakAccentStyle, bool] = False
-    starfield: Optional[StarfieldStyle] = None
-    stardrive: Optional[StardriveStyle] = None
-    cloud: Union[CloudStyle, bool] = False
-    edge_light: Union[EdgeLightStyle, bool] = False
-    shader: Union[str, bool] = False
-    shadow: Optional[ShadowStyle] = None
+
 
 @dataclass(frozen=True)
 class ReflectionStyle:
@@ -111,13 +94,37 @@ class ImageStyle:
     """Aesthetic styling for album art and artist photography."""
     opacity: float = 1.0
     reflection: Optional[ReflectionStyle] = None
-    corner_radius: int = 0
-    border_width: int = 0
-    border_colour: str = 'mid'
-    glow_intensity: float = 0.0
-    glow_colour: Optional[str] = None
     default_texture: str = 'blank_art.png'
+    blur: float = 0.0 # >5 is very blurred optional gaussian blur to apply to the image, useful for background images or album art reflections
+    
+@dataclass(frozen=True)
+class BackgroundStyle:
+    colour: str = 'background'
+    colour_opacity: float = 1.0
+    texture_path: Optional[str] = None
+    texture_style: Optional[ImageStyle] = None
+    vignette: Union[VignetteStyle, bool] = False
+    noise: Union[NoiseStyle, bool] = False
+    ambient_glow: Union[AmbientGlowStyle, bool] = False
+    reactive_glow: Union[ReactiveGlowStyle, bool] = False
+    peak_accent: Union[PeakAccentStyle, bool] = False
+    starfield: Optional[StarfieldStyle] = None
+    stardrive: Optional[StardriveStyle] = None
+    cloud: Union[CloudStyle, bool] = False
+    edge_light: Union[EdgeLightStyle, bool] = False
+    shader: Union[str, bool] = False
+    shadow: Optional[ShadowStyle] = None
 
+    def __post_init__(self):
+        # Backward compatibility: Convert texture_opacity into ImageStyle if image was omitted
+        if self.texture_style is None:
+            op = self.texture_style.opacity if self.texture_style and self.texture_style.opacity is not None else 0.5
+            object.__setattr__(self, 'texture_style', ImageStyle(opacity=float(op)))
+            print(f"BackgroundStyle: Converted texture_opacity {op} into ImageStyle for backward compatibility.")
+
+    @property
+    def effective_image_style(self) -> ImageStyle:
+        return self.texture_style if self.texture_style is not None else ImageStyle()
 
 @dataclass(frozen=True)
 class TextStyle:
@@ -200,7 +207,7 @@ class SpectrumStyle:
     barw_max: int = 50
     flip: bool = False
     bar_style: BarStyle = field(default_factory=BarStyle)
-    ballistics: FFTBallistics = field(default_factory=FFTBallistics)
+    ballistics: BarBallistics = field(default_factory=BarBallistics)
     colour_mode: Optional[str] = 'vert'
 
 @dataclass(frozen=True)
@@ -298,10 +305,11 @@ class VUBarStyle:
 """Oscillogramme and sample based frames"""
 @dataclass(frozen=True)
 class OscillogrammeStyle:
-    delay: float = 0.5
-    samplesperframe: int = 512
     barsize_pc: float = 2
     barw_min: int = 2
     barw_max: int = 50
-    decay: int = 0.4
     bar_style: BarStyle = field(default_factory=BarStyle)
+    circle: bool = False
+    amp_scale: float = 0.6
+    resolution: int = 1024  # Samples per frame, must be a power of 2
+    ballistics: BarBallistics = field(default_factory=BarBallistics)

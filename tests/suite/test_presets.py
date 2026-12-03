@@ -12,7 +12,7 @@ from typing import Optional, Union, Tuple, Dict, Any
 from pyvisualiser.styles.presets import NeonGlow
 from pyvisualiser.styles.styles import *
 
-from pyvisualiser.visualisers.vumeters import VUFrame, VUMeter
+from pyvisualiser.visualisers.vumeters import VUBar, VUMeter
 from pyvisualiser.core.frame_config import Centred, FullScale, PI, FrameConfig
 from pyvisualiser.core.framecore import Frame   
 
@@ -47,7 +47,7 @@ from pyvisualiser.core.components import *
 #     clear_color=(0.01, 0.02, 0.03, 1.0),
 #     defaults={
 #         "BarVisualiser": BarPresets.MASTERING_PEAK_BAR_VU,
-#         "VUFrame": VUAnalogPresets.MCINTOSH,
+#         "VUBar": VUAnalogPresets.MCINTOSH,
 #     }
 # )
 
@@ -58,7 +58,7 @@ from pyvisualiser.core.components import *
 #     clear_color=(0.0, 0.05, 0.08, 1.0),
 #     defaults={
 #         "BarVisualiser": BarPresets.COMPACT,
-#         "VUFrame": VUAnalogPresets.MCINTOSH,
+#         "VUBar": VUAnalogPresets.MCINTOSH,
 #     }
 # )
 
@@ -105,7 +105,7 @@ class VUDPresetTestScreen(PresetTestFrame):
         super().__init__(platform, 
                          config=None, 
                          presets=VUDPresetList, 
-                         visualisercls=VUFrame
+                         visualisercls=VUBar
                          )
 
 class VUAPresetTestScreen(PresetTestFrame):
@@ -196,4 +196,4 @@ class ImagePresetTestScreen(PresetTestFrame):
 #         super().__init__(platform, 
 #                          config=None, 
 #                          presets=BarPresetList, 
-#                          visualisercls=VUFrame)
+#                          visualisercls=VUBar)

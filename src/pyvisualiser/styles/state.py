@@ -18,6 +18,7 @@ class AudioSnapshot:
     peaks: Dict[str, float] = field(default_factory=lambda: {"left": 0.0, "right": 0.0, "mono": 0.0})
     bins: Dict[str, np.ndarray] = field(default_factory=lambda: {"mono": np.zeros(64, dtype=np.float32)})
     samples: Dict[str, np.ndarray] = field(default_factory=lambda: {"mono": np.zeros(1024, dtype=np.int16)})
+    analysis: Dict[str, float] = field(default_factory=dict)
     bass: float = 0.0
     treble: float = 0.0
     bpm: float = 0.0

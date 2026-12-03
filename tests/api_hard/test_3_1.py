@@ -2,7 +2,7 @@
 """
 Test Harness for Phase 3: Decoupled Ballistics & Bounding-Safe Polar Math
 Verifies:
-1. MeterBallistics and FFTBallistics validation and defaults.
+1. MeterBallistics and BarBallistics validation and defaults.
 2. VU calculation with isolated MeterBallistics (exponential decay and peak hold).
 3. compute_safe_meter_radius guarantees all radial needle endpoints and ticks
    stay strictly inside bounding boxes across narrow (200x400), wide (600x200),
@@ -24,7 +24,7 @@ if SRC_PATH not in sys.path:
 import pygame
 pygame.init()
 
-from pyvisualiser.styles.styles import MeterBallistics, FFTBallistics
+from pyvisualiser.styles.styles import MeterBallistics, BarBallistics
 from pyvisualiser.visualisers.vumeters import (
     VU,
     VUMeter,
@@ -72,7 +72,7 @@ def test_ballistics_and_polar_math():
     print("=" * 70)
 
     # 1. Test Ballistics Dataclasses
-    print("[*] Test 1: Testing MeterBallistics & FFTBallistics dataclasses...")
+    print("[*] Test 1: Testing MeterBallistics & BarBallistics dataclasses...")
     mb = MeterBallistics(decay_rate=0.25, smoothing_samples=5)
     assert mb.decay_rate == 0.25
     assert mb.smoothing_samples == 5
@@ -83,7 +83,7 @@ def test_ballistics_and_polar_math():
     except ValueError:
         pass
 
-    fb = FFTBallistics(decay_rate=0.3)
+    fb = BarBallistics(decay_rate=0.3)
     assert fb.decay_rate == 0.3
     print("[+] Ballistics parameter validation verified.")
 

@@ -107,7 +107,7 @@ The revised documentation will be organized into three clear, progressive tiers:
   * Using pre-built widgets (`VUMeter`, `SpectrumFrame`, `MetaDataFrame`, `PlayProgressFrame`).
 * **Level 2: Advanced Guide (Presets, Styles, Shaders & Ballistics)**
   * Customizing component aesthetics via dataclasses (`BarStyle`, `VUMeterVisuals`, `OutlineStyle`).
-  * Tuning motion dynamics with `MeterBallistics` and `FFTBallistics`.
+  * Tuning motion dynamics with `MeterBallistics` and `BarBallistics`.
   * Authoring custom GLSL background shaders with the new template generator.
   * Developing and registering custom Presets.
 * **Level 3: Full Core Architecture & API Specification**
@@ -172,7 +172,7 @@ Below is the modular punchlist. Each task is self-contained, specifies exact tar
 ### Phase 3: Decoupled Ballistics & Bounding-Box Safe VU Meter
 
 #### Task 3.1: Decouple Ballistics from Visual Styling
-* **Objective:** Create `src/pyvisualiser/styles/ballistics.py` with `MeterBallistics` and `FFTBallistics`. Refactor `VUMeter` and `VU` classes in `vumeters.py` to accept an isolated ballistics model.
+* **Objective:** Create `src/pyvisualiser/styles/ballistics.py` with `MeterBallistics` and `BarBallistics`. Refactor `VUMeter` and `VU` classes in `vumeters.py` to accept an isolated ballistics model.
 * **Target Files:**
   * Create: `src/pyvisualiser/styles/ballistics.py`
   * Update: `src/pyvisualiser/visualisers/vumeters.py`
@@ -305,12 +305,12 @@ Below is how the remaining phases are decomposed into high-integrity micro-tasks
 ```
 PHASE 3: BALLISTICS DECOUPLING & FREQUENCY CALIBRATION
 ├─ Sub-task 3.1.1: MeterBallistics Integration & Decay Curve Tests (VU Analogue & Digital)
-└─ Sub-task 3.1.2: FFTBallistics Integration & Spectrum Temporal Damping Calibration
+└─ Sub-task 3.1.2: BarBallistics Integration & Spectrum Temporal Damping Calibration
 
 PHASE 4: SYSTEMATIC DATACLASS API MIGRATION & ERGONOMICS DOGFOODING
 ├─ Workstream 4.1: Component Constructor Modernization
 │   ├─ Sub-task 4.1.1: VUMeter & Needle/Scale Dataclass Binding
-│   ├─ Sub-task 4.1.2: VUFrame & BarStyle Dataclass Binding
+│   ├─ Sub-task 4.1.2: VUBar & BarStyle Dataclass Binding
 │   ├─ Sub-task 4.1.3: SpectrumFrame & SpectrumStyle Dataclass Binding
 │   ├─ Sub-task 4.1.4: MetaImages, ArtFrame & ReflectionStyle Dataclass Binding
 │   ├─ Sub-task 4.1.5: MetaData, TextFrame & PlayProgressFrame Dataclass Binding
@@ -383,12 +383,12 @@ Component(
 ## 1. Resolution of the Two Specific Shortcomings
 
 ### A. Integrating `barsize_pc` directly into `BarStyle`
-Previously, `barsize_pc` floated loosely as an ad-hoc argument in `VUFrame(barsize_pc=0.7)`, `PlayProgressFrame(barsize_pc=0.5)`, `SpectrumStyle(barsize_pc=2.0)`, and `OscillogrammeStyle(barsize_pc=2.0)`.
+Previously, `barsize_pc` floated loosely as an ad-hoc argument in `VUBar(barsize_pc=0.7)`, `PlayProgressFrame(barsize_pc=0.5)`, `SpectrumStyle(barsize_pc=2.0)`, and `OscillogrammeStyle(barsize_pc=2.0)`.
 
 **Architectural Fix:**
 * The thickness, height percentage, and fill proportion of a bar are intrinsic geometric properties of the bar itself.
 * `barsize_pc: float = 0.7` is consolidated directly into **`BarStyle`**.
-* Components drawing bars (`VUFrame`, `PlayProgressFrame`, `SpectrumFrame`, `OscilogrammeBar`) read their thickness directly from `bar_visuals.barsize_pc`. Loose floating parameters are completely eliminated.
+* Components drawing bars (`VUBar`, `PlayProgressFrame`, `SpectrumFrame`, `OscilogrammeBar`) read their thickness directly from `bar_visuals.barsize_pc`. Loose floating parameters are completely eliminated.
 
 ```python
 @dataclass(frozen=True)
@@ -505,9 +505,9 @@ Every component across the library is now aligned with the `VUMeter` and `Spectr
 | Component | Domain Binding | Layout & Container | Primary Visuals | Motion Dynamics / Ballistics | Sub-Element Visuals |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **`VUMeter`** | `channel: Channel` | `config: FrameConfig` | `visuals: VUMeterStyle` | `ballistics: MeterBallistics` | — |
-| **`VUFrame`** | `channel: Channel` | `config: FrameConfig` | `bar_visuals: BarStyle` | `ballistics: MeterBallistics` | — |
-| **`SpectrumFrame`** | `channel: Channel` | `config: FrameConfig` | `visuals: SpectrumStyle` | `ballistics: FFTBallistics` | `bar_visuals: BarStyle` |
-| **`Diamondiser`** | `channel: Channel` | `config: FrameConfig` | `visuals: SpectrumStyle` | `ballistics: FFTBallistics` | — |
+| **`VUBar`** | `channel: Channel` | `config: FrameConfig` | `bar_visuals: BarStyle` | `ballistics: MeterBallistics` | — |
+| **`SpectrumFrame`** | `channel: Channel` | `config: FrameConfig` | `visuals: SpectrumStyle` | `ballistics: BarBallistics` | `bar_visuals: BarStyle` |
+| **`Diamondiser`** | `channel: Channel` | `config: FrameConfig` | `visuals: SpectrumStyle` | `ballistics: BarBallistics` | — |
 | **`Oscilogramme`** | `channel: Channel` | `config: FrameConfig` | `visuals: OscillogrammeStyle` | — | — |
 | **`OscilogrammeBar`** | `channel: Channel` | `config: FrameConfig` | `visuals: OscillogrammeStyle` | — | `bar_visuals: BarStyle` |
 | **`MetaImages`** | `key: MetadataKey` | `config: FrameConfig` | `visuals: ImageStyle` | — | `reflection: ReflectionStyle` |
@@ -528,7 +528,7 @@ Every component across the library is now aligned with the `VUMeter` and `Spectr
 Workstream 4.1: Component    Workstream 4.2: Domain        Workstream 4.3: Screen
 Constructors Modernization   Presets Separation            Ergonomics Dogfooding
 (4.1.1 VUMeter               (4.2.1 bar_presets            (4.3.1 Studio Console
- 4.1.2 VUFrame                4.2.2 vu_analog_presets       4.3.2 Reflective Horizon
+ 4.1.2 VUBar                4.2.2 vu_analog_presets       4.3.2 Reflective Horizon
  4.1.3 SpectrumFrame          4.2.3 vu_digital_presets      4.3.3 Art Streamer
  4.1.4 MetaImages (ImageStyle)4.2.4 spectrum_presets        4.3.4 3D Immersion
  4.1.5 MetaData & Progress    4.2.5 background_presets      4.3.5 Desktop Widget)
@@ -539,11 +539,11 @@ Constructors Modernization   Presets Separation            Ergonomics Dogfooding
 
 * **Sub-task 4.1.1: `VUMeter` Harmonization**
   * `VUMeter(parent, channel=Channel.LEFT, config=FrameConfig(), visuals=VUMeterStyle(), ballistics=MeterBallistics())`
-* **Sub-task 4.1.2: `VUFrame` Harmonization**
-  * `VUFrame(parent, channel=Channel.LEFT, config=FrameConfig(), bar_visuals=BarStyle(barsize_pc=0.7), ballistics=MeterBallistics())`
+* **Sub-task 4.1.2: `VUBar` Harmonization**
+  * `VUBar(parent, channel=Channel.LEFT, config=FrameConfig(), bar_visuals=BarStyle(barsize_pc=0.7), ballistics=MeterBallistics())`
   * Loose `barsize_pc` moved into `BarStyle`.
 * **Sub-task 4.1.3: `SpectrumFrame` Harmonization**
-  * `SpectrumFrame(parent, channel=Channel.MONO, config=FrameConfig(), visuals=SpectrumStyle(), bar_visuals=BarStyle(), ballistics=FFTBallistics())`
+  * `SpectrumFrame(parent, channel=Channel.MONO, config=FrameConfig(), visuals=SpectrumStyle(), bar_visuals=BarStyle(), ballistics=BarBallistics())`
 * **Sub-task 4.1.4: `MetaImages` & `ArtFrame` Harmonization**
   * Introduce `ImageStyle` dataclass.
   * `MetaImages(parent, key=MetadataKey.ALBUM, config=FrameConfig(), visuals=ImageStyle())`
@@ -628,7 +628,7 @@ You are acting as an Elite Principal Software Architect and Lead Systems Enginee
    * **Presets (`BarPresets`, `VUAnalogPresets`, `SpectrumPresets`, etc.):** Self-contained, immutable static classes holding reusable material packages (`VUMeterStyle`, `SpectrumStyle`, `BarStyle`, `ImageStyle`, `TextStyle`, etc.).
    * **Layout Frames (`Frame`, `ColFramer`, `RowFramer`):** Pure spatial topology constructed via declarative framers. Layout code contains zero hardcoded colors or local ballistics.
 2. **Atomic vs. Composite Frames:**
-   * **Atomic Frames** (`VUMeter`, `VUFrame`, `SpectrumFrame`, `TextFrame`, `MetaImages`) render direct visual primitives.
+   * **Atomic Frames** (`VUMeter`, `VUBar`, `SpectrumFrame`, `TextFrame`, `MetaImages`) render direct visual primitives.
    * **Composite Frames** (`PlayProgressFrame`, `MetaDataFrame`, `SamplesFrame`) encapsulate inner multi-frame structures (like `ColFramer`/`RowFramer` and `ShaderFrame`) using clean, independent inner `FrameConfig` envelopes to prevent double-shrinking or padding corruption.
 3. **The Uniform Component Constructor Standard:**
    Every visualizer adheres strictly to the 4-parameter uniform signature:

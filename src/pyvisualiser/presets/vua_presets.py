@@ -168,6 +168,7 @@ class VUAnalogPresets:
     )
 
     # Aliases mapping directly to short names for convenience
+    DEFAULT = BBC_BROADCAST_PPM_VU
     ACCUPHASE = ACCUPHASE_CHAMPAGNE_VU
     MCINTOSH = MCINTOSH_BLUE_VU
     BBC_PPM = BBC_BROADCAST_PPM_VU

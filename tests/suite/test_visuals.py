@@ -327,7 +327,7 @@ class APICoverageScreen(Frame):
         # --- ROW 2: Audio Visualisers (Bars & Spectrums) ---
         r2 = rows.add_cols(ratios=(1, 1, 1), config=FrameConfig(padding=10))
         
-        r2 += VUFrame(r2, channel=Channel.LEFT, config=FrameConfig(), 
+        r2 += VUBar(r2, channel=Channel.LEFT, config=FrameConfig(), 
                       visuals=VUBarStyle(bar_style=BarStyle(orient='vert', segment_size=8, segment_gap=2, corner_radius=3, edge_softness=0.1)))
         
         spec_style = SpectrumStyle(

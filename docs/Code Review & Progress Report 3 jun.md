@@ -119,7 +119,7 @@ Below is an assessment of the project's current state relative to the 13 phases 
 * **Location:** [vumeters.py:L497](file:///Volumes/Media/dev/pyvisualiser/src/pyvisualiser/visualisers/vumeters.py#L497)
 * **Code:**
   ```python
-  cols += VUFrame(cols, channel=channel, barsize_pc=0.8, bar_style=BarStyle(orient='horz', tip=tip))
+  cols += VUBar(cols, channel=channel, barsize_pc=0.8, bar_style=BarStyle(orient='horz', tip=tip))
   ```
 * **Issue:** 
   `tip` is passed to the `BarStyle` constructor, but it is never defined inside `VUHorzFrame.__init__` parameters or local scope. This will raise a `NameError` and crash the application if `VUHorzFrame` is ever instantiated (which is the case when running `VU2chHorzFrame`).

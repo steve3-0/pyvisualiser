@@ -19,7 +19,7 @@ from pyvisualiser.core.framecore  import Frame, Smoother, RowFramer, ColFramer
 from pyvisualiser.core.frame_config import FrameConfig, PI, Centred
 from pyvisualiser.core.components import Bar, Text, Line, Box, Image, ArcsOctaves, BarStyle, SpectrumStyle
 from pyvisualiser.styles.profiles import ProfileManager
-from pyvisualiser.styles.ballistics import MeterBallistics, FFTBallistics
+from pyvisualiser.styles.ballistics import MeterBallistics, BarBallistics
 from pyvisualiser.styles.state import AudioSnapshot
 from pyvisualiser.styles.base_defs import Channel, Orientation
 from pyvisualiser.presets.spectrum_presets import SpectrumPresets
@@ -40,7 +40,7 @@ class Spectrum:
         barw_min=1,
         barw_max=20,
         bandwidth=None,
-        ballistics: Optional[FFTBallistics] = None,
+        ballistics: Optional[BarBallistics] = None,
         platform=None
     ):
         self.barsize_pc = barsize_pc
@@ -53,7 +53,7 @@ class Spectrum:
         if ballistics is not None:
             self.ballistics = ballistics
         else:
-            self.ballistics = FFTBallistics()
+            self.ballistics = BarBallistics()
 
         # 2. Calculate how many bars can be drawn in the width available
         barw = self.barw_min
@@ -155,7 +155,7 @@ class SpectrumFrame(Frame, Spectrum):
             parent=parent,
             config=config,
             visuals=visuals,
-            default_preset=SpectrumPresets.OCTAVE_31_STUDIO_SPECTRUM,
+            default_preset=SpectrumPresets.DEFAULT,
         )
 
         super().__init__(parent=parent, config=resolved_config)
@@ -220,7 +220,7 @@ class Diamondiser(Frame, Spectrum):
             parent=parent,
             config=config,
             visuals=visuals,
-            default_preset=None,
+            default_preset=SpectrumPresets.DEFAULT,
         )
 
         super().__init__(parent=parent, config=resolved_config)
@@ -276,9 +276,16 @@ class Octaviser(Frame, Spectrum):
         config: Optional[FrameConfig] = None,
         visuals: Optional[SpectrumStyle] = None
     ):
+
+        resolved_config, resolved_visuals = self.resolve_frame_envelope(
+            parent=parent,
+            config=config,
+            visuals=visuals,
+            default_preset=SpectrumPresets.DEFAULT,
+        )
         self.channel = Channel.from_str(str(channel))
         
-        self.spectrum_style = visuals if visuals is not None else SpectrumStyle()
+        self.spectrum_style = resolved_visuals
         self.ballistics = self.spectrum_style.ballistics
 
         resolved_config = config if config is not None else FrameConfig(align=('left', 'bottom'))
@@ -312,7 +319,13 @@ class StereoSpectrumFrame(Frame):
         config: Optional[FrameConfig] = None,
         visuals: Optional[SpectrumStyle] = None
     ):
-        resolved_config = config if config is not None else FrameConfig()
+        resolved_config, resolved_visuals = self.resolve_frame_envelope(
+            parent=parent,
+            config=config,
+            visuals=visuals,
+            default_preset=SpectrumPresets.DEFAULT,
+        )
+
         super().__init__(parent, config=resolved_config)
         self.spectrum_style = visuals if visuals is not None else SpectrumStyle(barw_min=15, barsize_pc=0.5)
         self.configure()
@@ -360,7 +373,12 @@ class Spectrum2chFrame(Frame):
         config: Optional[FrameConfig] = None,
         visuals: Optional[SpectrumStyle] = None
     ):
-        resolved_config = config if config is not None else FrameConfig()
+        resolved_config, resolved_visuals = self.resolve_frame_envelope(
+            parent=parent,
+            config=config,
+            visuals=visuals,
+            default_preset=SpectrumPresets.DEFAULT,
+        )
         super().__init__(parent, config=resolved_config)
         self.spectrum_style = visuals
         self.configure()
@@ -368,7 +386,7 @@ class Spectrum2chFrame(Frame):
     def configure(self):
         from pyvisualiser.core.framecore import ColFramer
         cols = ColFramer(self, col_ratios=(1, 1), config=FrameConfig(scalers=(0.7, 0.7), padding=10))
-        cols += SpectrumFrame(cols, channel=Channel.LEFT, visuals=self.spectru)
+        cols += SpectrumFrame(cols, channel=Channel.LEFT, visuals=self.spectrum_style)
         cols += SpectrumFrame(cols, channel=Channel.RIGHT, visuals=self.spectrum_style)
 
 
