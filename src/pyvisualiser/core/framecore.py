@@ -319,11 +319,6 @@ class Geometry():
         origin = [self.centre[0]+offset[0], self.screen_wh[1]- (self.centre[1]+self.h*(self.centre_offset)-offset[1]) ]  # -1????
         # print("Geometry.abs_centre>", self.centre, origin)
         return origin
-    
-    # def abs_origin(self, offset=(0, 0)): # Return (x, y)
-    #     # origin = (self.x0+offset[0], (1+self.top+ (self.boundswh[1] - self.h) - self.y0-offset[1]) )
-    #     origin = (int(self.x0+self.outline_w+self.padding+offset[0]), int(self.screen_wh[1]- (self.y0-self.outline_w-self.padding-offset[1]+self.h+1)) ) # -1????
-    #     return origin
 
     def abs(self, offset=(0, 0), wh=None, xy_shrink=0, wh_shrink=0):  # Return (x, y, w, h)
         wh      = [int(self.w-wh_shrink), int(self.h-wh_shrink)] if wh is None else wh
@@ -535,7 +530,9 @@ class Frame(Geometry):
         self.scalers = self.config.scalers
         self.alignment = self.config.align
         self.square = self.config.square
-        self.padding = self.config.padding
+        # Map either config.padding OR config.margin to the content inset inside outline:
+        raw_padding = self.config.padding if self.config.padding is not None else self.config.margin
+        self.padding = int(raw_padding) if raw_padding is not None else 0
         self.z_order = self.config.z_order
 
         # 2. Hierarchy & Context Inheritance
@@ -664,7 +661,7 @@ class Frame(Geometry):
 
     def draw_background(self, audio=None, media=None):
         # print("Frame.draw_background", type(self).__name__, full, self.abs_background())
-        self.background_frame.draw(audio=None, media=None)
+        self.background_frame.draw(audio=audio, media=media)
 
     def draw_outline(self):
         # if self.outline_frame is not None and full: # --> need to draw it everytime else the background erases it
@@ -812,162 +809,6 @@ class Frame(Geometry):
             raise ValueError(f"No visuals or preset could be resolved for {cls.__name__}")
 
         return resolved_config, resolved_visuals
-
-
-# # In src/pyvisualiser/core/framecore.py (Frame.resolve_frame_envelope)
-
-#     # Class-level whitelist of visualizer classes that represent physical "Cards/Instruments"
-#     # These units get the Profile's default card bezel/glow when config.outline is omitted:
-#     # Role aware use of profiles and presets
-#     CARD_INSTRUMENT_TYPES = {
-#         "VUMeter",
-#         "VUFrame",
-#         "BarFrame",
-#         "SpectrumFrame",
-#         "ImageFrame",
-#         "MetaImages",
-#         "OscillogrammeFrame",
-#         "ShaderFrame",
-#         "Diamondiser",
-#     }
-
-#     @classmethod
-#     def resolve_frame_envelope(
-#         cls,
-#         parent: Optional[Any],
-#         config: Optional[FrameConfig] = None,
-#         visuals: Optional[Any] = None,
-#         default_preset: Optional[Any] = None,
-#     ) -> Tuple[FrameConfig, Any]:
-
-#         active_profile = ProfileManager.get_active()
-
-#         # -------------------------------------------------------------
-#         # 1. Resolve Theme (Inherited from parent frame or profile)
-#         # -------------------------------------------------------------
-#         inherited_theme = config.theme if config and config.theme else None
-#         if inherited_theme is None:
-#             parent_theme = getattr(parent, "theme", None)
-#             if parent_theme is None and hasattr(parent, "config") and parent.config:
-#                 parent_theme = getattr(parent.config, "theme", None)
-#             inherited_theme = parent_theme if parent_theme is not None else active_profile.theme.name
-
-#         # -------------------------------------------------------------
-#         # 2. Resolve Card Outline (ROLE-AWARE)
-#         # -------------------------------------------------------------
-#         if config is not None and config.outline is not None:
-#             # Explicit outline specified by caller -> ALWAYS RESPECT IT
-#             resolved_outline = config.outline
-#         else:
-#             # Only pull Profile.defaults["Outline"] if this class is a physical Card/Instrument!
-#             # TextFrame, PlayProgressFrame, Timecodes, and Framers default to None.
-#             is_instrument = (cls.__name__ in cls.CARD_INSTRUMENT_TYPES)
-            
-#             if is_instrument:
-#                 resolved_outline = active_profile.get_default_visuals("Outline")
-#             else:
-#                 resolved_outline = None
-
-#         # Construct immutable FrameConfig
-#         if config is None:
-#             resolved_config = FrameConfig(theme=inherited_theme, outline=resolved_outline)
-#         else:
-#             resolved_config = replace(
-#                 config,
-#                 theme=inherited_theme,
-#                 outline=resolved_outline,
-#             )
-
-#         # -------------------------------------------------------------
-#         # 3. Resolve Visuals
-#         # -------------------------------------------------------------
-#         resolved_visuals = visuals
-#         if resolved_visuals is None:
-#             resolved_visuals = active_profile.get_default_visuals(cls)
-#         if resolved_visuals is None:
-#             resolved_visuals = default_preset
-
-#         if resolved_visuals is None:
-#             raise ValueError(f"No visuals or preset could be resolved for {cls.__name__}")
-
-#         return resolved_config, resolved_visuals
-
-    # @classmethod
-    # def resolve_frame_envelope(
-    #     cls,
-    #     parent: Optional[Any],
-    #     config: Optional[FrameConfig] = None,
-    #     visuals: Optional[Any] = None,
-    #     default_preset: Optional[Any] = None,
-    # ) -> Tuple[FrameConfig, Any]:
-    #     """Resolves the effective FrameConfig and component Visuals/Ballistics package.
-
-    #     Resolution Precedence for Visuals:
-    #     1. Explicitly provided `visuals` instance
-    #     2. Profile-configured default (`ProfileManager.get_default_visuals(cls)`)
-    #     3. Built-in component fallback (`default_preset`)
-
-    #     Resolution for Config & Theme:
-    #     - If config is None, instantiate a clean `FrameConfig()`
-    #     - Inherit theme from parent frame if not explicitly defined on config
-    #     - Fallback to active profile theme if parent has no theme
-    #     """
-            
-    #     active_profile = ProfileManager.get_active()
-
-    #     # -------------------------------------------------------------
-    #     # 1. Resolve Theme
-    #     # -------------------------------------------------------------
-    #     inherited_theme = config.theme if config and config.theme else None
-
-    #     if inherited_theme is None:
-    #         # Check if parent is a Frame with an explicit theme attribute
-    #         parent_theme = getattr(parent, "theme", None)
-    #         # Or a Frame with a config envelope
-    #         if parent_theme is None and hasattr(parent, "config") and parent.config:
-    #             parent_theme = getattr(parent.config, "theme", None)
-
-    #         # If parent is Platform (or None), parent_theme will be None!
-    #         # Fall back directly to the ambient active profile theme:
-    #         inherited_theme = parent_theme if parent_theme is not None else active_profile.theme.name
-
-    #    # -------------------------------------------------------------
-    #     # 2. Resolve Card Outline for Visualizers
-    #     # If the visualizer config didn't specify an outline, pull the profile's default outline!
-    #     # -------------------------------------------------------------
-    #     inherited_outline = config.outline if config and config.outline is not None else None
-    #     if inherited_outline is None:
-    #         inherited_outline = active_profile.get_default_visuals("Outline")
-
-
-    #     # Construct safe, frozen FrameConfig
-    #     if config is None:
-    #         resolved_config = FrameConfig(theme=inherited_theme)
-    #     else:
-    #         resolved_config = replace(
-    #             config,
-    #             theme=inherited_theme,
-    #             outline=inherited_outline if config.outline is None else config.outline,
-    #         )
-
-    #     # -------------------------------------------------------------
-    #     # 3. Resolve Visuals
-    #     # -------------------------------------------------------------
-    #     resolved_visuals = visuals
-    #     if resolved_visuals is None:
-    #         resolved_visuals = active_profile.get_default_visuals(cls)
-    #     if resolved_visuals is None:
-    #         resolved_visuals = active_profile.get_default_visuals(cls.__name__)
-
-    #     if resolved_visuals is None:
-    #         resolved_visuals = default_preset
-    #         raise ValueError(
-    #             f"No visuals or preset could be resolved for {cls.__name__}. "
-    #             f"Provide `visuals`, register a default in the active profile, "
-    #             f"or specify a `default_preset`."
-    #         )
-
-    #     return resolved_config, resolved_visuals
 
 
 """
