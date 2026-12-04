@@ -66,7 +66,7 @@ class VUAnalogPresets:
         ),
         show_peak=True,
         smooth=10,
-                ballistics=MeterBallistics(
+        ballistics=MeterBallistics(
             decay_rate = 0.150,         # Fractional decay per frame (0.01 to 0.99) - useful below 0.2
             peak_decay_rate = 0.005,    # Fall-off rate for floating peak markers
             smoothing_samples = 10,       # Moving average window size for needle inertia

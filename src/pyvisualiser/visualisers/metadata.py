@@ -16,7 +16,7 @@ from pyvisualiser.core.framecore import Frame, RowFramer, ColFramer
 from pyvisualiser.core.components import Image, Text
 from pyvisualiser.visualisers.text import TextFrame
 from pyvisualiser.visualisers.playprogress import PlayProgressFrame
-from pyvisualiser.core.frame_config import FrameConfig, Centred
+from pyvisualiser.core.frame_config import FrameConfig, CENTRED, SQUARE
 from pyvisualiser.styles.styles import TextStyle, ImageStyle
 from pyvisualiser.styles.base_defs import MetadataKey
 from pyvisualiser.presets.image_presets import ImagePresets
@@ -85,7 +85,7 @@ class MetaDataFrame(Frame):
 
     def configure(self) -> None:
         rows = RowFramer(self, row_ratios=(1.5, 1, 1, 1), padpc=0.3, config=FrameConfig(padding=0))
-        visuals = replace(self.visuals, colour='foreground', justify=Centred)
+        visuals = replace(self.visuals, colour='foreground', justify=CENTRED)
         rows += MetaText(rows, MetadataKey.TRACK,  visuals=visuals)
         rows += MetaText(rows, MetadataKey.ALBUM,  visuals=replace(self.visuals, colour='light'))
         rows += MetaText(rows, MetadataKey.ARTIST, visuals=replace(self.visuals, colour='light'))
@@ -176,10 +176,10 @@ class MetaImages(Frame):
 
         art_key = str(key).lower()
         attr_name = f"{'album' if 'album' in art_key else 'artist'}_art"
-        is_square = 'album' in art_key
+        aspect = SQUARE if 'album' in art_key else None
 
         self.image_style = resolved_visuals if resolved_visuals is not None else ImageStyle()
-        art_config = replace(resolved_config, square=is_square)
+        art_config = replace(resolved_config, lock_aspect=aspect)
 
         def _art_resolver(media=None, audio=None):
             if media is not None and hasattr(media, attr_name):

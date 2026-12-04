@@ -7,7 +7,7 @@ from pyvisualiser.visualisers.vumeters import *
 from pyvisualiser.visualisers.metadata import *
 from pyvisualiser.visualisers.spectrum import *
 from pyvisualiser.visualisers.oscillogramme import *
-from pyvisualiser.styles.base_defs import CENTERED
+from pyvisualiser.styles.base_defs import CENTRED
 from pyvisualiser.presets.outline_presets import OutlinePresets
 
 class ImageTestScreen(Frame):
@@ -24,7 +24,8 @@ class ImageTestScreen(Frame):
         super().__init__(platform, config=FrameConfig(theme='hifi', outline=OutlineStyle(colour='alert', width= 20), padding=2))
         rows = RowFramer(self, row_ratios=(1, 1), config=FrameConfig(padding=20))
         colframe = ColFramer(rows, col_ratios=(1, 1, 2), padpc=0, config=FrameConfig(background=BackgroundStyle(colour='mid',colour_opacity=0.5), padding=0, outline=OutlineStyle(colour= 'alert', width= 5)))
-        colframe += MetaImages(colframe, key='album', visuals=ImageStyle(opacity=1.0, reflection=True), config=FrameConfig(align=CENTERED, outline=OutlineStyle(colour= 'alert', width= 1)))
+        colframe += MetaImages(colframe, key='album', visuals=ImageStyle(opacity=1.0, reflection=True), 
+                               config=FrameConfig(align=CENTRED, outline=OutlineStyle(colour= 'alert', width= 1)))
         colframe += TextFrame(colframe, text='Test Art', 
                               config=FrameConfig(background=BackgroundStyle(colour='light'), outline=OutlineStyle(colour='alert', width= 2)))
         colframe += MetaImages(colframe, key='artist', visuals=ImageStyle(opacity=0.7, reflection=ReflectionStyle(size= 0.4, opacity= 0.3)), 
@@ -41,7 +42,7 @@ class ReflectionTestScreen(Frame):
         return 'Test'
 
     def __init__(self, platform):
-        super().__init__(platform, config=FrameConfig(theme='hifi', background= BackgroundStyle(texture_path= 'particles.jpg', texture_opacity= 0.4)))
+        super().__init__(platform, config=FrameConfig(theme='hifi', background= BackgroundStyle(texture_path= 'particles.jpg', texture_style=ImageStyle(opacity= 0.4))))
         cols = ColFramer(self, col_ratios=(1, 1, 1), config=FrameConfig(padding=20))
         col1 = RowFramer(cols, row_ratios=(5, 1))
         col1 += MetaImages(col1, key='album', visuals=ImageStyle(reflection=True), 

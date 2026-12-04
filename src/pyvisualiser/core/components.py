@@ -469,7 +469,24 @@ class Image:
         self.default_path= default_image
         self.blur        = float(blur) if blur is not None else 0.0  # <--- Store blur
 
+        # Track raw unscaled surface metrics for aspect classification
+        self._native_surface_size = (0, 0)
+
         self.scaleInProportion(path)
+
+    @property
+    def native_size(self) -> Tuple[int, int]:
+        """Returns the (width, height) of the raw loaded source image before scaling."""
+        return self._native_surface_size
+
+    @property
+    def aspect_ratio(self) -> float:
+        """Returns the intrinsic width / height aspect ratio of the loaded asset."""
+        w, h = self._native_surface_size
+        if h <= 0:
+            return 1.0
+        return float(w) / float(h)
+
 
     @staticmethod
     def apply_blur(surface: pygame.Surface, radius: float) -> pygame.Surface:
@@ -525,6 +542,10 @@ class Image:
             self.image_cache.add(cache_key, fallback)
             return fallback
 
+
+        # Store true native size before any scaling or cropping
+        self._native_surface_size = imagesurface.get_size()
+
         # 1. Scale and crop to target box
         image = self.scaleInProportion_and_crop(imagesurface, target_wh)
 
@@ -534,23 +555,6 @@ class Image:
 
         self.image_cache.add(cache_key, image)
         return image
-
-# class Image:
-#     DEFAULT_OPACITY = 255
-#     DEFAULT_CACHE   = 300
-#     def __init__(self, parent=None, path=None, opacity=None, target_wh=None, reflection=None, default_image='blank_art.png'):
-#         self.image_cache = Cache(Image.DEFAULT_CACHE)
-#         self.path        = path
-#         self.parent      = parent
-#         self.opacity     = Image.DEFAULT_OPACITY if opacity is None or opacity > Image.DEFAULT_OPACITY else opacity*255
-#         self.old_image_data = None
-#         self.target_wh   = parent.abs_rect()[-2:] if target_wh is None else target_wh 
-#         self._gl_texture = None
-#         self.reflection  = reflection
-#         self.default_path= default_image
-
-#         # if path is not None:
-#         self.scaleInProportion(path)
 
     def download_image(self, url):
         try:
@@ -581,49 +585,6 @@ class Image:
         cropped_surface = pygame.Surface((W_target, H_target), pygame.SRCALPHA)
         cropped_surface.blit(scaled_image, (-crop_x_offset, -crop_y_offset))
         return cropped_surface
-
-#     def scaleInProportion(self, image_ref, target_wh=None):
-#             if target_wh is None: target_wh = self.target_wh
-
-#             # Use a stable cache key even if image_ref is None or empty
-#             cache_key = image_ref if image_ref else "_BLANK_ART_SENTINEL"
-
-            
-#             cached_image = self.image_cache.find(cache_key)
-#             # print(cached_image)
-#             if cached_image is not None:
-#                 return cached_image
-
-#             resolved_ref = image_ref if image_ref else get_asset_path('defaults', self.default_path)
-
-#             imagesurface = None
-#             try:
-#                 if 'http' in resolved_ref:
-#                     path = self.download_image(resolved_ref) 
-#                     if path is None: 
-#                         fallback = self._get_fallback_surface(target_wh)
-#                         self.image_cache.add(cache_key, fallback)
-#                         return fallback
-#                 else:
-#                     path = resolved_ref
-
-#                 imagesurface = pygame.image.load(path).convert_alpha()
-#                 # print("loaded", cache_key, path, imagesurface)
-                
-#             except Exception as e:
-#                 fallback = self._get_fallback_surface(target_wh)
-#                 self.image_cache.add(cache_key, fallback)
-#                 print("scaleInProportion ERROR: failed to load image from", resolved_ref, e)
-#                 return fallback
-
-#             if imagesurface is None:
-#                 fallback = self._get_fallback_surface(target_wh)
-#                 self.image_cache.add(cache_key, fallback)
-#                 return fallback
-
-#             image = self.scaleInProportion_and_crop(imagesurface, target_wh)
-#             self.image_cache.add(cache_key, image)
-#             return image
 
 
 

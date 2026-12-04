@@ -53,7 +53,8 @@ Geometry is a fundemental class that manages the coordinate system of a frame, a
 """
 
 class Geometry():
-    def __init__(self, bounds=None, screen_wh=None, scalers=(1.0,1.0), align=Centred, square=False, outline_w=0, padding=0, margin=0):
+    def __init__(self, bounds=None, screen_wh=None, scalers=(1.0,1.0), align=Centred, 
+                 square=False, outline_w=0, padding=0, margin=0, lock_aspect: Union[float, bool, None] = None):
         """
             bounds is list of the bottom left and upper right corners eg (0,0,64,32)
             screen_wh is the size of the actual display screen - needed for absolute coordinates
@@ -72,6 +73,19 @@ class Geometry():
         self.outline_w      = int(outline_w) if outline_w else 0
         self.padding        = int(padding) if padding else 0
         self.margin         = int(margin) if margin else 0
+
+        # -------------------------------------------------------------
+        # Aspect Ratio Resolution
+        # -------------------------------------------------------------
+        if lock_aspect is True:
+            # True defaults to 1.0 (square), overridden if component declares intrinsic ratio
+            self.target_aspect: Optional[float] = getattr(self, 'INTRINSIC_ASPECT_RATIO', 1.0)
+        elif isinstance(lock_aspect, (int, float)) and lock_aspect > 0.0:
+            self.target_aspect = float(lock_aspect)
+        elif square:
+            self.target_aspect = 1.0
+        else:
+            self.target_aspect = None
 
         self.min_offset     = 0
         self.align_offset   = 0
@@ -210,28 +224,47 @@ class Geometry():
     def change_bounds(self, coords):
         self._bounds = coords
 
-    def resize(self, wh):
-        # print("Geometry.resize start to", wh, self.geostr())
-        # Square means that the aspect ration is 1:1, so resize according to the largest of w or h
-        if self.square:
-            self.scalers = (self.scalers[0] * self.xyscale[0], self.scalers[1] * self.xyscale[1])
-            if wh[0]>wh[1]:
-                wh=(wh[1]+1, wh[1])
-            else:
-                wh=(wh[0]+1, wh[0])
-            # print("Geometry.resize> square", wh, self.xyscale, self, self.geostr())
+    def lock_aspect(self, ratio: Optional[float] = 1.0) -> None:
+        """
+        Dynamically locks or unlocks the frame to a specific aspect ratio (width / height)
+        and immediately resizes and realigns within its container bounds.
+        """
+        self.target_aspect = float(ratio) if ratio is not None and ratio > 0.0 else None
+        self.square = (self.target_aspect == 1.0)
+        self.rescale()
 
-        # Clamp requested size to available bounds to prevent Geometry errors from small rounding or margin overlaps
-        target_w = min(float(wh[0]), float(self.boundswh[0]))
-        target_h = min(float(wh[1]), float(self.boundswh[1]))
+
+    def resize(self, wh):
+        avail_w = float(self.boundswh[0])
+        avail_h = float(self.boundswh[1])
+
+        target_w = min(float(wh[0]), avail_w)
+        target_h = min(float(wh[1]), avail_h)
+
+        # -------------------------------------------------------------
+        # Aspect Ratio Constraining Math
+        # -------------------------------------------------------------
+        if self.target_aspect is not None and self.target_aspect > 0.0:
+            ratio = self.target_aspect
+            
+            fit_w = target_w
+            fit_h = fit_w / ratio
+
+            if fit_h > avail_h:
+                fit_h = target_h
+                fit_w = fit_h * ratio
+                if fit_w > avail_w:
+                    fit_w = avail_w
+                    fit_h = fit_w / ratio
+
+            target_w = fit_w
+            target_h = fit_h
 
         self.a = 0
         self.b = 0
-        
-        self.c = max(0, int(target_w - 1)) if target_w > 0 else 0
-        self.d = max(0, int(target_h - 1)) if target_h > 0 else 0
+        self.c = max(0, int(round(target_w - 1))) if target_w > 0 else 0
+        self.d = max(0, int(round(target_h - 1))) if target_h > 0 else 0
 
-        # print("Geometry.resize end to ", wh, self.geostr())
         self.align()
 
     @property
@@ -599,6 +632,10 @@ class Frame(Geometry):
         self.padding = int(self.config.padding) if self.config.padding is not None else 0
         self.margin  = int(self.config.margin)  if self.config.margin is not None else 0
 
+        # Resolve target aspect ratio from config (handles float, True, False, None)
+        # Note: Checks component class for INTRINSIC_ASPECT_RATIO if config.lock_aspect is True
+        default_intrinsic = getattr(self, 'INTRINSIC_ASPECT_RATIO', None)
+        self.target_aspect = self.config.resolve_aspect_ratio(default_intrinsic)
 
         # 2. Hierarchy & Context Inheritance
         if isinstance(parent, Frame):
@@ -671,6 +708,7 @@ class Frame(Geometry):
             self.outline_frame.w,
             self.padding,
             self.margin,
+            lock_aspect=self.target_aspect
         )
 
         # 4. Bind theme palette and construct background surface
@@ -787,6 +825,31 @@ class Frame(Geometry):
         return RowFramer(self, row_ratios=ratios, padpc=padpc, config=cfg)
 
 
+    def set_lock_aspect(self, ratio: Union[float, bool, None]) -> None:
+        """
+        Dynamically sets or re-evaluates the lock aspect ratio post-initialization
+        and reflows geometry.
+        """
+        if ratio is True:
+            # Re-evaluate class intrinsic ratio
+            resolved = getattr(self.__class__, 'INTRINSIC_ASPECT_RATIO', 1.0)
+            if hasattr(self, 'visuals') and getattr(self.visuals, 'aspect_ratio', None):
+                resolved = self.visuals.aspect_ratio
+        elif isinstance(ratio, (int, float)) and ratio > 0.0:
+            resolved = float(ratio)
+        else:
+            resolved = None
+
+        self.target_aspect = resolved
+        self.lock_aspect(resolved)  # Calls Geometry.lock_aspect()
+
+        # If parent is a framer (ColFramer/RowFramer), request layout re-application
+        parent = getattr(self, 'parent', None) # or check if parent has _apply_layout
+        if parent is not None and hasattr(parent, '_apply_layout'):
+            parent._apply_layout()
+        elif parent is not None and hasattr(parent, 'update_geometry'):
+            # Recalculate against parent's current canvas bounds
+            self.update_geometry(parent.canvas_coords())
 
     # Static blacklist: Only these primitive/structural/compound frames
     # are excluded from receiving the profile's default card bezel.
@@ -856,6 +919,34 @@ class Frame(Geometry):
                 config,
                 theme=inherited_theme,
                 outline=resolved_outline,
+            )
+
+        # -------------------------------------------------------------
+        # X. Resolve Aspect Ratio (Tri-state: float, True, False, None)
+        # -------------------------------------------------------------
+        raw_lock = config.lock_aspect if config is not None else None
+        
+        if raw_lock is True:
+            # Automatic evaluation: check class attribute or style
+            resolved_aspect = getattr(cls, 'INTRINSIC_ASPECT_RATIO', 1.0)
+            # print(f"****Frame.resolve_frame_envelope> {cls.__name__} INTRINSIC_ASPECT_RATIO={resolved_aspect}")
+            if hasattr(visuals, 'aspect_ratio') and visuals.aspect_ratio:
+                resolved_aspect = visuals.aspect_ratio
+        elif isinstance(raw_lock, (int, float)) and raw_lock > 0.0:
+            resolved_aspect = float(raw_lock)
+        elif config is not None and getattr(config, 'square', False):
+            resolved_aspect = 1.0
+        else:
+            resolved_aspect = None  # Fluid stretch
+
+        # Inject resolved aspect into the final FrameConfig
+        if config is None:
+            resolved_config = FrameConfig(theme=inherited_theme, lock_aspect=resolved_aspect)
+        else:
+            resolved_config = replace(
+                config,
+                theme=inherited_theme,
+                lock_aspect=resolved_aspect,
             )
 
         # -------------------------------------------------------------

@@ -97,6 +97,8 @@ class BackgroundPresets:
         peak_accent=PeakAccentStyle(colour="alert", threshold=0.85)
     )
 
+    SOFT_GLOW = BackgroundStyle(shadow=ShadowStyle(colour='alert', softness=0.5))
+
     # Aliases
     OLED = OLED_PURE_BLACK
     VIGNETTE = CINEMATIC_VIGNETTE

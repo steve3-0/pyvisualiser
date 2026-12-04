@@ -125,15 +125,15 @@ class F1(Frame):
     def type(self): return 'Test'
 
     def __init__(self, platform):
-        bg = BackgroundStyle(texture_path='stream.png', texture_opacity=1.0)
+        bg = BackgroundStyle(texture_path='stream.png', texture_style=ImageStyle(opacity=1.0))
         super().__init__(platform, config=FrameConfig(theme='hifi', outline=OutlineStyle(width=10, colour='alert'), padding=10, background=bg))
         self.create()
 
     def create(self):
-        self += Frame(parent=self, config=FrameConfig(scalers=(0.5, 0.5), align=(HorizontalAlign.LEFT, VerticalAlign.BOTTOM), outline=OutlineStyle(colour='foreground', width=10)))
-        self += Frame(parent=self, config=FrameConfig(scalers=(0.5, 0.5), align=(HorizontalAlign.RIGHT, VerticalAlign.BOTTOM), background=None, outline=OutlineStyle(colour='foreground', width=10)))
-        self += Frame(parent=self, config=FrameConfig(scalers=(0.5, 0.5), align=(HorizontalAlign.LEFT, VerticalAlign.TOP), background=None, outline=OutlineStyle(colour='foreground', width=10)))
-        self += Frame(parent=self, config=FrameConfig(scalers=(0.5, 0.5), align=(HorizontalAlign.RIGHT, VerticalAlign.TOP), background=None, outline=OutlineStyle(colour='foreground', width=10)))
+        self += TextFrame(parent=self, text="1", config=FrameConfig(square=True,scalers=(0.5, 0.5), align=(HorizontalAlign.LEFT, VerticalAlign.BOTTOM), outline=OutlineStyle(colour='foreground', width=10)))
+        self += TextFrame(parent=self, text="2", config=FrameConfig(lock_aspect=1.5,scalers=(0.5, 0.5), align=(HorizontalAlign.RIGHT, VerticalAlign.BOTTOM), background=None, outline=OutlineStyle(colour='foreground', width=10)))
+        self += TextFrame(parent=self, text="3", config=FrameConfig(lock_aspect=True,scalers=(0.5, 0.5), align=(HorizontalAlign.LEFT, VerticalAlign.TOP), background=None, outline=OutlineStyle(colour='foreground', width=10)))
+        self += TextFrame(parent=self, text="4", config=FrameConfig(scalers=(0.5, 0.5), align=(HorizontalAlign.RIGHT, VerticalAlign.TOP), background=None, outline=OutlineStyle(colour='foreground', width=10)))
 
 
 class F2(Frame):
@@ -172,7 +172,7 @@ class F4(Frame):
     def type(self): return 'Test'
 
     def __init__(self, platform):
-        bg = BackgroundStyle(texture_path='particles.jpg', texture_opacity=0.4)
+        bg = BackgroundStyle(texture_path='particles.jpg', texture_style=ImageStyle(opacity=0.4))
         super().__init__(platform, config=FrameConfig(theme='hifi', outline=OutlineStyle(width=5, colour='alert'), background=bg, padding=30))
         
         back = BackgroundStyle(colour='dark', colour_opacity=0.39, ambient_glow=True)
@@ -196,7 +196,7 @@ class F5(Frame):
     def type(self): return 'Test'
 
     def __init__(self, platform):
-        bg = BackgroundStyle(texture_path='particles.jpg', texture_opacity=0.4)
+        bg = BackgroundStyle(texture_path='particles.jpg', texture_style=ImageStyle(opacity=0.4))
         super().__init__(platform, config=FrameConfig(theme='hifi', outline=OutlineStyle(width=0, colour='alert'), padding=30, background=bg))
         
         colframe = self.add_cols(ratios=(1, 1, 2), config=FrameConfig(scalers=(1.0, 1.0), background=None, outline=OutlineStyle(colour='foreground', width=1), padding=0))
@@ -223,7 +223,7 @@ class F6(Frame):
     def type(self): return 'Test'
 
     def __init__(self, platform):
-        bg = BackgroundStyle(texture_path='stream.png', texture_opacity=1.0)
+        bg = BackgroundStyle(texture_path='stream.png', texture_style=ImageStyle(opacity=1.0))
         super().__init__(platform, config=FrameConfig(theme='hifi', outline=OutlineStyle(width=0, colour='alert'), padding=10, background=bg))
         self.create()
 
@@ -240,7 +240,7 @@ class F7(Frame):
     def type(self): return 'Test'
 
     def __init__(self, platform):
-        bg = BackgroundStyle(texture_path='stream.png', texture_opacity=1.0)
+        bg = BackgroundStyle(texture_path='stream.png', texture_style=ImageStyle(opacity=1.0))
         super().__init__(platform, config=FrameConfig(theme='std', outline=OutlineStyle(width=20, colour='foreground'), padding=30, background=bg))
         self.create()
 

@@ -22,7 +22,7 @@ from    pyvisualiser.core.framecore  import Frame, RowFramer, ColFramer, get_ass
 from    pyvisualiser.core.components import Line, Box, Image, Text
 from    pyvisualiser.visualisers.glvisualisers import ShaderFrame
 from    pyvisualiser.visualisers.text import TextFrame
-from    pyvisualiser.core.frame_config import FrameConfig, Centred, FullScale, PI   
+from    pyvisualiser.core.frame_config import FrameConfig, CENTRED, FullScale, PI, SQUARE
 from    pyvisualiser.styles.styles import TextStyle, PlayProgressStyle, ImageStyle, BarStyle, ShaderStyle
 # from    pyvisualiser.styles.profiles import ProfileManager
 from pyvisualiser.styles.base_defs import *
@@ -82,6 +82,8 @@ class CircularProgress(TimecodeMixin,Frame):
     def type(self):
         return 'Test'
 
+    INTRINSIC_ASPECT_RATIO = SQUARE  # Circular progress is inherently square
+
     def __init__(
         self,
         parent,
@@ -90,7 +92,7 @@ class CircularProgress(TimecodeMixin,Frame):
         update_elapsed: Optional[Callable[[], str]] = None,
         update_remaining: Optional[Callable[[], str]] = None,
     ):
-        resolved_config = replace(config, square=True)
+        resolved_config = replace(config, lock_aspect=True) if config is not None else FrameConfig(lock_aspect=1.0)
         super().__init__(parent, config=resolved_config)
 
         self.visuals = visuals if visuals is not None else PlayProgressStyle()

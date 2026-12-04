@@ -19,6 +19,7 @@ from    pyvisualiser.styles.ballistics import MeterBallistics
 from    pyvisualiser.visualisers.metadata   import TextFrame
 from pyvisualiser.presets.vua_presets import *
 from pyvisualiser.presets.vud_presets import *
+import pygame
 
 class VU:
     """Calculates instantaneous audio level, smoothed ballistics, and floating peaks."""
@@ -98,11 +99,27 @@ class VUMeter(Frame):
             visuals=visuals,
             default_preset=VUAnalogPresets.DEFAULT,
         )
-
-        super().__init__(parent=parent, config=resolved_config)
         self.channel = channel
         self.style: VUMeterStyle = resolved_visuals
         self.ballistics = self.style.ballistics
+
+        if self.style.texture_path is not None:
+            self.path = get_asset_path('VU Images', self.style.texture_path)
+            
+            # 1. Evaluate native aspect ratio directly from the image file header/surface
+            # without creating a component wrapper or leaking GPU textures!
+            if resolved_config.lock_aspect is None or resolved_config.lock_aspect is False:
+                try:
+                    surf = pygame.image.load(self.path)
+                    w, h = surf.get_size()
+                    if h > 0:
+                        aspect = float(w) / float(h)
+                        resolved_config = replace(resolved_config, lock_aspect=aspect)
+                except Exception as e:
+                    print(f"VUMeter> Warning: Could not read aspect ratio for '{self.path}': {e}")
+
+        super().__init__(parent=parent, config=resolved_config)
+
 
         self.configure()
 
@@ -113,8 +130,8 @@ class VUMeter(Frame):
         self.anglescale(radius, self.style.endstops, self.style.pivot)
 
         if self.style.texture_path is not None:
-            self.path = get_asset_path('VU Images', self.style.texture_path)
             self.bgdimage = Image(self, path=self.path, opacity=int(self.style.texture_opacity))
+
         else:
             self.path = None
             current_marks = self.style.scale.marks if self.style.scale and self.style.scale.marks is not None else {}
