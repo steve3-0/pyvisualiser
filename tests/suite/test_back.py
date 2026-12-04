@@ -43,10 +43,10 @@ class F9(Frame):
         return 'Test'
 
     def __init__(self, platform):
-        bg = BackgroundStyle(texture_path='stream.png', texture_opacity=0.78)
+        bg = BackgroundStyle(texture_path='stream.png', texture_style=ImageStyle(opacity=0.78))
         super().__init__(platform, config=FrameConfig(theme='blue', background=bg, padding=30))
 
-        sub_bg = BackgroundStyle(texture_path='particles.jpg', texture_opacity=0.5)
+        sub_bg = BackgroundStyle(texture_path='particles.jpg', texture_style=ImageStyle(opacity=0.5))
         subframe = self.add_cols(ratios=(1, 1, 1), padpc=0.1, config=FrameConfig(padding=40, background=sub_bg))
 
         # 1. Dual Channel Bar VU
@@ -88,7 +88,7 @@ class BloomImageTestScreen(Frame):
         return 'Test'
 
     def __init__(self, platform):
-        bg = BackgroundStyle(texture_path='artist', texture_opacity=0.6)
+        bg = BackgroundStyle(texture_path='artist', texture_style=ImageStyle(opacity=0.6))
         super().__init__(platform, config=FrameConfig(background=bg))
 
         cols = self.add_cols(ratios=(1, 2), config=FrameConfig(padding=20))
@@ -194,7 +194,7 @@ class BackgroundEffectsScreen2(Frame):
         tex = 'metal.jpg'
 
         # 1. Texture + Vignette
-        s1 = BackgroundStyle(colour='foreground', texture_path=tex, texture_opacity=0.1, vignette=VignetteStyle(strength=1.8, radius=0.2))
+        s1 = BackgroundStyle(colour='foreground', texture_path=tex, texture_style=ImageStyle(opacity=0.1), vignette=VignetteStyle(strength=1.8, radius=0.2))
         top += TextFrame(
             top,
             text='Tex + Vignette',
@@ -203,7 +203,7 @@ class BackgroundEffectsScreen2(Frame):
         )
 
         # 2. Texture + Noise
-        s2 = BackgroundStyle(colour='background', texture_path=tex, texture_opacity=0.1, noise=NoiseStyle(strength=0.15))
+        s2 = BackgroundStyle(colour='background', texture_path=tex, texture_style=ImageStyle(opacity=0.1), noise=NoiseStyle(strength=0.15))
         top += TextFrame(
             top,
             text='Tex + Noise',
@@ -212,7 +212,7 @@ class BackgroundEffectsScreen2(Frame):
         )
 
         # 3. Texture + Ambient Glow
-        s3 = BackgroundStyle(colour='foreground', texture_path=tex, texture_opacity=0.9, ambient_glow=AmbientGlowStyle(colour='mid', opacity=0.8))
+        s3 = BackgroundStyle(colour='foreground', texture_path=tex, texture_style=ImageStyle(opacity=0.9), ambient_glow=AmbientGlowStyle(colour='mid', opacity=0.8))
         bot += TextFrame(
             bot,
             text='Tex + Ambient',
@@ -221,7 +221,7 @@ class BackgroundEffectsScreen2(Frame):
         )
 
         # 4. Texture + Starfield
-        s4 = BackgroundStyle(colour='dark', texture_path=tex, texture_opacity=0.1, starfield=StarfieldStyle(density=50.0, speed=0.5))
+        s4 = BackgroundStyle(colour='dark', texture_path=tex, texture_style=ImageStyle(opacity=0.1), starfield=StarfieldStyle(density=50.0, speed=0.5))
         bot += TextFrame(
             bot,
             text='Tex + Stars',
@@ -264,9 +264,9 @@ class BackgroundEffectsScreen3(Frame):
     def __init__(self, platform):
         cloud_style = CloudStyle(opacity=0.5)
         edge = EdgeLightStyle(enabled=True, intensity=0.8, width=0.5, softness=2.0, audio_reactivity=0.0)
-        s1 = BackgroundStyle(texture_path='album', texture_opacity=0.6)
-        s2 = BackgroundStyle(texture_path='artist', texture_opacity=0.8, edge_light=edge)
-        s3 = BackgroundStyle(texture_path='particles.jpg', texture_opacity=0.6)
+        s1 = BackgroundStyle(texture_path='album', texture_style=ImageStyle(opacity=0.6))
+        s2 = BackgroundStyle(texture_path='artist', texture_style=ImageStyle(opacity=0.8), edge_light=edge)
+        s3 = BackgroundStyle(texture_path='particles.jpg', texture_style=ImageStyle(opacity=0.6))
         out= OutlineStyle(colour='foreground', width=5)
 
         super().__init__(platform, config=FrameConfig(theme='hifi', padding=10))
@@ -289,7 +289,7 @@ class ShadowTestScreen(Frame):
             platform,
             config=FrameConfig(
                 theme='hifi',
-                background=BackgroundStyle(texture_path='particles.jpg', texture_opacity=0.1)
+                background=BackgroundStyle(texture_path='particles.jpg', texture_style=ImageStyle(opacity=0.1))
             )
         )
         cols = self.add_cols(ratios=(1, 1, 1, 1), padpc=0.2, config=FrameConfig(padding=40))

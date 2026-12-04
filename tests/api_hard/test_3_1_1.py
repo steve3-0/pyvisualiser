@@ -22,7 +22,7 @@ pygame.init()
 
 from pyvisualiser.styles.ballistics import MeterBallistics
 from pyvisualiser.visualisers.vumeters import VU, VUMeter
-from pyvisualiser.styles.state import AudioSnapshot
+from pyvisualiser.styles.snapshots import AudioSnapshot
 from pyvisualiser.core.framecore import Frame
 from pyvisualiser.styles.profiles import ProfileManager
 from pyvisualiser.styles.presets import EmbeddedHiFiProfile

@@ -10,7 +10,7 @@ from    pyvisualiser.endpoints.roon import RoonEndpoint
 from    pyvisualiser.core.displaydriver import GraphicsDriver
 
 from    pyvisualiser.core.framecore import ListNext
-from    pyvisualiser.styles.state import AudioSnapshot, MediaSnapshot
+from    pyvisualiser.styles.snapshots import AudioSnapshot, MediaSnapshot
 from    pyvisualiser.core.profile import ProfileManager
 from    pyvisualiser.profiles.standard_profiles import *
 from    pygame.locals import *   # this pulls down all the K_* constants
@@ -114,8 +114,7 @@ class Platform:
 
 
     def get_audio_snapshot(self) -> AudioSnapshot:
-        """Export an immutable telemetry frame."""
-        # Resolve analysis safely whether it is a dict or a getter method
+        """Export an immutable, self-describing telemetry frame."""
         if hasattr(self.audio, 'get_analysis'):
             analysis_dict = self.audio.get_analysis() or {}
         elif hasattr(self.audio, 'analysis') and isinstance(self.audio.analysis, dict):
@@ -127,27 +126,20 @@ class Platform:
             vu=self.audio.vu.copy() if hasattr(self.audio, 'vu') else {},
             analysis=analysis_dict,
             peaks=self.audio.peak.copy() if hasattr(self.audio, 'peak') else {},
-            bins=self.audio.bins.copy() if hasattr(self.audio, 'bins') else [],
+            bins=self.audio.bins.copy() if hasattr(self.audio, 'bins') else {},
             samples=self.audio.samples.copy() if hasattr(self.audio, 'samples') else {},
             bass=getattr(self.audio, 'bass', 0.0),
             treble=getattr(self.audio, 'treble', 0.0),
             bpm=getattr(self.audio, 'bpm', 0.0),
             is_beat='beat' in getattr(self.audio, 'trigger_detected', []),
+            
+            # --- Dynamic Sample-Rate & Calibration Metadata ---
+            sample_rate=getattr(self.audio, 'rate', 44100),
+            bin_bandwidth=getattr(self.audio, 'bin_bandwidth', 43.066),
+            floor_db=getattr(self.audio, 'floor_db', 72.0),
+            dyn_scale=getattr(self.audio, 'dyn_scale', 112.0),
         )
 
-    # def get_audio_snapshot(self) -> AudioSnapshot:
-    #     """Export an immutable telemetry frame."""
-    #     return AudioSnapshot(
-    #         vu=self.audio.vu.copy(),
-    #         analysis=self.audio.audioanalysis.copy(),
-    #         peaks=self.audio.peak.copy() if hasattr(self.audio, 'peak') else {},
-    #         bins=self.audio.bins.copy(),
-    #         samples=self.audio.samples.copy(),
-    #         bass=getattr(self.audio, 'bass', 0.0),
-    #         treble=getattr(self.audio, 'treble', 0.0),
-    #         bpm=getattr(self.audio, 'bpm', 0.0),
-    #         is_beat='beat' in getattr(self.audio, 'trigger_detected', []),
-        # )
 
     def get_media_snapshot(self) -> MediaSnapshot:
         """Export an immutable media frame."""

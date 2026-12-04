@@ -9,7 +9,7 @@ Mar 2026 Baloothebear4. v1.0
 
 from    pyvisualiser.core.framecore  import Frame, get_asset_path, Smoother, RowFramer, ColFramer
 from    pyvisualiser.core.components import Text, Line, Image, Bar
-from pyvisualiser.styles.state import AudioSnapshot
+from pyvisualiser.styles.snapshots import AudioSnapshot
 from    pyvisualiser.core.frame_config import FrameConfig, Centred, PI
 from pyvisualiser.styles.base_defs import Channel
 

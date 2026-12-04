@@ -33,7 +33,7 @@ from pyvisualiser.visualisers.glvisualisers import ShaderFrame
 from pyvisualiser.core.framecore import Frame
 from pyvisualiser.styles.profiles import ProfileManager
 from pyvisualiser.styles.presets import EmbeddedHiFiProfile
-from pyvisualiser.styles.state import AudioSnapshot, MediaSnapshot
+from pyvisualiser.styles.snapshots import AudioSnapshot, MediaSnapshot
 
 from pyvisualiser.styles.styles import (
     BarStyle, SpectrumStyle, OscillogrammeStyle, TextStyle

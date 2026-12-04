@@ -20,7 +20,7 @@ from pyvisualiser.core.frame_config import FrameConfig, PI, Centred
 from pyvisualiser.core.components import Bar, Text, Line, Box, Image, ArcsOctaves, BarStyle, SpectrumStyle
 from pyvisualiser.styles.profiles import ProfileManager
 from pyvisualiser.styles.ballistics import MeterBallistics, BarBallistics
-from pyvisualiser.styles.state import AudioSnapshot
+from pyvisualiser.styles.snapshots import AudioSnapshot
 from pyvisualiser.styles.base_defs import Channel, Orientation
 from pyvisualiser.presets.spectrum_presets import SpectrumPresets
 
@@ -92,16 +92,18 @@ class Spectrum:
                 else:
                     self.octaves.append(freq_bin)
 
+
     def read(self, channel='left', audio_snapshot: Optional[AudioSnapshot] = None):
         """
         Updates frequency bins and peaks with temporal ballistics.
-        Accepts optional AudioSnapshot; falls back to self.platform.packFFT.
         """
-        if audio_snapshot is not None:
-            # If bins are pre-packed in snapshot or we pack them
+        # Delegate to AudioProcessor's calibrated DSP packFFT
+        if hasattr(self, 'platform') and self.platform is not None and hasattr(self.platform, 'packFFT'):
             fft = self.platform.packFFT(self.bar_freqs, channel)
+        elif audio_snapshot is not None and hasattr(audio_snapshot, 'pack_fft') and audio_snapshot.bins:
+            fft = audio_snapshot.pack_fft(self.bar_freqs, channel)
         else:
-            fft = self.platform.packFFT(self.bar_freqs, channel)
+            fft = [0.0] * self.bars
 
         smoothed_peak = 0.0
 
@@ -112,7 +114,7 @@ class Spectrum:
             if target_height >= smoothed_val:
                 self.current[i].add(target_height)
             else:
-                # 2. Falling response (exponential decay)
+                # 2. Exponential decay
                 decay_step = smoothed_val * (1.0 - self.ballistics.decay_rate)
                 if decay_step < (self.ballistics.decay_rate / 100.0):
                     self.current[i].add(0.0)
@@ -126,7 +128,6 @@ class Spectrum:
             # 3. Peak hold & release dynamics
             if height >= self.peaks[i]:
                 self.peaks[i] = height
-                # FFT peak hold window (e.g. 15 frames)
                 self.peak_hold_counters[i] = 15
             else:
                 if self.peak_hold_counters[i] > 0:
@@ -134,12 +135,10 @@ class Spectrum:
                 else:
                     self.peaks[i] *= (1.0 - self.ballistics.peak_decay_rate)
 
-            # Reset peak if signal drops near zero
             if height < (self.ballistics.decay_rate / 3.0):
                 self.peaks[i] = 0.0
 
         return smoothed_peak
-
         # print("Spectrum.read> ", self.current[i].__str__())
 
 class SpectrumFrame(Frame, Spectrum):
@@ -311,83 +310,7 @@ class Octaviser(Frame, Spectrum):
         return True
 
 
-class StereoSpectrumFrame(Frame):
-    """Dual-channel vertical split spectrum analyzer."""
-    def __init__(
-        self,
-        parent,
-        config: Optional[FrameConfig] = None,
-        visuals: Optional[SpectrumStyle] = None
-    ):
-        resolved_config, resolved_visuals = self.resolve_frame_envelope(
-            parent=parent,
-            config=config,
-            visuals=visuals,
-            default_preset=SpectrumPresets.DEFAULT,
-        )
 
-        super().__init__(parent, config=resolved_config)
-        self.spectrum_style = visuals if visuals is not None else SpectrumStyle(barw_min=15, barsize_pc=0.5)
-        self.configure()
-
-    def configure(self):
-        style_r = SpectrumStyle(
-            barsize_pc=self.spectrum_style.barsize_pc,
-            barw_min=self.spectrum_style.barw_min,
-            bar_style=BarStyle(led_gap=5, peak_h=3, radius=0)
-        )
-        style_l = SpectrumStyle(
-            barsize_pc=self.spectrum_style.barsize_pc,
-            barw_min=self.spectrum_style.barw_min,
-            bar_style=BarStyle(led_gap=5, peak_h=3, radius=0)
-        )
-        self += SpectrumFrame(
-            self,
-            channel=Channel.RIGHT,
-            config=FrameConfig(scalers=(1.0, 0.5), align=('left', 'top')),
-            visuals=style_r
-        )
-        self += SpectrumFrame(
-            self,
-            channel=Channel.LEFT,
-            config=FrameConfig(scalers=(1.0, 0.5), align=('left', 'bottom')),
-            visuals=style_l
-        )
-
-    def update_screen(self, audio=None, media=None):
-        self.draw_outline()
-        self.draw_background()
-        draw_list = sorted(self.frames, key=lambda x: getattr(x, 'z_order', 0))
-        for f in draw_list:
-            f.draw_outline()
-            f.draw_background()
-            f.update_screen(audio=audio, media=media)
-        return True
-
-
-class Spectrum2chFrame(Frame):
-    """Dual-channel side-by-side vertical split spectrum."""
-    def __init__(
-        self,
-        parent,
-        config: Optional[FrameConfig] = None,
-        visuals: Optional[SpectrumStyle] = None
-    ):
-        resolved_config, resolved_visuals = self.resolve_frame_envelope(
-            parent=parent,
-            config=config,
-            visuals=visuals,
-            default_preset=SpectrumPresets.DEFAULT,
-        )
-        super().__init__(parent, config=resolved_config)
-        self.spectrum_style = visuals
-        self.configure()
-
-    def configure(self):
-        from pyvisualiser.core.framecore import ColFramer
-        cols = ColFramer(self, col_ratios=(1, 1), config=FrameConfig(scalers=(0.7, 0.7), padding=10))
-        cols += SpectrumFrame(cols, channel=Channel.LEFT, visuals=self.spectrum_style)
-        cols += SpectrumFrame(cols, channel=Channel.RIGHT, visuals=self.spectrum_style)
 
 
         

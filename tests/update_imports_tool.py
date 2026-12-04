@@ -2,7 +2,7 @@
 """
 Automated import updater for moved files:
 - pyvisualiser.core.base_defs -> pyvisualiser.styles.base_defs
-- pyvisualiser.core.state     -> pyvisualiser.styles.state
+- pyvisualiser.core.state     -> pyvisualiser.styles.snapshots
 """
 
 import re
@@ -20,8 +20,8 @@ REPLACEMENTS = [
     # Full package imports
     (r"from\s+pyvisualiser\.core\.base_defs\s+import", "from pyvisualiser.styles.base_defs import"),
     (r"import\s+pyvisualiser\.core\.base_defs", "import pyvisualiser.styles.base_defs"),
-    (r"from\s+pyvisualiser\.core\.state\s+import", "from pyvisualiser.styles.state import"),
-    (r"import\s+pyvisualiser\.core\.state", "import pyvisualiser.styles.state"),
+    (r"from\s+pyvisualiser\.core\.state\s+import", "from pyvisualiser.styles.snapshots import"),
+    (r"import\s+pyvisualiser\.core\.state", "import pyvisualiser.styles.snapshots"),
 
     # Relative imports within pyvisualiser packages
     # (e.g. from ..styles.base_defs import ... when inside core -> from ..styles.base_defs import ...)

@@ -18,6 +18,7 @@ from pyvisualiser.core.components import Image
 from pyvisualiser.core.render import RenderPass, RenderContext, RenderTarget
 from pyvisualiser.styles.styles import *
 from pyvisualiser.core.profile import ProfileManager
+from pyvisualiser.styles.snapshots import AudioSnapshot, MediaSnapshot
 
 
 class Background:
@@ -46,59 +47,58 @@ class Background:
 
 
 class BackgroundLighting:
-    """Manages audio-reactive state for background shaders and glows."""
+    """Manages audio-reactive state for background shaders using AudioSnapshot."""
     def __init__(self, style: BackgroundStyle):
         self.style = style
         self.reactive_intensity = 0.0
         self.peak_intensity = 0.0
-        self.cloud_intensity = 0.0
         self.audio_vu = 0.0
         self.bass = 0.0
         self.treble = 0.0
         self.audio_analysis = {}
         self.last_update = time.time()
 
-    def update(self, audio=None, media=None):
+    def update(self, audio: Optional[AudioSnapshot] = None):
+        """Update reactive state strictly from AudioSnapshot."""
         if audio is None:
-            print("BackgroundLighting> WARNING:No audio processor provided for update.")
             return
-
-        if hasattr(audio, 'vu'):
-            vu = audio.vu['mono'] if 'mono' in audio.vu else 0.0
 
         now = time.time()
         dt = now - self.last_update
         self.last_update = now
 
+        vu_mono = audio.get_vu('mono')
+
         # 1. Reactive Glow
         rg = self.style.reactive_glow
         if rg:
-            if not isinstance(rg, ReactiveGlowStyle):
-                rg = ReactiveGlowStyle()
-            target = 0.0
+            threshold = getattr(rg, 'threshold', 0.2)
+            attack = getattr(rg, 'attack', 0.5)
+            decay = getattr(rg, 'decay', 0.1)
 
-            if vu > rg.threshold:
-                target = (vu - rg.threshold) / max(0.001, (1.0 - rg.threshold))
-            rate = rg.attack if target > self.reactive_intensity else rg.decay
+            target = 0.0
+            if vu_mono > threshold:
+                target = (vu_mono - threshold) / max(0.001, (1.0 - threshold))
+            rate = attack if target > self.reactive_intensity else decay
             self.reactive_intensity += (target - self.reactive_intensity) * rate
 
         # 2. Peak Accent
         pa = self.style.peak_accent
         if pa:
-            if not isinstance(pa, PeakAccentStyle):
-                pa = PeakAccentStyle()
-            target_peak = 0.0
-            if vu> pa.threshold:
-                target_peak = 1.0
-            rate = pa.attack if target_peak > self.peak_intensity else pa.decay
+            threshold = getattr(pa, 'threshold', 0.9)
+            attack = getattr(pa, 'attack', 0.1)
+            decay = getattr(pa, 'decay', 0.5)
+
+            target_peak = 1.0 if vu_mono > threshold else 0.0
+            rate = attack if target_peak > self.peak_intensity else decay
             self.peak_intensity += (target_peak - self.peak_intensity) * rate
 
-        # 3. Direct Audio Metrics
-
-        self.audio_vu = float(vu)
+        # 3. Direct Metrics from Snapshot
+        self.audio_vu = vu_mono
         self.bass = float(audio.bass)
         self.treble = float(audio.treble)
-        self.audio_analysis = audio.analysis
+        self.audio_analysis = audio.analysis if hasattr(audio, 'analysis') else {}
+
 
 
 class BackgroundImage:
@@ -149,30 +149,29 @@ class BackgroundImage:
         except Exception as e:
             print(f"BackgroundImage> Failed to load texture '{ref}': {e}")
 
-    def update_dynamic_art(self):
-        """Polls platform for live album/artist art and updates the GPU texture if changed."""
+    def update_dynamic_art(self, media: Optional[MediaSnapshot] = None):
+        """Updates dynamic artwork GPU texture using MediaSnapshot."""
         ref = self.style.texture_path
         if ref not in ('album', 'artist'):
             return
 
-        art_ref = (
-            getattr(self.parent.platform, 'album_art', None) if ref == 'album'
-            else getattr(self.parent.platform, 'artist_art', None)
-        )
+        # Pure snapshot consumption (no self.parent.platform polling)
+        art_ref = None
+        if media is not None:
+            art_ref = media.get_art(ref)
+        elif hasattr(self.parent, 'platform'):
+            art_ref = getattr(self.parent.platform, f"{ref}_art", None)
 
         if self._has_updated_dynamic and art_ref == self._last_art_ref:
-            return  # Unchanged, keep current texture
+            return
 
         try:
             target_wh = self.parent.abs_background()[-2:]
-            self.image_container.target_wh = target_wh
             surface = self.image_container.scaleInProportion(art_ref, target_wh=target_wh)
-            if surface is None:
-                return
-
-            self._upload_surface(surface)
-            self._last_art_ref = art_ref
-            self._has_updated_dynamic = True
+            if surface is not None:
+                self._upload_surface(surface)
+                self._last_art_ref = art_ref
+                self._has_updated_dynamic = True
         except Exception as e:
             print(f"BackgroundImage> Failed to load dynamic art '{art_ref}': {e}")
 
@@ -778,10 +777,11 @@ class BackgroundBase:
 
         return ProfileManager.resolve_color_float(colour_token)
 
-    def update(self, audio=None, media=None):
-        self.lighting.update(audio=audio, media=media)
+    def update(self, audio: Optional[AudioSnapshot] = None, media: Optional[MediaSnapshot] = None):
+        """Pass snapshots to lighting and image processors."""
+        self.lighting.update(audio)
         if hasattr(self, 'image') and self.image:
-            self.image.update_dynamic_art()
+            self.image.update_dynamic_art(media)
 
 
     def draw(self, audio=None, media=None):
@@ -906,17 +906,17 @@ class ParticleSystem:
         return [x, y, vx, vy, life, life]
 
 
-    def draw(self):
+    def draw(self, audio: Optional[AudioSnapshot] = None):
         w, h = self.frame.abs_wh
         origin_x, origin_y = self.frame.abs_origin()
         
         from pyvisualiser.core.profile import ProfileManager
         col = ProfileManager.resolve_color(self.colour)
 
+        # React to music strictly from AudioSnapshot
         speed_mult = 1.0
-        if self.react_to_music and hasattr(self.frame.platform, 'vu'):
-            vu = self.frame.platform.vu.get('mono', 0.0)
-            speed_mult = 1.0 + (vu * 3.0)
+        if self.react_to_music and audio is not None:
+            speed_mult = 1.0 + (audio.get_vu('mono') * 3.0)
 
         for p in self.particles:
             p[0] += p[2] * speed_mult

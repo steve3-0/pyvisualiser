@@ -17,7 +17,7 @@ from pyvisualiser.core.components import Line, Box, Image, Text
 from pyvisualiser.core.frame_config import FrameConfig, Centred, FullScale, PI   
 from pyvisualiser.styles.styles import TextStyle, PlayProgressStyle, ImageStyle, BarStyle, ShaderStyle
 from pyvisualiser.styles.base_defs import *
-from pyvisualiser.styles.state import MediaSnapshot
+from pyvisualiser.styles.snapshots import MediaSnapshot
 from pyvisualiser.presets.text_presets import TextPresets
 
 

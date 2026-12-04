@@ -288,6 +288,27 @@ class AudioProcessor(AudioData):
       
         self.audio_queue = Queue(maxsize=AUDIO_QUEUE_MAXSIZE)
 
+    @property
+    def bin_bandwidth(self) -> float:
+        """Dynamic bandwidth per FFT bin based on live sample rate and frame size."""
+        # Uses live instance rate if dynamic, else falls back to module constant BINBANDWIDTH
+        if hasattr(self, 'rate') and hasattr(self, 'framesize'):
+            numpads = getattr(self, 'numpads', self.framesize)
+            return float(self.rate / (self.framesize + numpads))
+        return float(BINBANDWIDTH)
+
+    @property
+    def floor_db(self) -> float:
+        """Dynamic noise floor dB level."""
+        return float(-self.minC) if hasattr(self, 'minC') else 72.0
+
+    @property
+    def dyn_scale(self) -> float:
+        """Dynamic dB range scale."""
+        if hasattr(self, 'peakC') and hasattr(self, 'minC'):
+            return float(max(0.001, self.peakC - self.minC))
+        return 112.0
+
 
     @property
     def framesize(self):
@@ -348,38 +369,6 @@ class AudioProcessor(AudioData):
         self.ring_buffer.write(in_data)
         return (None, pyaudio.paContinue)
     
-    # def callback(self, in_data, frame_count, time_info, status):
-
-    #     # 1. START HIGH-RESOLUTION TIMER
-    #     start_time = time.perf_counter()
-        
-    #     # 2. CHECK FOR AUDIO BUFFER OVERFLOW
-    #     # The 'status' flag tells us if the buffer overflowed BEFORE we even started processing.
-    #     if status & pyaudio.paInputOverflow:
-    #         print(f"AudioProcessor.callback> *** [FRAME DROPPED] *** queue size ", self.audio_queue.qsize())
-            
-    #     # --- Existing Audio Capture and Processing ---
-    #     try:
-    #         in_data = np.frombuffer(in_data, dtype=np.int16)
-    #         if not self.audio_queue.full():
-    #             self.audio_queue.put_nowait(in_data)
-    #             # print("AudioProcessor.callback> audio frame queued, queue size:", self.audio_queue.qsize())
-    #     except Exception as e:
-    #         print("AudioProcessor.callback> exception ", e)
-    #         pass
-    #     return (None, pyaudio.paContinue)        
-
-    #     # self.events.Audio('capture')
-        
-    #     processing_time_ms = (time.perf_counter() - start_time) * 1000
-    
-    #     # 3. CHECK AGAINST TIME BUDGET
-    #     # We must ensure this method runs faster than the time it took the audio to arrive.
-    #     if processing_time_ms > CRITICAL_TIME_MS:
-    #         print(f"AudioProcessor.callback> *** [LATENCY WARNING]: {processing_time_ms:.2f} vs {CRITICAL_TIME_MS:.2f} ms ***")
-        
-    #     # Continue stream
-    #     return (None, pyaudio.paContinue)
 
     def get_analysis(self):
         """Returns the latest spectral data from the analyser thread."""
@@ -421,58 +410,6 @@ class AudioProcessor(AudioData):
                 self.audio_available = False
 
         return self.audio_available
-
-    # def is_audio_available(self):
-    #     """
-    #     Polls the audio queue, processes stereo samples for legacy VU meters,
-    #     and feeds normalized mono chunks to the Aubio background thread.
-    #     """
-    #     # Reset the flag for this check
-    #     self.audio_available = False
-
-    #     if not self.audio_queue.empty():
-    #         try:
-    #             # 1. Get raw int16 data from the capture thread
-    #             data = self.audio_queue.get_nowait()
-                
-    #             # 2. Split for Legacy Stereo components (VU meters, etc.)
-    #             # data is interleaved [L, R, L, R...]
-    #             self.samples['left']  = data[0::2]
-    #             self.samples['right'] = data[1::2]
-                
-    #             # 3. Create Mono Int16 for existing logic
-    #             # Reshape to (1024, 2) and average across axis 1
-    #             mono_int16 = np.mean(data.reshape(-1, CHANNELS), axis=1).astype(np.int16)
-    #             self.samples['mono']  = mono_int16
-                
-    #             # 4. Normalize to Float32 (-1.0 to 1.0) for Aubio
-    #             # Aubio crashes or produces noise if not float32 or if range is wrong
-    #             mono_float32 = mono_int16.astype(np.float32) / 32768.0
-
-    #             # 5. Feed the Analyser in "Hops"
-    #             # If FRAME is 1024 and hop_s is 512, this loop runs twice.
-    #             # This ensures the Analyser thread gets exactly what it expects.
-    #             hop_s = self.analysis.hop_s
-    #             for i in range(0, len(mono_float32), hop_s):
-    #                 chunk = mono_float32[i : i + hop_s]
-    #                 if len(chunk) == hop_s:
-    #                     # print("DEBUG: Feeding chunk to Analyser")
-    #                     self.analysis.add_samples(chunk)
-
-    #             # 6. Housekeeping
-    #             if self.recording:
-    #                 self.record(data)
-                
-    #             self.audio_available = True
-
-    #         except Empty:
-    #             self.audio_available = False
-    #         except Exception as e:
-    #             print(f"AudioProcessor.is_audio_available> Error: {e}")
-    #             self.audio_available = False
-
-    #     return self.audio_available
-    #----------------------------------------
 
     def start_recording(self):
         self.recordingState = True
