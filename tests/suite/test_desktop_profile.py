@@ -93,7 +93,7 @@ class AuraCanvasScreen(Frame):
         # Right Column: MetaDataFrame + Oscilloscope + Progress
         right_stack = cols.add_rows(ratios=(1.2, 2.2, 1), padpc=0.04)
         
-        right_stack += MetaDataFrame(right_stack, justify='left', config=FrameConfig(background=None))
+        right_stack += MetaDataFrame(right_stack, visuals=TextStyle(justify='left'), config=FrameConfig(background=None))
         right_stack += Oscilogramme(right_stack, channel=Channel.MONO, config=FrameConfig(background=WidgetBg, outline=WidgetOutline, padding=10))
         right_stack += PlayProgressFrame(right_stack)
 

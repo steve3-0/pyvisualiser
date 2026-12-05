@@ -31,7 +31,7 @@ class Screen1(Frame):
     def __init__(self, platform):
         super().__init__(platform, config=FrameConfig(theme='hifi', padding=0))
 
-        BACK = BackgroundStyle(texture_path='particles.jpg', texture_opacity=0.5, ambient_glow=True)
+        BACK = BackgroundStyle(texture_path='particles.jpg', texture_style=ImageStyle(opacity=0.5))
         cols = self.add_cols(ratios=(2, 3, 1.8), padpc=0.05, config=FrameConfig(outline=OutlineStyle(width=0, colour='light'), padding=0, background=BACK))
 
         cols += MetaImages(cols, key=MetadataKey.ALBUM, config=FrameConfig(background=None, outline=OutlineStyle(colour='light', width=5, opacity=1.0, radius=20)))
@@ -49,7 +49,7 @@ class Screen2(Frame):
     def __init__(self, platform):
         super().__init__(platform, config=FrameConfig(theme='std', background=BackgroundStyle(colour='background')))
         
-        bg_art = BackgroundStyle(texture_path='artist', texture_opacity=1.0)
+        bg_art = BackgroundStyle(texture_path='artist', texture_style=ImageStyle(opacity=1.0))
         colframe = self.add_cols(config=FrameConfig(background=bg_art))
         
         colframe += StereoSpectrumFrame(colframe)
@@ -109,7 +109,7 @@ class Screen5(Frame):
     def type(self): return 'Test'
 
     def __init__(self, platform):
-        back = BackgroundStyle(texture_path='carbonfibre.jpg', texture_opacity=1.0)
+        back = BackgroundStyle(texture_path='carbonfibre.jpg', texture_style=ImageStyle(opacity=1.0))
         super().__init__(platform, config=FrameConfig(background=back, theme='meter1', padding=30))
 
         ENDSTOPS = (3 * PI / 4, 5 * PI / 4)
@@ -151,7 +151,7 @@ class Screen7(Frame):
 
     def __init__(self, platform):
         super().__init__(platform, config=FrameConfig(theme='red'))
-        rows = self.add_rows(ratios=(3, 1), config=FrameConfig(background=BackgroundStyle(texture_path='stream.png', texture_opacity=0.4)))
+        rows = self.add_rows(ratios=(3, 1), config=FrameConfig(background=BackgroundStyle(texture_path='stream.png', texture_style=ImageStyle(opacity=0.4))))
         
         subframe = rows.add_cols(ratios=(1.5, 4, 0.1), padpc=0.1)
         subframe += MetaImages(subframe, key=MetadataKey.ALBUM, config=FrameConfig(background=None))

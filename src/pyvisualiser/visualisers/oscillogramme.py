@@ -184,7 +184,7 @@ class Oscilogramme(Frame):
             samples = [0.0] * self.draw_points
 
         # Draw the continuous waveform
-        self.lines.draw_mod_line(samples, colour='foreground')
+        self.lines.draw_mod_line(samples, colour=self.oscillograme.colour)
         return True
 
 

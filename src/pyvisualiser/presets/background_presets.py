@@ -46,8 +46,8 @@ class BackgroundPresets:
     VU_BACKLIGHT = BackgroundStyle(
         colour="dark",
         ambient_glow=AmbientGlowStyle(colour="foreground",radius=0.2, softness=0.2),
-        colour_opacity=0.8,
-        shadow=ShadowStyle(colour="light", opacity=0.2, softness=0.5, offset=(0.0, 0.0)),
+        colour_opacity=1.0,
+        shadow=ShadowStyle(colour="background", opacity=0.3, softness=0.5, offset=(0.0, 0.0)),
 
     )
 
@@ -97,7 +97,9 @@ class BackgroundPresets:
         peak_accent=PeakAccentStyle(colour="alert", threshold=0.85)
     )
 
-    SOFT_GLOW = BackgroundStyle(shadow=ShadowStyle(colour='alert', softness=0.5))
+    SOFT_GLOW = BackgroundStyle(
+        shadow=ShadowStyle(colour='alert', softness=0.5, opacity=0.5, offset=(0.0, 0.0))
+    )
 
     # Aliases
     OLED = OLED_PURE_BLACK

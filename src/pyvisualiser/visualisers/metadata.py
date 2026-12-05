@@ -87,8 +87,8 @@ class MetaDataFrame(Frame):
         rows = RowFramer(self, row_ratios=(1.5, 1, 1, 1), padpc=0.3, config=FrameConfig(padding=0))
         visuals = replace(self.visuals, colour='foreground', justify=CENTRED)
         rows += MetaText(rows, MetadataKey.TRACK,  visuals=visuals)
-        rows += MetaText(rows, MetadataKey.ALBUM,  visuals=replace(self.visuals, colour='light'))
-        rows += MetaText(rows, MetadataKey.ARTIST, visuals=replace(self.visuals, colour='light'))
+        rows += MetaText(rows, MetadataKey.ALBUM,  visuals=replace(self.visuals, colour='light',justify=CENTRED))
+        rows += MetaText(rows, MetadataKey.ARTIST, visuals=replace(self.visuals, colour='light',justify=CENTRED))
 
         # Composite frame shielding: internal progress bar does not take card outline
         rows += PlayProgressFrame(rows, config=FrameConfig(outline=False))
@@ -152,7 +152,7 @@ class ArtFrame(Frame):
         return True
 
 
-class MetaImages(Frame):
+class MetaImages(ArtFrame):
     """
     Top-level album art / artist photography card.
     Encapsulates aspect ratio handling (square for album, rectangular for artist)
@@ -172,7 +172,7 @@ class MetaImages(Frame):
             default_preset=getattr(ImagePresets, 'DEFAULT', ImageStyle()),
         )
 
-        super().__init__(parent=parent, config=FrameConfig(outline=False))
+        # super().__init__(parent=parent, config=FrameConfig(outline=False))
 
         art_key = str(key).lower()
         attr_name = f"{'album' if 'album' in art_key else 'artist'}_art"
@@ -188,8 +188,8 @@ class MetaImages(Frame):
                     return val
             return getattr(parent.platform, attr_name, None)
 
-        self += ArtFrame(
-            self,
+        super().__init__(
+            parent,
             update_fn=_art_resolver,
             visuals=self.image_style,
             config=art_config,

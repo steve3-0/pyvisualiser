@@ -45,15 +45,15 @@ OLED_MINIMAL_VU = VUBarStyle(
     bar_style=BarStyle(
         orient='vert',
         led_h=12,
-        led_gap=0,
+        led_gap=4,
         radius=3,
         tip=True,
-        edge_softness=0.1,
+        edge_softness=0,
         effects=BarEffects(
             threshold=0.80,
-            scale=2.5,
-            blur=1.5,
-            alpha=200
+            scale=0.5,
+            blur=0.7,
+            alpha=100
         ),
     ),
     ballistics=MeterBallistics(

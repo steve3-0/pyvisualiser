@@ -320,8 +320,8 @@ class ShadowTestScreen(Frame):
 
 
         # 3. Additive Red Glow (Dark card, bright red halo radiating outward, crisp white text)
-        col='light'# (255, 40, 40)
-        s3 = ShadowStyle(colour=col, opacity=1.0, offset=(0, 0), softness=0.1)
+        col=(255, 40, 40)
+        s3 = ShadowStyle(colour=col, opacity=1.0, offset=(0, 0), softness=0.4)
         out3 = OutlineStyle(colour='alert', width=2, radius=20)
         bg3 = BackgroundStyle(colour='dark', colour_opacity=1.0, shadow=s3)
         cols += TextFrame(

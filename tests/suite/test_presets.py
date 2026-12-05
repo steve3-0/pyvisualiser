@@ -80,7 +80,7 @@ class PresetTestFrame(Frame):
     def type(self): return 'Test'
 
     def __init__(self, parent, config: Optional[FrameConfig] = None, presets=None, visualisercls = None):
-        cfg=FrameConfig(background=BackgroundStyle(texture_path='particles.jpg', texture_opacity=0.3))
+        cfg=FrameConfig(background=BackgroundStyle(texture_path='particles.jpg', texture_style=ImageStyle(opacity=0.3)))
         super().__init__(parent, config=cfg)
 
         # Assume up to six presets per screen and layout them in a 2x3 or 4-column layout as appropriate.

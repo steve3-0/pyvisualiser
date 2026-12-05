@@ -19,6 +19,7 @@ class OscillogrammePresets:
         circle = False,
         amp_scale = 0.6,
         resolution = 512,
+        colour = 'alert',
         bar_style=BarStyle(
             orient='vert',
             led_h=5,

@@ -311,5 +311,6 @@ class OscillogrammeStyle:
     bar_style: BarStyle = field(default_factory=BarStyle)
     circle: bool = False
     amp_scale: float = 0.6
+    colour: str = 'foreground'
     resolution: int = 1024  # Samples per frame, must be a power of 2
     ballistics: BarBallistics = field(default_factory=BarBallistics)

@@ -64,7 +64,7 @@ class AdvancedVisualsScreen(Frame):
     def type(self): return 'Test'
 
     def __init__(self, platform):
-        bg = BackgroundStyle(texture_path='metal.jpg', texture_opacity=0.9)
+        bg = BackgroundStyle(texture_path='metal.jpg', texture_style=ImageStyle(opacity=0.9))
         super().__init__(platform, config=FrameConfig(theme='hifi', background=bg))
         
         rows = self.add_rows(config=FrameConfig(padding=10), padpc=0.02)
@@ -213,7 +213,7 @@ class OutlineGlowTestScreen(Frame):
     def type(self): return 'Test'
 
     def __init__(self, platform):
-        bg = BackgroundStyle(texture_path='particles.jpg', texture_opacity=0.2)
+        bg = BackgroundStyle(texture_path='particles.jpg', texture_style=ImageStyle(opacity=0.2))
         super().__init__(platform, config=FrameConfig(theme='hifi', background=bg))
         
         rows = self.add_rows(config=FrameConfig(padding=30), padpc=0.2)
@@ -311,7 +311,7 @@ class APICoverageScreen(Frame):
     def type(self): return 'Test'
 
     def __init__(self, platform):
-        bg = BackgroundStyle(texture_path='particles.jpg', texture_opacity=0.5)
+        bg = BackgroundStyle(texture_path='particles.jpg', texture_style=ImageStyle(opacity=0.5))
         super().__init__(platform, config=FrameConfig(theme='hifi', background=bg))
         
         rows = self.add_rows(ratios=(1, 1, 1), padpc=0.05, config=FrameConfig(padding=20))
@@ -321,7 +321,7 @@ class APICoverageScreen(Frame):
         
         r1 += TextFrame(r1, text="TextFrame\nWrapped & Centred", config=FrameConfig(background=BackgroundStyle(colour='mid'), outline=OutlineStyle(colour='light', width=1, radius=5)), visuals=TextStyle(wrap=True, justify=('centre', 'middle'), colour='alert'))
         r1 += MetaImages(r1, key=MetadataKey.ALBUM, config=FrameConfig(outline=OutlineStyle(colour='foreground', width=2)), visuals=ImageStyle(opacity=0.86, reflection=ReflectionStyle(size=0.4, opacity=0.6)))
-        r1 += MetaData(r1, key=MetadataKey.ARTIST, config=FrameConfig(background=BackgroundStyle(colour='dark', colour_opacity=0.6), outline=OutlineStyle(width=0)), visuals=TextStyle(colour='light', justify=('left', 'top')))
+        r1 += MetaText(r1, key=MetadataKey.ARTIST, config=FrameConfig(background=BackgroundStyle(colour='dark', colour_opacity=0.6), outline=OutlineStyle(width=0)), visuals=TextStyle(colour='light', justify=('left', 'top')))
         r1 += PlayProgressFrame(r1, config=FrameConfig(background=BackgroundStyle(colour='mid', colour_opacity=0.4)))
 
         # --- ROW 2: Audio Visualisers (Bars & Spectrums) ---

@@ -22,7 +22,7 @@ class VUScreen(Frame):
 class VU2Screen(Frame):
 
     def __init__(self, platform):
-        background = BackgroundStyle(texture_path= 'particles.jpg', texture_opacity= 0.7)
+        background = BackgroundStyle(texture_path= 'particles.jpg', texture_style=ImageStyle(opacity= 0.7))
         Frame.__init__(self, platform, config=FrameConfig(background=background))
         self += VU2chHorzFrame(self, visuals=VUBarStyle(barsize_pc=0.7, 
                                                         bar_style=BarStyle(effects=BarEffects(threshold=0.6, scale=1.0, blur=0.9))))
@@ -85,7 +85,7 @@ class IntensityTestScreen(Frame):
         return 'Test'
 
     def __init__(self, platform):
-        super().__init__(platform, config=FrameConfig(theme='hifi', background=BackgroundStyle(texture_path='particles.jpg', texture_opacity= 0.3)))
+        super().__init__(platform, config=FrameConfig(theme='hifi', background=BackgroundStyle(texture_path='particles.jpg', texture_style=ImageStyle(opacity= 0.3))))
         rows = RowFramer(self, padpc=0.3, config=FrameConfig(padding=20))
         r1 = ColFramer(rows, col_ratios=(1, 3))
         r1 += TextFrame(r1, text='Default', config=FrameConfig(align=('right', 'middle')))
@@ -112,7 +112,7 @@ class BarParametersTestScreen(Frame):
 
     def __init__(self, platform):
         
-        super().__init__(platform, config=FrameConfig(theme='hifi', background=BackgroundStyle(texture_path='particles.jpg', texture_opacity= 0.3)))
+        super().__init__(platform, config=FrameConfig(theme='hifi', background=BackgroundStyle(texture_path='particles.jpg', texture_style=ImageStyle(opacity= 0.3))))
         rows = RowFramer(self, row_ratios=(1, 1, 1, 1), config=FrameConfig(padding=20))
         r1 = ColFramer(rows, col_ratios=(1, 3))
         r1 += TextFrame(r1, text='Default', config=FrameConfig(align=('right', 'middle')))

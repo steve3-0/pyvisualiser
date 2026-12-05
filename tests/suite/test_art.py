@@ -69,12 +69,13 @@ class ArtistScreen(Frame):
         return 'Visualiser and metadata'
 
     def __init__(self, platform):
-        s2 = BackgroundStyle(texture_path='artist', texture_style=ImageStyle(opacity=0.8, blur=10.7))
-        Frame.__init__(self, platform, config=FrameConfig(theme='zomp', padding=0, outline=False, background=s2))
+        s2 = BackgroundStyle(texture_path='album', texture_style=ImageStyle(opacity=0.4, blur=10.7))
+        Frame.__init__(self, platform, config=FrameConfig(theme='zomp', background=s2))
         cols = ColFramer(self, padpc=0.1)
 
         visuals = ImageStyle(opacity=1.0)
-        cols += MetaImages(cols, key='album', config=FrameConfig(outline=False, margin=20,background=BackgroundStyle(shadow=ShadowStyle(colour='alert', softness=0.5))), 
+        cols += MetaImages(cols, key='album', config=FrameConfig(outline=False, margin=20,
+                                                                 background=BackgroundStyle(shadow=ShadowStyle(colour='alert', softness=0.5, opacity=0.5, offset=(0.0, 0.0)))), 
                                                                  visuals=visuals)
 
         visuals = ImageStyle(opacity=1.0)
