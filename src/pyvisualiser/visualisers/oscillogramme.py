@@ -190,38 +190,3 @@ class Oscilogramme(Frame):
         self.lines.draw_mod_line(samples, colour=self.oscillograme.colour)
         return True
 
-
-class SamplesFrame(Frame):
-    """
-    Dual-channel flipped time-domain oscillogramme stack.
-    """
-    STYLE_TYPE = OscillogrammeStyle
-    DEFAULT_PRESET = OscillogrammePresets.DEFAULT
-    def __init__(
-        self,
-        parent: Any,
-        config: Optional[FrameConfig] = None,
-        visuals: Optional[OscillogrammeStyle] = None
-    ) -> None:
-        resolved_config, self.oscillograme = self.resolve_frame_envelope(
-            parent=parent,
-            config=config,
-            visuals=visuals,
-        )
-
-        super().__init__(parent, config=resolved_config)
-
-        self.oscillograme_l = replace(
-            self.oscillograme,
-            bar_style=replace(self.oscillograme.bar_style, led_gap=0, colour_mode='horz')
-        )
-        self.oscillograme_r = replace(
-            self.oscillograme,
-            bar_style=replace(self.oscillograme.bar_style, led_gap=0, flip=True, colour_mode='horz')
-        )
-        self.configure()
-
-    def configure(self) -> None:
-        rows = self.add_rows(padpc=0.0, ratios=(1, 1), config=FrameConfig(padding=0, margin=0))
-        rows += OscilogrammeBar(rows, channel=Channel.LEFT, visuals=self.oscillograme_l)
-        rows += OscilogrammeBar(rows, channel=Channel.RIGHT, visuals=self.oscillograme_r)

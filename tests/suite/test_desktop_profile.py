@@ -12,8 +12,9 @@ from pyvisualiser.visualisers.glvisualisers import ShaderFrame
 from pyvisualiser.visualisers.oscillogramme import Oscilogramme
 from pyvisualiser.visualisers.spectrum import SpectrumFrame
 from pyvisualiser.visualisers.vumeters import VUMeter, VUMeterStyle, VUNeedleStyle, VUMeterScale
-from pyvisualiser.visualisers.metadata import MetaDataFrame, MetaImages, MetaText, PlayProgressFrame, TextFrame
+from pyvisualiser.visualisers.metadata import MetaImages, MetaText, PlayProgressFrame, TextFrame
 from pyvisualiser.styles.styles import *
+from pyvisualiser.modules import *
 
 # --- Standardized Widget Aesthetics ---
 WidgetOutline = OutlineStyle(colour='light', width=1, radius=12, opacity=0.4, glow_intensity=0.3, softness=0.6)

@@ -6,6 +6,8 @@ from pyvisualiser.visualisers.vumeters import *
 from pyvisualiser.visualisers.metadata import *
 from pyvisualiser.visualisers.spectrum import *
 from pyvisualiser.visualisers.oscillogramme import *
+
+from pyvisualiser.modules import *
 '\nHybrid Screens - these are top level frames comprising frames of frames at full display size\n'
 
 

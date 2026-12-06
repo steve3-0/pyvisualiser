@@ -71,15 +71,22 @@ from .core.render import RenderContext, RenderTarget, Compositor, RenderPass, Bl
 from .core.frame_config import FrameConfig  # Unified layout, hierarchy, and styling specification for any Frame
 
 # Visualiser Components
-from .visualisers.vumeters import VUBar, VUMeter, VU2chFrame, VU2chHorzFrame, VUFlipFrame, VUMeterImageFrame
-from .visualisers.metadata import MetaDataFrame, MetaText, MetaImages
+from .visualisers.vumeters import VUBar, VUMeter
+from .visualisers.metadata import MetaText, MetaImages
 from .visualisers.playprogress import PlayProgressFrame, CircularProgress
 from .visualisers.text import TextFrame
 from .visualisers.spectrum import SpectrumFrame, Spectrum, Diamondiser, Octaviser
-from .visualisers.oscillogramme import Oscilogramme, OscilogrammeBar, SamplesFrame
+from .visualisers.oscillogramme import Oscilogramme, OscilogrammeBar
 from .visualisers.advanced_frames import EchoWaveFrame, KaleidoscopeFrame, PulseOrbFrame, SpectrumWaveFrame, FreqWaveFrame
 from .visualisers.glvisualisers import ShaderFrame, Kalidoscope, SpectrumMesh
 from .core.glwrapper import GLSLFrame, GLSLRenderPass
+
+
+from .modules.vua_modules import VUMeterImageFrame
+from .modules.vud_modules import VU2chFrame, VU2chHorzFrame, VUFlipFrame
+from .modules.spectrum_modules import *
+from .modules.vua_modules import *
+from .modules.metadata_modules import MetaDataFrame
 
 # Style System
 # Style System & Presets

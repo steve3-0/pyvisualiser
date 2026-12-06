@@ -1,6 +1,6 @@
 from pyvisualiser.core.frame_config import FrameConfig
 '\nTest Screens for Spectrum Analyser Frames\n\n'
-from pyvisualiser.styles.presets import *
+from pyvisualiser.modules import *
 from pyvisualiser.visualisers.spectrum import *
 "\nSpectrum Analyser Frames - variants on\n    1. Full frame - mono\n    2. Horz Split screen\n    3. Horz Split screen - right flipped\n    4. Vert split - L/R\n    5. Full frame, right channel offset\n\n    SpectrumFrame API:\n    # def __init__(self, parent, channel, scale, align=('left','bottom'), right_offset=0, theme='std', flip=False,     #                 led_h=5, led_gap=1, peak_h=1, radius=0, barsize_pc=0.5, barw_min=12, barw_max=20, tip=False, decay=DECAY):\n"
 

@@ -2,7 +2,7 @@
 from pyvisualiser.core.frame_config import FrameConfig
 from pyvisualiser.core.components import Bar
 # from pyvisualiser import *
-from pyvisualiser.styles.presets import *
+from pyvisualiser.modules import *
 from pyvisualiser.visualisers.vumeters import *
 from pyvisualiser.visualisers.metadata import *
 from pyvisualiser.visualisers.spectrum import *

@@ -33,6 +33,7 @@ from suite.test_desktop_profile import (
     StellarPulseScreen,
 )
 from suite.test_presets import *
+from suite.test_modules import *
 from suite.test_hero import (
     H1, H2, H3, H4, H5, H6, H7, H8, H9,
 )
@@ -187,6 +188,20 @@ PRESET_SCREENS = (
     # BarPresetTestScreen,
     )
 
+MODULE_SCREENS = (
+    VUDModuleTestScreen,
+    VUAModuleTestScreen,
+    SpectrumModuleTestScreen,
+    # TextModuleTestScreen,
+    MetaModuleTestScreen,
+    OscModuleTestScreen,
+    # BackgroundModuleTestScreen,
+    # OutlineModuleTestScreen,
+    # ShaderModuleTestScreen,                        
+    # ImageModuleTestScreen,
+    # BarPresetTestScreen,
+    )
+
 TEST_API=(
     BasicScreen1, BasicScreen2, BasicScreen3,BasicScreen4, BasicScreen5, BasicScreen6, BasicScreen7
 )
@@ -336,6 +351,7 @@ ALLSCREENS = tuple(dict.fromkeys(
     + GEO_TEST_SCREENS
     + TEST_VISUALS
     + PRESET_SCREENS
+    + MODULE_SCREENS
 ))
 
 QUICK = (VUScreen,)
@@ -353,6 +369,7 @@ SCREEN_GROUPS = {
     "api" : (TEST_API, "Very simple to test presets"),
     "visuals": (TEST_VISUALS, "Visual tuning, parameters, audio and coverage tests"),
     "presets": (PRESET_SCREENS, "Exercising all vis presets and profiles"),
+    "modules": (MODULE_SCREENS, "Exercising all vis modules"),
     "art": (ART_SCREENS, "Art & image metadata screens"),
     "full": (FULL_SCREENS, "Full display layout screens"),
     "main": (MAIN_SCREENS, "Main production composite screens"),

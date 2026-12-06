@@ -7,7 +7,7 @@ Test file for glsl based visualisers
 import pygame
 
 from pyvisualiser.visualisers.glvisualisers import *
-from pyvisualiser.styles.presets import *
+from pyvisualiser.modules import *
 from pyvisualiser.styles.styles  import *
 from pyvisualiser.core.framecore  import Frame, RowFramer, ColFramer
 # from pyvisualiser.visualisers.metadata import CircularProgress, LinearProgress, MetaDataFrame, PlayProgressFrame, TextFrame, MetaImages, MetaData

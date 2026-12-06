@@ -6,9 +6,12 @@ from pyvisualiser.visualisers.spectrum import *
 from pyvisualiser.visualisers.glvisualisers import *
 from pyvisualiser.visualisers.oscillogramme import *
 from pyvisualiser.styles.base_defs import *
-from pyvisualiser.styles.presets import *
 from pyvisualiser.styles.styles import *
 from pyvisualiser.core.framecore import Frame, RowFramer, ColFramer
+from pyvisualiser.modules import *
+from pyvisualiser.modules.metadata_modules import MetaDataFrame
+
+
 ' Common styles for this profile'
 SimpleOutline = OutlineStyle(colour='mid', width=1, radius=10, opacity=1.0, glow_intensity=0.2, softness=1.0)
 Edge = EdgeLightStyle(enabled=True, intensity=0.7, width=0.2, softness=1.2, audio_reactivity=0.0)

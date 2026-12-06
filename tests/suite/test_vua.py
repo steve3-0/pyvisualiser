@@ -5,12 +5,12 @@ Part of pyvisualiser v2.1.0 (Refactored to pristine dataclass API)
 """
 
 from pyvisualiser.visualisers.vumeters import *
-from pyvisualiser.styles.presets import *
+from pyvisualiser.modules import *
 from pyvisualiser.styles.styles import *
 from pyvisualiser.styles.base_defs import Channel
 from pyvisualiser.core.framecore import Frame, ColFramer, RowFramer
 from pyvisualiser.core.frame_config import FrameConfig
-from pyvisualiser.visualisers.metadata import MetaDataFrame, PlayProgressFrame, TextFrame
+from pyvisualiser.visualisers.metadata import PlayProgressFrame, TextFrame
 from pyvisualiser.presets.vua_presets import *
 from pyvisualiser.presets.background_presets import *
 from pyvisualiser.presets.outline_presets import *

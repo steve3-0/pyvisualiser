@@ -26,11 +26,12 @@ from pyvisualiser.styles.styles import (
     ShadowStyle,
     VUBarStyle,
 )
-from pyvisualiser.visualisers.vumeters import VU2chFrame, VU2chHorzFrame
+# from pyvisualiser.visualisers.vumeters import VU2chFrame, VU2chHorzFrame
 from pyvisualiser.visualisers.metadata import MetaImages, TextFrame
 from pyvisualiser.visualisers.oscillogramme import Oscilogramme
 from pyvisualiser.visualisers.spectrum import *
 from pyvisualiser.presets.background_presets import BackgroundPresets
+from pyvisualiser.modules import *
 
 class F9(Frame):
     """Multi-layer background test: textures, outlines, and semi-transparent panels."""

@@ -17,6 +17,7 @@ from pyvisualiser.styles.styles import (
     VUMeterStyle, VUMeterScale, VUNeedleStyle
 )
 from suite.test_spectrum import *
+from pyvisualiser.modules import *
 
 PI = 3.14159265358979323846
 

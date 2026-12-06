@@ -7,6 +7,8 @@ from pyvisualiser.visualisers.playprogress import *
 from pyvisualiser.visualisers.spectrum import *
 from pyvisualiser.visualisers.oscillogramme import *
 from pyvisualiser.visualisers.metadata import *
+
+from pyvisualiser.modules import *
 """Text Based Frames """
 
 

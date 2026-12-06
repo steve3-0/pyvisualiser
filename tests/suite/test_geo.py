@@ -8,10 +8,12 @@ from pyvisualiser.styles.base_defs import Channel, MetadataKey, HorizontalAlign,
 from pyvisualiser.core.frame_config import FrameConfig
 from pyvisualiser.core.framecore import Frame, ColFramer, RowFramer
 from pyvisualiser.styles.styles import *
-from pyvisualiser.visualisers.vumeters import VU2chFrame, VUBar
-from pyvisualiser.visualisers.metadata import MetaImages, TextFrame, MetaText, MetaDataFrame, ArtFrame
+from pyvisualiser.visualisers.vumeters import VUMeter, VUBar
+from pyvisualiser.visualisers.metadata import MetaImages, TextFrame, MetaText, ArtFrame
 from pyvisualiser.visualisers.spectrum import SpectrumFrame
 from pyvisualiser.visualisers.oscillogramme import OscilogrammeBar
+
+from pyvisualiser.modules import *
 
 
 class MixedLEDScreen(Frame):
