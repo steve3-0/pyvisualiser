@@ -36,7 +36,7 @@ class EmbeddedHiFiProfile(VisualiserProfile):
             clear_color=(0.015, 0.015, 0.02, 1.0),
             active_theme_name="HiFi",   # Resolves via ThemeRegistry.get("MCINTOSH") in colour_palette.py
             defaults={
-                "VUBar": VUDigitalPresets.OLED_MINIMAL_VU,
+                "VUBar": VUDigitalPresets.DEFAULT,
                 "VUMeter": VUAnalogPresets.MCINTOSH_BLUE_VU,
                 "BarFrame": BarPresets.SEGMENTED_LED,
                 "SpectrumFrame": SpectrumPresets.REFLECTIVE_HORIZON,
@@ -65,7 +65,7 @@ class StudioMeterProfile(VisualiserProfile):
             clear_color=(0.04, 0.04, 0.04, 1.0),
             active_theme_name="meter1",  # High-contrast white/red/grey theme
             defaults={
-                "VUBar": VUDigitalPresets.OLED_MINIMAL_VU,
+                "VUBar": VUDigitalPresets.DEFAULT,
                 "VUMeter": VUAnalogPresets.MCINTOSH,
                 "BarVisualiser": BarPresets.SEGMENTED_LED,
                 "SpectrumFrame": SpectrumPresets.REFLECTIVE_HORIZON,

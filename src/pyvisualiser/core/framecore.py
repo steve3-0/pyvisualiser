@@ -898,16 +898,26 @@ class Frame(Geometry):
         # -------------------------------------------------------------
         # 2. Resolve Card Outline (Blacklist Logic + Opt-Out)
         # -------------------------------------------------------------
+        parent_outline = getattr(parent, "outline", None)
+        if parent_outline is None and getattr(parent, "config", None) is not None:
+            parent_outline = getattr(parent.config, "outline", None)
+
         if is_no_profile:
             # Explicit opt-out: Zero outline unless an explicit outline object was provided
-            resolved_outline = config.outline if (config is not None and config.outline is not False and config.outline is not None) else None
+            resolved_outline = (
+                config.outline
+                if (config is not None and config.outline is not False and config.outline is not None)
+                else None
+            )
         elif config is not None and config.outline is not None:
             # Caller passed something: False means NO outline, otherwise respect passed object
             resolved_outline = None if config.outline is False else config.outline
         else:
-            # Blacklist check: ANY visualizer NOT in NON_CARD_TYPES gets the profile outline!
+            # Blacklist check first, then inherit parent outline if set, else fall back to profile
             if cls.__name__ in cls.NON_CARD_TYPES:
                 resolved_outline = None
+            elif parent_outline is not None:
+                resolved_outline = parent_outline
             else:
                 resolved_outline = active_profile.get_default_visuals("Outline")
 
@@ -944,8 +954,7 @@ class Frame(Geometry):
             resolved_config = FrameConfig(theme=inherited_theme, lock_aspect=resolved_aspect)
         else:
             resolved_config = replace(
-                config,
-                theme=inherited_theme,
+                resolved_config,
                 lock_aspect=resolved_aspect,
             )
 

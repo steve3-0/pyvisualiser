@@ -8,6 +8,7 @@ Collating all the classes that hold the styles of how visualisers work enables:
 """
 
 from dataclasses import dataclass, field
+import traceback
 from typing import Optional, Union, Tuple, Dict, Any
 from pyvisualiser.styles.ballistics import BarBallistics, MeterBallistics
 from numpy import pi as PI
@@ -102,7 +103,7 @@ class BackgroundStyle:
     colour: str = 'background'
     colour_opacity: float = 1.0
     texture_path: Optional[str] = None
-    texture_style: Optional[ImageStyle] = None
+    texture_style: ImageStyle = field(default_factory=lambda: ImageStyle(opacity=0.5))
     vignette: Union[VignetteStyle, bool] = False
     noise: Union[NoiseStyle, bool] = False
     ambient_glow: Union[AmbientGlowStyle, bool] = False
@@ -114,13 +115,6 @@ class BackgroundStyle:
     edge_light: Union[EdgeLightStyle, bool] = False
     shader: Union[str, bool] = False
     shadow: Optional[ShadowStyle] = None
-
-    def __post_init__(self):
-        # Backward compatibility: Convert texture_opacity into ImageStyle if image was omitted
-        if self.texture_style is None:
-            op = self.texture_style.opacity if self.texture_style and self.texture_style.opacity is not None else 0.5
-            object.__setattr__(self, 'texture_style', ImageStyle(opacity=float(op)))
-            print(f"BackgroundStyle: Converted texture_opacity {op} into ImageStyle for backward compatibility.")
 
     @property
     def effective_image_style(self) -> ImageStyle:

@@ -5,6 +5,8 @@ Predefined aesthetic specifications for analogue needle meters (VUMeter).
 Strictly uses verified dataclass structures from pyvisualiser.styles.styles.
 """
 
+from pyvisualiser.core.frame_config import FrameConfig
+
 from ..styles.styles import (
     VUMeterStyle,
     VUNeedleStyle,
@@ -138,24 +140,24 @@ class VUAnalogPresets:
         ),
     )
 
+
+
     # 5. Neve Mixing Console (Vintage Broadcast Green-Amber Metering Standard)
     NEVE_CONSOLE_VU = VUMeterStyle(
-        texture_path='emerald-bgr.jpeg',
-        texture_opacity=0.95,
+        pivot=-0.5,
         endstops=(3 * PI / 4, 5 * PI / 4),
-        pivot=-0.6,
-        needle=VUNeedleStyle(
-            colour='foreground',
-            width=3,
-            length=0.72,
-            radius_pc=0.6,
-            tip_glow=True,
-            shadow=True
-        ),
         scale=VUMeterScale(
-            scale_radius=0.82,
-            font_height=0.05
-        ),
+            marks=     {
+            0.1: {'text': '-40', 'width': 2, 'colour': 'dark'},
+            0.3: {'text': '-20', 'width': 2, 'colour': 'dark'},
+            0.5: {'text': '-5',  'width': 2, 'colour': 'dark'},
+            0.65: {'text': '-3', 'width': 2, 'colour': 'dark'},
+            0.72: {'text': '+0', 'width': 3, 'colour': 'alert'},
+            0.8: {'text': '+3',  'width': 4, 'colour': 'alert'},
+            0.9: {'text': '+6',  'width': 4, 'colour': 'alert'}, },
+            arcs=None, 
+            annotate={'text': ' NEVE  '}),
+        needle=VUNeedleStyle(colour='foreground', width=3, length=0.8, radius_pc=1.0),
         show_peak=True,
         smooth=14,
         ballistics=MeterBallistics(

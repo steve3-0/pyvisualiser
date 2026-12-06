@@ -80,24 +80,30 @@ class PresetTestFrame(Frame):
     def type(self): return 'Test'
 
     def __init__(self, parent, config: Optional[FrameConfig] = None, presets=None, visualisercls = None):
-        cfg=FrameConfig(background=BackgroundStyle(texture_path='particles.jpg', texture_style=ImageStyle(opacity=0.3)))
+        cfg=FrameConfig(background=BackgroundStyle(texture_path='particles.jpg', texture_style=ImageStyle(opacity=0.1)))
         super().__init__(parent, config=cfg)
 
         # Assume up to six presets per screen and layout them in a 2x3 or 4-column layout as appropriate.
         # presets is a list of presets
         # visualisercls is the class to instantiate
+
+        num_presets = len(presets)
         
         rows = self.add_rows(padpc=0.1, config=FrameConfig(padding=2))
+        
         colsr1 = rows.add_cols(padpc=0.1, config=FrameConfig(padding=2))
         colsr2 = rows.add_cols(padpc=0.1, config=FrameConfig(padding=2))
 
         preset_counter = 0
         for preset in presets:
-            if preset_counter < 3:
+            if preset_counter < num_presets // 2:
                 colsr1 += visualisercls(colsr1,visuals=preset)
+                # preset_name = getattr(preset, "name", None) or preset_names.get(id(preset), type(preset).__name__)
+
             else:
-                colsr2 += visualisercls(colsr1,visuals=preset)
+                colsr2 += visualisercls(colsr2,visuals=preset)
             preset_counter += 1
+        print(f"Added {preset_counter} presets for: {type(preset).__name__ }")
 
 
 class VUDPresetTestScreen(PresetTestFrame):

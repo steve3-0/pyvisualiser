@@ -7,19 +7,20 @@ Mar 2026 Baloothebear4. v1.0
 
 '''
 
+from pyvisualiser.styles.base_defs import Channel
+import pygame.image
 from    pyvisualiser.core.framecore  import Frame, get_asset_path, Smoother, RowFramer, ColFramer
 from    pyvisualiser.core.components import Text, Line, Image, Bar
 from pyvisualiser.styles.snapshots import AudioSnapshot
 from    pyvisualiser.core.frame_config import FrameConfig, Centred, PI
-from pyvisualiser.styles.base_defs import Channel
+
 
 from    pyvisualiser.styles.styles   import *
-# from    pyvisualiser.styles.profiles import ProfileManager
 from    pyvisualiser.styles.ballistics import MeterBallistics
 from    pyvisualiser.visualisers.metadata   import TextFrame
 from pyvisualiser.presets.vua_presets import *
 from pyvisualiser.presets.vud_presets import *
-import pygame
+
 
 class VU:
     """Calculates instantaneous audio level, smoothed ballistics, and floating peaks."""
