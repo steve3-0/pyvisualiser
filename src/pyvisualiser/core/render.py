@@ -812,9 +812,9 @@ class Compositor:
 
     def render_frame(self):
         # 1. Update Profile Controls
-        from pyvisualiser.styles.profiles import ProfileManager
-        controller = ProfileManager.get_controller()
-        controller.apply_profile(self)
+        # from pyvisualiser.styles.profiles import ProfileManager
+        # controller = ProfileManager.get_controller()
+        # controller.apply_profile(self)
 
         controls = getattr(self, 'active_controls', None)
         vig = controls.vignette if controls else 0.0

@@ -18,7 +18,7 @@ from typing import Optional
 from pyvisualiser.core.framecore  import Frame, Smoother, RowFramer, ColFramer
 from pyvisualiser.core.frame_config import FrameConfig, PI, Centred
 from pyvisualiser.core.components import Bar, Text, Line, Box, Image, ArcsOctaves, BarStyle, SpectrumStyle
-from pyvisualiser.styles.profiles import ProfileManager
+# from pyvisualiser.styles.profiles import ProfileManager
 from pyvisualiser.styles.ballistics import MeterBallistics, BarBallistics
 from pyvisualiser.styles.snapshots import AudioSnapshot
 from pyvisualiser.styles.base_defs import Channel, Orientation
@@ -143,6 +143,9 @@ class Spectrum:
 
 class SpectrumFrame(Frame, Spectrum):
 
+    STYLE_TYPE = SpectrumStyle
+    DEFAULT_PRESET = SpectrumPresets.DEFAULT
+
     def __init__(
         self,
         parent,
@@ -150,16 +153,14 @@ class SpectrumFrame(Frame, Spectrum):
         config: Optional[FrameConfig] = None,
         visuals: Optional[SpectrumStyle] = None,
     ) -> None:
-        resolved_config, resolved_visuals = self.resolve_frame_envelope(
+        resolved_config, self.spectrum_style = self.resolve_frame_envelope(
             parent=parent,
             config=config,
-            visuals=visuals,
-            default_preset=SpectrumPresets.DEFAULT,
+            visuals=visuals
         )
 
         super().__init__(parent=parent, config=resolved_config)
         self.channel = channel
-        self.spectrum_style: SpectrumStyle = resolved_visuals
         self.configure()
 
     def configure(self):
@@ -207,6 +208,10 @@ class SpectrumFrame(Frame, Spectrum):
 """ A visualiser based on a circle display of spectrum lines """
 class Diamondiser(Frame, Spectrum):
     """Circular radial spectrum analyzer."""
+
+    STYLE_TYPE = SpectrumStyle
+    DEFAULT_PRESET = SpectrumPresets.DEFAULT
+
     def __init__(
         self,
         parent,
@@ -215,16 +220,14 @@ class Diamondiser(Frame, Spectrum):
         visuals: Optional[SpectrumStyle] = None
     ):
 
-        resolved_config, resolved_visuals = self.resolve_frame_envelope(
+        resolved_config, self.spectrum_style = self.resolve_frame_envelope(
             parent=parent,
             config=config,
             visuals=visuals,
-            default_preset=SpectrumPresets.DEFAULT,
         )
 
         super().__init__(parent=parent, config=resolved_config)
         self.channel = channel
-        self.spectrum_style: SpectrumStyle = resolved_visuals
 
         self.configure()
 
@@ -268,6 +271,8 @@ class Diamondiser(Frame, Spectrum):
 
 class Octaviser(Frame, Spectrum):
     """Concentric radial octave arcs."""
+    STYLE_TYPE = SpectrumStyle
+    DEFAULT_PRESET = SpectrumPresets.DEFAULT
     def __init__(
         self,
         parent,
@@ -276,18 +281,14 @@ class Octaviser(Frame, Spectrum):
         visuals: Optional[SpectrumStyle] = None
     ):
 
-        resolved_config, resolved_visuals = self.resolve_frame_envelope(
+        resolved_config, self.spectrum_style = self.resolve_frame_envelope(
             parent=parent,
             config=config,
             visuals=visuals,
-            default_preset=SpectrumPresets.DEFAULT,
         )
         self.channel = Channel.from_str(str(channel))
-        
-        self.spectrum_style = resolved_visuals
-        self.ballistics = self.spectrum_style.ballistics
 
-        resolved_config = config if config is not None else FrameConfig(align=('left', 'bottom'))
+        self.ballistics = self.spectrum_style.ballistics
         super().__init__(parent, config=resolved_config)
 
         self.configure()

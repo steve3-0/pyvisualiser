@@ -28,6 +28,9 @@ from pyvisualiser.presets.text_presets import TextPresets
 # -----------------------------------------------------------------------------
 
 class MetaText(TextFrame):
+    STYLE_TYPE = TextStyle
+    DEFAULT_PRESET = TextPresets.DEFAULT
+
     """Single-line metadata text readout (Track, Album, Artist)."""
     def __init__(
         self,
@@ -39,8 +42,7 @@ class MetaText(TextFrame):
         resolved_config, resolved_visuals = self.resolve_frame_envelope(
             parent=parent,
             config=config,
-            visuals=visuals,
-            default_preset=TextPresets.DEFAULT,
+            visuals=visuals
         )
 
         self.metadata_key = key if isinstance(key, MetadataKey) else MetadataKey(str(key).lower())
@@ -63,6 +65,10 @@ class MetaText(TextFrame):
 
 
 class MetaDataFrame(Frame):
+
+    STYLE_TYPE = TextStyle
+    DEFAULT_PRESET = TextPresets.DEFAULT
+
     """
     Structured multi-row container displaying Track Title, Album, Artist,
     and a PlayProgress bar in a clean vertical hierarchy.
@@ -73,13 +79,12 @@ class MetaDataFrame(Frame):
         visuals: Optional[TextStyle] = None, 
         config: Optional[FrameConfig] = None
     ) -> None:
-        resolved_config, resolved_visuals = self.resolve_frame_envelope(
+        resolved_config, self.visuals = self.resolve_frame_envelope(
             parent=parent,
             config=config,
-            visuals=visuals,
-            default_preset=TextPresets.DEFAULT,
+            visuals=visuals
         )
-        self.visuals = resolved_visuals if resolved_visuals is not None else TextStyle()
+
         super().__init__(parent=parent, config=resolved_config)
         self.configure()
 
@@ -100,6 +105,10 @@ class MetaDataFrame(Frame):
 # In src/pyvisualiser/visualisers/metadata.py
 
 class ArtFrame(Frame):
+
+    STYLE_TYPE = ImageStyle
+    DEFAULT_PRESET = ImagePresets.DEFAULT
+
     """
     Container for rendering album art or artist photography
     with optional floor reflections, blur, and margin insets.
@@ -115,14 +124,13 @@ class ArtFrame(Frame):
             parent=parent,
             config=config,
             visuals=visuals,
-            default_preset=getattr(ImagePresets, 'DEFAULT', ImageStyle()),
         )
         self.update_fn = update_fn
 
         # If ImageStyle defines a margin and config didn't set padding/margin, adopt it:
-        style_margin = getattr(self.image_style, 'margin', 0) or 0
-        if style_margin > 0 and resolved_config.padding is None and resolved_config.margin is None:
-            resolved_config = replace(resolved_config, margin=style_margin)
+        # style_margin = getattr(self.image_style, 'margin', 0) or 0
+        # if style_margin > 0 and resolved_config.padding is None and resolved_config.margin is None:
+        #     resolved_config = replace(resolved_config, margin=style_margin)
 
         super().__init__(parent, config=resolved_config)
         self.configure()
@@ -153,6 +161,10 @@ class ArtFrame(Frame):
 
 
 class MetaImages(ArtFrame):
+
+    STYLE_TYPE = ImageStyle
+    DEFAULT_PRESET = ImagePresets.DEFAULT
+
     """
     Top-level album art / artist photography card.
     Encapsulates aspect ratio handling (square for album, rectangular for artist)
@@ -165,21 +177,24 @@ class MetaImages(ArtFrame):
         config: Optional[FrameConfig] = None,
         visuals: Optional[ImageStyle] = None
     ):
-        resolved_config, resolved_visuals = self.resolve_frame_envelope(
-            parent=parent,
-            config=config,
-            visuals=visuals,
-            default_preset=getattr(ImagePresets, 'DEFAULT', ImageStyle()),
-        )
-
-        # super().__init__(parent=parent, config=FrameConfig(outline=False))
 
         art_key = str(key).lower()
         attr_name = f"{'album' if 'album' in art_key else 'artist'}_art"
         aspect = SQUARE if 'album' in art_key else None
 
-        self.image_style = resolved_visuals if resolved_visuals is not None else ImageStyle()
-        art_config = replace(resolved_config, lock_aspect=aspect)
+        art_config, self.image_style = self.resolve_frame_envelope(
+            parent=parent,
+            config=config,
+            visuals=visuals,
+            patch_config=FrameConfig(lock_aspect=aspect)
+        )
+
+        # super().__init__(parent=parent, config=FrameConfig(outline=False))
+
+
+
+        # self.image_style = resolved_visuals if resolved_visuals is not None else ImageStyle()
+        # art_config = replace(resolved_config, lock_aspect=aspect)
 
         def _art_resolver(media=None, audio=None):
             if media is not None and hasattr(media, attr_name):

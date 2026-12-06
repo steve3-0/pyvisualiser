@@ -106,20 +106,20 @@ from .styles.styles import (
     NoiseStyle,
     OscillogrammeStyle,
 )
-from .styles.presets import (
-    EmbeddedHiFiProfile,
-    DesktopWidgetProfile,
-    LUXURY_PROFILE,
-    NEON_PROFILE,
-    MINIMAL_PROFILE,
-    NeonGlow,
-    StrongEffect,
-    DreamEffect,
-    BackgroundDefault,
-    PaletteDefault,
-    OutlineDefault,
-)
-from .styles.profiles import ProfileManager, ProfileControls, ProfileController
+# from .styles.presets import (
+#     EmbeddedHiFiProfile,
+#     DesktopWidgetProfile,
+#     LUXURY_PROFILE,
+#     NEON_PROFILE,
+#     MINIMAL_PROFILE,
+#     NeonGlow,
+#     StrongEffect,
+#     DreamEffect,
+#     BackgroundDefault,
+#     PaletteDefault,
+#     OutlineDefault,
+# )
+from .core.profile import ProfileManager
 from .styles.ballistics import MeterBallistics, BarBallistics
 
 

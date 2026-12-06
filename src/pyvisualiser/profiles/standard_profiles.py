@@ -135,7 +135,7 @@ class DesktopWidgetProfile(VisualiserProfile):
                 "OscillogrammeFrame" : OscillogrammePresets.SMOOTH_TRACE,
                 "ShaderFrame": ShaderPresets.MILKDROP,
                 "TextFrame" : TextPresets.HEADER_LARGE,
-                "OutlineFrame" : OutlinePresets.SUBTLE_GLOW,
+                "OutlineFrame" : OutlinePresets.GLASS_CARD,
                 "Diamondiser" : SpectrumPresets.REFLECTIVE_HORIZON,
 
             },
@@ -154,7 +154,7 @@ class HeadlessTestProfile(VisualiserProfile):
             active_theme_name="Tea",
             defaults={
                 "VUBar": VUDigitalPresets.OLED_MINIMAL_VU,
-                "VUMeter": VUAnalogPresets.MCINTOSH,
+                "VUMeter": VUAnalogPresets.NEVE_CONSOLE_VU,
                 "BarFrame": BarPresets.SEGMENTED_LED,
                 "SpectrumFrame": SpectrumPresets.REFLECTIVE_HORIZON,
                 "BackgroundFrame" : BackgroundPresets.VAPOR_CLOUD,
@@ -163,7 +163,7 @@ class HeadlessTestProfile(VisualiserProfile):
                 "OscillogrammeFrame" : OscillogrammePresets.SMOOTH_TRACE,
                 "ShaderFrame": ShaderPresets.MILKDROP,
                 "TextFrame" : TextPresets.HEADER_LARGE,
-                "OutlineFrame" : OutlinePresets.SUBTLE_GLOW,
+                "OutlineFrame" : OutlinePresets.SHARP_BOX,
                 "Diamondiser" : SpectrumPresets.REFLECTIVE_HORIZON,
             },
         )

@@ -106,67 +106,49 @@ class VisualiserProfile:
         self.defaults[key] = preset_or_visuals
 
 
-# In src/pyvisualiser/core/profile.py (inside VisualiserProfile)
-
     def get_default_visuals(self, component: Union[Type, str, Any]) -> Optional[Any]:
-        """Resolves visualizer and surface defaults from the profile defaults dictionary.
-
-        Supports:
-        - Exact class object (e.g. defaults[VUMeter])
-        - Exact class name string (e.g. defaults['VUMeter'])
-        - Bidirectional 'Frame' suffix matching:
-            query 'Background' -> matches 'BackgroundFrame'
-            query 'BackgroundFrame' -> matches 'Background'
-        - Case-insensitive & whitespace-stripped lookups
-        """
         if not self.defaults:
             return None
 
-        # 1. Direct object lookup if component is already in dictionary
-        if not isinstance(component, str) and component in self.defaults:
+        # 1. Exact object / class / string lookup
+        if component in self.defaults:
             return self.defaults[component]
 
-        # Extract string name from Class, Instance, or String
-        if isinstance(component, str):
-            query = component.strip()
-        elif hasattr(component, "__name__"):
-            query = component.__name__.strip()
-        elif hasattr(component, "__class__"):
-            query = component.__class__.__name__.strip()
-        else:
-            query = str(component).strip()
+        name = component if isinstance(component, str) else getattr(component, "__name__", str(component))
+        if name in self.defaults:
+            return self.defaults[name]
 
-        # 2. Exact match in defaults (e.g. "VUMeter", "VUBar", "Diamondiser")
-        if query in self.defaults:
-            return self.defaults[query]
+        # 2. Bidirectional "Frame" suffix check
+        # Handles "Outline" -> "OutlineFrame", "Background" -> "BackgroundFrame"
+        if f"{name}Frame" in self.defaults:
+            return self.defaults[f"{name}Frame"]
+        if name.endswith("Frame") and name[:-5] in self.defaults:
+            return self.defaults[name[:-5]]
 
-        # 3. Bidirectional "Frame" suffix check
-        # Case A: Query is "Background" -> check "BackgroundFrame"
-        query_with_frame = f"{query}Frame"
-        if query_with_frame in self.defaults:
-            return self.defaults[query_with_frame]
+        # 3. Base Style lookup via STYLE_TYPE contract
+        style_type = getattr(component, "STYLE_TYPE", None)
+        if style_type is not None:
+            if style_type in self.defaults:
+                return self.defaults[style_type]
+            if style_type.__name__ in self.defaults:
+                return self.defaults[style_type.__name__]
 
-        # Case B: Query is "BackgroundFrame" -> check "Background"
-        if query.endswith("Frame"):
-            query_without_frame = query[:-5]
-            if query_without_frame in self.defaults:
-                return self.defaults[query_without_frame]
+        # 4. Semantic role aliases for Outline and Background
+        if name.lower() in ("outline", "outlineframe"):
+            for alt in ("Outline", "OutlineFrame", "OutlineStyle"):
+                if alt in self.defaults:
+                    return self.defaults[alt]
 
-        # 4. Normalized Case-Insensitive Search
-        # Pre-normalize dictionary keys
-        q_lower = query.lower()
-        q_lower_with_frame = f"{q_lower}frame"
-        q_lower_without_frame = q_lower[:-5] if q_lower.endswith("frame") else q_lower
+        if name.lower() in ("background", "backgroundframe"):
+            for alt in ("Background", "BackgroundFrame", "BackgroundStyle"):
+                if alt in self.defaults:
+                    return self.defaults[alt]
 
+        # 5. Case-insensitive search
+        q_lower = name.strip().lower()
         for k, v in self.defaults.items():
             k_name = k if isinstance(k, str) else getattr(k, "__name__", str(k))
-            k_clean = k_name.strip().lower()
-
-            if k_clean == q_lower:
-                return v
-            if k_clean == q_lower_with_frame:
-                return v
-            if k_clean == q_lower_without_frame:
+            if k_name.strip().lower() == q_lower:
                 return v
 
         return None

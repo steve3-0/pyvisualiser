@@ -5,11 +5,19 @@ Tests instantiation and layout of advanced 3D frames, glow passes, and tuning sc
 Part of pyvisualiser v2.1.0 (Refactored to pristine dataclass API)
 """
 
-from pyvisualiser import *
+# from pyvisualiser import *
 from pyvisualiser.styles.base_defs import Channel, MetadataKey, HorizontalAlign, VerticalAlign
+from pyvisualiser.core.framecore import Frame
 from pyvisualiser.core.frame_config import FrameConfig
 from pyvisualiser.core.backgrounds import BackgroundBase
-from pyvisualiser.styles.presets import NeonGlow
+from pyvisualiser.visualisers.text import TextFrame
+from pyvisualiser.visualisers.advanced_frames import *
+from pyvisualiser.visualisers.metadata import *
+from pyvisualiser.visualisers.vumeters import *
+from pyvisualiser.visualisers.spectrum import *
+from pyvisualiser.visualisers.oscillogramme import *
+from pyvisualiser.core.components import *
+# from pyvisualiser.styles.presets import NeonGlow
 from pyvisualiser.styles.styles import (
     BackgroundStyle, OutlineStyle, TextStyle, ImageStyle, PI,
     BarStyle, SpectrumStyle, BarEffects, VUMeterStyle, VUBarStyle,

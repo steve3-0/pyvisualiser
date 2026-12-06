@@ -4,7 +4,7 @@ Kaleidoscope Visualiser Frame
 from pyvisualiser.core.glwrapper import GLSLFrame
 from pyvisualiser.core.frame_config import FrameConfig
 from pyvisualiser.styles.styles import ShaderStyle
-from pyvisualiser.styles.profiles import ProfileManager
+# from pyvisualiser.styles.profiles import ProfileManager
 from typing import Optional
 import numpy as np
 import moderngl

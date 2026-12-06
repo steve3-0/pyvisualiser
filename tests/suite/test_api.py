@@ -11,7 +11,7 @@ Part of pyvisualiser v2.1.0 (Refactored to pristine dataclass API)
 
 from typing import Optional, Union, Tuple, Dict, Any
 
-from pyvisualiser.styles.presets import NeonGlow
+# from pyvisualiser.styles.presets import NeonGlow
 from pyvisualiser.styles.styles import *
 
 from pyvisualiser.visualisers.vumeters import VUBar, VUMeter
@@ -95,7 +95,7 @@ class BasicScreen1(Frame):
         
         colsr1 = self.add_cols(padpc=0.1, ratios=(1,1,1), config=FrameConfig(padding=0))
         colsr1 += VUMeter(colsr1, channel=Channel.LEFT)
-        colsr1 += MetaDataFrame(colsr1)
+        colsr1 += MetaDataFrame(colsr1,config=FrameConfig(outline=False))
         colsr1 += VUMeter(colsr1, channel=Channel.RIGHT)
 
         # rows += PlayProgressFrame(rows)

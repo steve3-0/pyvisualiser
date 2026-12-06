@@ -35,6 +35,10 @@ from pyvisualiser.presets.text_presets import TextPresets
 
 """ Text based frames for displaying metadata such as track title, album, artist, and play progress."""
 class TextFrame(Frame):
+
+    STYLE_TYPE = TextStyle
+    DEFAULT_PRESET = TextPresets.DEFAULT
+
     def __init__(
         self,
         parent,
@@ -47,7 +51,6 @@ class TextFrame(Frame):
             parent=parent,
             config=config,
             visuals=visuals,
-            default_preset=TextPresets.DEFAULT,
         )
 
         self.style: TextStyle = resolved_visuals        

@@ -25,10 +25,26 @@ from   pathlib import Path
 import os
 
 from pyvisualiser.styles.colour_palette import COLOUR_THEMES, purple, ThemeRegistry
-from pyvisualiser.styles.presets import BackgroundDefault, PaletteDefault, OutlineDefault
+# from pyvisualiser.styles.presets import BackgroundDefault, PaletteDefault, OutlineDefault
 from pyvisualiser.core.profile import ProfileManager
 from pyvisualiser.core.frame_config import FrameConfig, Centred, FullScale, PI, NOPROFILE
-from dataclasses import replace
+from dataclasses import fields, replace, is_dataclass
+
+def merge_dataclass(base: Any, patch: Any) -> Any:
+    """Non-destructively merges non-None fields from patch over base."""
+    if base is None:
+        return patch
+    if patch is None or not is_dataclass(patch):
+        return base
+
+    overrides = {}
+    for f in fields(patch):
+        val = getattr(patch, f.name)
+        # Only override if patch explicitly specified a value
+        if val is not None:
+            overrides[f.name] = val
+
+    return replace(base, **overrides) if overrides else base
 
 """
 Geometry is a fundemental class that manages the coordinate system of a frame, and provides methods to convert between relative and absolute coordinates, as well as alignment and scaling.
@@ -851,17 +867,18 @@ class Frame(Geometry):
             # Recalculate against parent's current canvas bounds
             self.update_geometry(parent.canvas_coords())
 
-    # Static blacklist: Only these primitive/structural/compound frames
-    # are excluded from receiving the profile's default card bezel.
+
+    """
+    Resolve the effective FrameConfig and visuals for a frame, given its parent, optional config, and optional visuals. This method implements the profile inheritance and blacklist logic.
+    """
+
+
+    # Non-instrument primitives that never get automatic card bezels
     NON_CARD_TYPES = {
-        "TextFrame",
-        "MetaText",
-        "MetaDataFrame",
-        "PlayProgressFrame",
-        "TimecodeFrame",
-        "ColFramer",
-        "RowFramer",
+        "TextFrame", "MetaText",
+        "TimecodeFrame", "ColFramer", "RowFramer",
     }
+    STYLE_TYPE = None  # Base class default
 
     @classmethod
     def resolve_frame_envelope(
@@ -869,110 +886,79 @@ class Frame(Geometry):
         parent: Optional[Any],
         config: Optional[FrameConfig] = None,
         visuals: Optional[Any] = None,
-        default_preset: Optional[Any] = None,
+        *,
+        patch_config: Optional[FrameConfig] = None,
+        patch_visuals: Optional[Any] = None,
+        # default_preset=None,  DEPRECATED
     ) -> Tuple[FrameConfig, Any]:
 
-
+        def _first_valid(*candidates):
+            """Returns the first non-None, non-False candidate value."""
+            for c in candidates:
+                if c is not None and c is not False:
+                    return c
+            return None
+        """
+        Declarative, state-machine-driven envelope resolution.
+        Precedence: Caller Overrides > Component Patches > Parent Context > Profile Defaults
+        """
         active_profile = ProfileManager.get_active()
-
-        # -------------------------------------------------------------
-        # 0. Check for Explicit Profile Opt-Out (NOPROFILE)
-        # -------------------------------------------------------------
         is_no_profile = (config is NOPROFILE) or (config is not None and getattr(config, "no_profile", False))
 
         # -------------------------------------------------------------
-        # 1. Resolve Theme
+        # 1. THEME PIPELINE
+        # Caller -> Patch -> Parent Frame -> Profile Active -> 'std'
         # -------------------------------------------------------------
-        inherited_theme = config.theme if config and config.theme else None
-        if inherited_theme is None:
-            parent_theme = getattr(parent, "theme", None)
-            if parent_theme is None and hasattr(parent, "config") and parent.config:
-                parent_theme = getattr(parent.config, "theme", None)
-
-            if is_no_profile:
-                # When profile is off, inherit parent's theme if present, else fallback to standard
-                inherited_theme = parent_theme if parent_theme is not None else "std"
-            else:
-                inherited_theme = parent_theme if parent_theme is not None else active_profile.theme.name
+        resolved_theme = _first_valid(
+            getattr(config, "theme", None),
+            getattr(patch_config, "theme", None),
+            getattr(parent, "theme", None),
+            getattr(getattr(parent, "config", None), "theme", None),
+            None if is_no_profile else active_profile.theme.name,
+            "std",
+        )
 
         # -------------------------------------------------------------
-        # 2. Resolve Card Outline (Blacklist Logic + Opt-Out)
+        # 2. OUTLINE PIPELINE
+        # Check explicit False/disable first, then search providers
         # -------------------------------------------------------------
-        parent_outline = getattr(parent, "outline", None)
-        if parent_outline is None and getattr(parent, "config", None) is not None:
-            parent_outline = getattr(parent.config, "outline", None)
-
-        if is_no_profile:
-            # Explicit opt-out: Zero outline unless an explicit outline object was provided
-            resolved_outline = (
-                config.outline
-                if (config is not None and config.outline is not False and config.outline is not None)
-                else None
-            )
-        elif config is not None and config.outline is not None:
-            # Caller passed something: False means NO outline, otherwise respect passed object
-            resolved_outline = None if config.outline is False else config.outline
+        if is_no_profile or (config and config.outline is False) or (patch_config and patch_config.outline is False):
+            resolved_outline = None
         else:
-            # Blacklist check first, then inherit parent outline if set, else fall back to profile
-            if cls.__name__ in cls.NON_CARD_TYPES:
-                resolved_outline = None
-            elif parent_outline is not None:
-                resolved_outline = parent_outline
-            else:
-                resolved_outline = active_profile.get_default_visuals("Outline")
-
-        # Construct immutable FrameConfig
-        if config is None or config is NOPROFILE:
-            resolved_config = FrameConfig(theme=inherited_theme, outline=resolved_outline)
-        else:
-            resolved_config = replace(
-                config,
-                theme=inherited_theme,
-                outline=resolved_outline,
+            resolved_outline = _first_valid(
+                getattr(config, "outline", None),
+                getattr(patch_config, "outline", None),
+                None if cls.__name__ in cls.NON_CARD_TYPES else active_profile.get_default_visuals("Outline"),
             )
 
         # -------------------------------------------------------------
-        # X. Resolve Aspect Ratio (Tri-state: float, True, False, None)
+        # 3. CONFIG MERGE (Non-destructive)
+        # Base (Theme/Outline) < Component Patch < Caller Config
         # -------------------------------------------------------------
-        raw_lock = config.lock_aspect if config is not None else None
+        resolved_config = FrameConfig(theme=resolved_theme, outline=resolved_outline)
+        if patch_config:
+            resolved_config = merge_dataclass(resolved_config, patch_config)
+        if config and config is not NOPROFILE:
+            resolved_config = merge_dataclass(resolved_config, config)
+
+        # -------------------------------------------------------------
+        # 4. VISUALS PIPELINE
+        # Caller -> Profile Default (Class or STYLE_TYPE) -> Class Preset
+        # -------------------------------------------------------------
+        base_visuals = _first_valid(
+            visuals,
+            None if is_no_profile else active_profile.get_default_visuals(cls),
+            getattr(cls, "DEFAULT_PRESET", None),
+        )
+
+        # Only raise if the component explicitly declares it expects a style
+        # (i.e. has a STYLE_TYPE or DEFAULT_PRESET) and resolution failed completely:
+        expects_visuals = (getattr(cls, "STYLE_TYPE", None) is not None) or (getattr(cls, "DEFAULT_PRESET", None) is not None)
         
-        if raw_lock is True:
-            # Automatic evaluation: check class attribute or style
-            resolved_aspect = getattr(cls, 'INTRINSIC_ASPECT_RATIO', 1.0)
-            # print(f"****Frame.resolve_frame_envelope> {cls.__name__} INTRINSIC_ASPECT_RATIO={resolved_aspect}")
-            if hasattr(visuals, 'aspect_ratio') and visuals.aspect_ratio:
-                resolved_aspect = visuals.aspect_ratio
-        elif isinstance(raw_lock, (int, float)) and raw_lock > 0.0:
-            resolved_aspect = float(raw_lock)
-        elif config is not None and getattr(config, 'square', False):
-            resolved_aspect = 1.0
-        else:
-            resolved_aspect = None  # Fluid stretch
+        if base_visuals is None and expects_visuals:
+            raise ValueError(f"No visuals or default preset could be resolved for {cls.__name__}")
 
-        # Inject resolved aspect into the final FrameConfig
-        if config is None:
-            resolved_config = FrameConfig(theme=inherited_theme, lock_aspect=resolved_aspect)
-        else:
-            resolved_config = replace(
-                resolved_config,
-                lock_aspect=resolved_aspect,
-            )
-
-        # -------------------------------------------------------------
-        # 3. Resolve Visuals / Preset
-        # -------------------------------------------------------------
-        resolved_visuals = visuals
-
-        if resolved_visuals is None:
-            # If NOPROFILE is set, do not query profile defaults; fall straight through to default_preset!
-            if not is_no_profile:
-                resolved_visuals = active_profile.get_default_visuals(cls)
-
-        if resolved_visuals is None:
-            resolved_visuals = default_preset
-
-        if resolved_visuals is None:
-            raise ValueError(f"No visuals or preset could be resolved for {cls.__name__}")
+        resolved_visuals = merge_dataclass(base_visuals, patch_visuals) if (patch_visuals and base_visuals) else base_visuals
 
         return resolved_config, resolved_visuals
 

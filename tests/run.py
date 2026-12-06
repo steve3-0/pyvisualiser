@@ -161,7 +161,7 @@ from suite.test_osc import (
 )
 
 from pyvisualiser import ScreenController
-from pyvisualiser.styles.profiles import ProfileManager
+from pyvisualiser.core.profile import ProfileManager
 from pyvisualiser.profiles.standard_profiles import EmbeddedHiFiProfile, DesktopWidgetProfile, HeadlessTestProfile
 
 warnings.filterwarnings("ignore", category=UserWarning, module="pygame.pkgdata")
@@ -417,17 +417,17 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     # Apply selected profile
-    if args.profile == "d":
-        ProfileManager.set_profile(DesktopWidgetProfile)
-        print("[*] Active Profile: Desktop Widget Profile")
-    elif args.profile == "e":
-        ProfileManager.set_profile(EmbeddedHiFiProfile)
-        print("[*] Active Profile: Embedded HiFi Profile")
+    # if args.profile == "d":
+    #     ProfileManager.set_active(DesktopWidgetProfile)
+    #     print("[*] Active Profile: Desktop Widget Profile")
+    # elif args.profile == "e":
+    #     ProfileManager.set_active(EmbeddedHiFiProfile)
+    #     print("[*] Active Profile: Embedded HiFi Profile")
 
-    else:
-        ProfileManager.register(EmbeddedHiFiProfile(), set_active=True)
-        ProfileManager.register(DesktopWidgetProfile(), set_active=False)
-        ProfileManager.register(HeadlessTestProfile(), set_active=False)
+    # else:
+    ProfileManager.register(EmbeddedHiFiProfile(), set_active=True)
+    ProfileManager.register(DesktopWidgetProfile(), set_active=False)
+    ProfileManager.register(HeadlessTestProfile(), set_active=False)
 
     selected_screens = []
     group_matched = False

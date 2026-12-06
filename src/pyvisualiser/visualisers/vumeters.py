@@ -87,6 +87,9 @@ Analogue VU Meter frames
 """
 class VUMeter(Frame):
 
+    STYLE_TYPE = VUMeterStyle
+    DEFAULT_PRESET = VUAnalogPresets.DEFAULT
+
     def __init__(
         self,
         parent: Any,
@@ -94,30 +97,34 @@ class VUMeter(Frame):
         config: Optional[FrameConfig] = None,
         visuals: Optional[VUMeterStyle] = None,
     ) -> None:
-        resolved_config, resolved_visuals = self.resolve_frame_envelope(
+
+        resolved_config, self.style = self.resolve_frame_envelope(
             parent=parent,
             config=config,
-            visuals=visuals,
-            default_preset=VUAnalogPresets.DEFAULT,
+            visuals=visuals
         )
-        self.channel = channel
-        self.style: VUMeterStyle = resolved_visuals
-        self.ballistics = self.style.ballistics
 
-        if self.style.texture_path is not None:
+        if self.style is not None and self.style.texture_path is not None:
             self.path = get_asset_path('VU Images', self.style.texture_path)
+            # print(self.path)
             
             # 1. Evaluate native aspect ratio directly from the image file header/surface
             # without creating a component wrapper or leaking GPU textures!
-            if resolved_config.lock_aspect is None or resolved_config.lock_aspect is False:
-                try:
-                    surf = pygame.image.load(self.path)
-                    w, h = surf.get_size()
-                    if h > 0:
-                        aspect = float(w) / float(h)
-                        resolved_config = replace(resolved_config, lock_aspect=aspect)
-                except Exception as e:
-                    print(f"VUMeter> Warning: Could not read aspect ratio for '{self.path}': {e}")
+            # if config is None or config.lock_aspect is False:
+            try:
+                surf = pygame.image.load(self.path)
+                w, h = surf.get_size()
+                if h > 0:
+                    aspect = float(w) / float(h)
+                resolved_config = replace(resolved_config, lock_aspect=aspect)
+            except Exception as e:
+                print(f"VUMeter> Warning: Could not read aspect ratio for '{self.path}': {e}")
+        
+
+        self.channel = channel
+        self.ballistics = self.style.ballistics
+
+
 
         super().__init__(parent=parent, config=resolved_config)
 
@@ -131,6 +138,7 @@ class VUMeter(Frame):
         self.anglescale(radius, self.style.endstops, self.style.pivot)
 
         if self.style.texture_path is not None:
+            self.path = get_asset_path('VU Images', self.style.texture_path)
             self.bgdimage = Image(self, path=self.path, opacity=int(self.style.texture_opacity))
 
         else:
@@ -336,6 +344,10 @@ class VUMeter(Frame):
 """ Digital Bar VU"""
 
 class VUBar(Frame):
+
+    STYLE_TYPE = VUBarStyle
+    DEFAULT_PRESET = VUDigitalPresets.DEFAULT
+    
     """Bar Peak / Level Meter Frame."""
     def __init__(
         self,
@@ -344,17 +356,14 @@ class VUBar(Frame):
         config: Optional[FrameConfig] = None,
         visuals: Optional[VUBarStyle] = None,
     ) -> None:
-        resolved_config, resolved_visuals = self.resolve_frame_envelope(
+        resolved_config, self.vubar_style = self.resolve_frame_envelope(
             parent=parent,
             config=config,
             visuals=visuals,
-            default_preset=VUDigitalPresets.DEFAULT,
         )
 
         super().__init__(parent=parent, config=resolved_config)
         self.channel = channel
-        self.vubar_style: VUBarStyle = resolved_visuals
-
         self.configure()
 
     def configure(self):

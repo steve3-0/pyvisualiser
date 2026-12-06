@@ -50,6 +50,7 @@ class BackgroundPresets:
         shadow=ShadowStyle(colour="background", opacity=0.3, softness=0.5, offset=(0.0, 0.0)),
 
     )
+    VU_GLOW = VU_BACKLIGHT
 
     # 2. Cinematic Warm Vignette with Film Grain Noise
     CINEMATIC_VIGNETTE = BackgroundStyle(
@@ -108,6 +109,7 @@ class BackgroundPresets:
     STARDRIVE = STARDRIVE_WARP
     CLOUD = VAPOR_CLOUD
     STAGE = REACTIVE_STAGE
+    DEFAULT = OLED_PURE_BLACK
 
 
 seen: set[int] = set()

@@ -57,6 +57,7 @@ class OutlinePresets:
     CHASSIS = CHASSIS_BEZEL
     GLASS = GLASS_CARD
     SHARP = SHARP_BOX
+    DEFAULT = SUBTLE_GLOW
 
 seen: set[int] = set()
 OutlinePresetList: list[OutlineStyle] = []

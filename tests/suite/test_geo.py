@@ -131,7 +131,7 @@ class F1(Frame):
 
     def create(self):
         self += TextFrame(parent=self, text="1", config=FrameConfig(square=True,scalers=(0.5, 0.5), align=(HorizontalAlign.LEFT, VerticalAlign.BOTTOM), outline=OutlineStyle(colour='foreground', width=10)))
-        self += TextFrame(parent=self, text="2", config=FrameConfig(lock_aspect=1.5,scalers=(0.5, 0.5), align=(HorizontalAlign.RIGHT, VerticalAlign.BOTTOM), background=None, outline=OutlineStyle(colour='foreground', width=10)))
+        self += TextFrame(parent=self, text="2", config=FrameConfig(lock_aspect=1.7,scalers=(0.5, 0.5), align=(HorizontalAlign.RIGHT, VerticalAlign.BOTTOM), background=None, outline=OutlineStyle(colour='foreground', width=10)))
         self += TextFrame(parent=self, text="3", config=FrameConfig(lock_aspect=True,scalers=(0.5, 0.5), align=(HorizontalAlign.LEFT, VerticalAlign.TOP), background=None, outline=OutlineStyle(colour='foreground', width=10)))
         self += TextFrame(parent=self, text="4", config=FrameConfig(scalers=(0.5, 0.5), align=(HorizontalAlign.RIGHT, VerticalAlign.TOP), background=None, outline=OutlineStyle(colour='foreground', width=10)))
 
@@ -257,12 +257,19 @@ class F8(Frame):
     def type(self): return 'Test'
 
     def __init__(self, platform):
-        super().__init__(platform, config=FrameConfig(theme='white', background=BackgroundStyle(colour='background')))
-        cols = self.add_cols(config=FrameConfig(background=BackgroundStyle(colour='background')))
+        # super().__init__(platform, config=FrameConfig(theme='white', background=BackgroundStyle(colour='background')))
+        # cols = self.add_cols(config=FrameConfig(background=BackgroundStyle(colour='background')))
         
-        spec_style = SpectrumStyle(barw_min=3, barsize_pc=2, bar_style=BarStyle(led_gap=0, peak_h=1, radius=0, tip=True))
-        cols += SpectrumFrame(parent=cols, channel=Channel.MONO, visuals=spec_style, config=FrameConfig(background=BackgroundStyle(colour='background')))
+        # spec_style = SpectrumStyle(barw_min=3, barsize_pc=2, bar_style=BarStyle(led_gap=0, peak_h=1, radius=0, tip=True))
+        # cols += SpectrumFrame(parent=cols, channel=Channel.MONO, visuals=spec_style, config=FrameConfig(background=BackgroundStyle(colour='background')))
         
-        artoutline = OutlineStyle(colour='background', width=5)
-        cols += MetaImages(parent=cols, key=MetadataKey.ARTIST, visuals=ImageStyle(opacity=0.6), config=FrameConfig(outline=artoutline))
+        # artoutline = OutlineStyle(colour='background', width=5)
+        # cols += MetaImages(parent=cols, key=MetadataKey.ARTIST, visuals=ImageStyle(opacity=0.6), config=FrameConfig(outline=artoutline))
+        # cols += MetaDataFrame(parent=cols)
+
+        super().__init__(platform)
+        cols = self.add_cols(padding=20)
+        
+        cols += SpectrumFrame(parent=cols, channel=Channel.MONO)
+        cols += MetaImages(parent=cols, key=MetadataKey.ARTIST)    
         cols += MetaDataFrame(parent=cols)

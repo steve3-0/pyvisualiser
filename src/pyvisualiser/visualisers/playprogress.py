@@ -217,6 +217,10 @@ Plus
 
 
 class PlayProgressFrame(TimecodeMixin, Frame):
+
+    STYLE_TYPE = PlayProgressStyle
+    DEFAULT_PRESET = PlayProgressPresets.DEFAULT
+
     _PROGRESS_CLASSES = (
             ("linear_ends", LinearProgress),
             ("linear_under", LinearProgress),
@@ -230,16 +234,14 @@ class PlayProgressFrame(TimecodeMixin, Frame):
         config: Optional[FrameConfig] = None,
         visuals: Optional[PlayProgressStyle] = None,
     ) -> None:
-        resolved_config, resolved_visuals = self.resolve_frame_envelope(
+        resolved_config, self.progress_style = self.resolve_frame_envelope(
             parent=parent,
             config=config,
-            visuals=visuals,
-            default_preset=PlayProgressPresets.DEFAULT,
+            visuals=visuals
         )
 
         super().__init__(parent=parent, config=resolved_config)
         self.source_key = source_key
-        self.progress_style: PlayProgressStyle = resolved_visuals
         self.configure()
 
 

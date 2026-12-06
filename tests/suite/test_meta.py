@@ -1,12 +1,12 @@
 from pyvisualiser.core.frame_config import FrameConfig
 from pyvisualiser.core.components import Bar
-from pyvisualiser import *
-from pyvisualiser.styles.presets import *
+# from pyvisualiser import *
+# from pyvisualiser.styles.presets import *
 from pyvisualiser.visualisers.vumeters import *
 from pyvisualiser.visualisers.playprogress import *
 from pyvisualiser.visualisers.spectrum import *
 from pyvisualiser.visualisers.oscillogramme import *
-
+from pyvisualiser.visualisers.metadata import *
 """Text Based Frames """
 
 

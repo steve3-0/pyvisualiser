@@ -1,7 +1,7 @@
 # from pyvisualiser import Channel, ImageStyle, MetadataKey, ProgressStyle, TextStyle
 from pyvisualiser.core.frame_config import FrameConfig
 from pyvisualiser.core.components import Bar
-from pyvisualiser import *
+# from pyvisualiser import *
 from pyvisualiser.styles.presets import *
 from pyvisualiser.visualisers.vumeters import *
 from pyvisualiser.visualisers.metadata import *

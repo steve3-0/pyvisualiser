@@ -21,6 +21,9 @@ class OscilogrammeBar(Frame):
     Displays vertical time-domain sample bars with decay dynamics,
     configured via OscillogrammeStyle (encapsulating BarStyle).
     """
+    STYLE_TYPE = OscillogrammeStyle
+    DEFAULT_PRESET = OscillogrammePresets.DEFAULT
+
     def __init__(
         self,
         parent: Any,
@@ -28,16 +31,14 @@ class OscilogrammeBar(Frame):
         config: Optional[FrameConfig] = None,
         visuals: Optional[OscillogrammeStyle] = None
     ) -> None:
-        resolved_config, resolved_visuals = self.resolve_frame_envelope(
+        resolved_config, self.oscillograme = self.resolve_frame_envelope(
             parent=parent,
             config=config,
-            visuals=visuals,
-            default_preset=OscillogrammePresets.DEFAULT,
+            visuals=visuals
         )
 
         super().__init__(parent, config=resolved_config)
         self.channel = channel if isinstance(channel, Channel) else Channel.from_str(str(channel))
-        self.oscillograme: OscillogrammeStyle = resolved_visuals
         self.bar_style = self.oscillograme.bar_style
         self.configure()
 
@@ -110,6 +111,10 @@ class Oscilogramme(Frame):
     Renders continuous live audio waveform with zero-crossing phase stabilization
     and smooth continuous polyline tracking.
     """
+    STYLE_TYPE = OscillogrammeStyle
+    DEFAULT_PRESET = OscillogrammePresets.DEFAULT
+
+
     def __init__(
         self,
         parent: Any,
@@ -117,16 +122,14 @@ class Oscilogramme(Frame):
         config: Optional[FrameConfig] = None,
         visuals: Optional[OscillogrammeStyle] = None
     ) -> None:
-        resolved_config, resolved_visuals = self.resolve_frame_envelope(
+        resolved_config,  self.oscillograme = self.resolve_frame_envelope(
             parent=parent,
             config=config,
-            visuals=visuals,
-            default_preset=OscillogrammePresets.DEFAULT,
+            visuals=visuals
         )
 
         super().__init__(parent, config=resolved_config)
         self.channel = channel if isinstance(channel, Channel) else Channel.from_str(str(channel))
-        self.oscillograme: OscillogrammeStyle = resolved_visuals
         self.configure()
 
     def configure(self) -> None:
@@ -192,21 +195,21 @@ class SamplesFrame(Frame):
     """
     Dual-channel flipped time-domain oscillogramme stack.
     """
+    STYLE_TYPE = OscillogrammeStyle
+    DEFAULT_PRESET = OscillogrammePresets.DEFAULT
     def __init__(
         self,
         parent: Any,
         config: Optional[FrameConfig] = None,
         visuals: Optional[OscillogrammeStyle] = None
     ) -> None:
-        resolved_config, resolved_visuals = self.resolve_frame_envelope(
+        resolved_config, self.oscillograme = self.resolve_frame_envelope(
             parent=parent,
             config=config,
             visuals=visuals,
-            default_preset=OscillogrammePresets.DEFAULT,
         )
 
         super().__init__(parent, config=resolved_config)
-        self.oscillograme: OscillogrammeStyle = resolved_visuals
 
         self.oscillograme_l = replace(
             self.oscillograme,

@@ -51,6 +51,8 @@ class BarPresets:
         effects=BarEffects(threshold=0.9, scale=1.0, blur=0.2, alpha=100)
     )
 
+    DEFAULT = SEGMENTED_LED
+
 seen: set[int] = set()
 BarPresetList: list[BarStyle] = []
 

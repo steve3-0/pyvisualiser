@@ -11,7 +11,11 @@ from pyvisualiser.styles.base_defs import Channel
 from pyvisualiser.core.framecore import Frame, ColFramer, RowFramer
 from pyvisualiser.core.frame_config import FrameConfig
 from pyvisualiser.visualisers.metadata import MetaDataFrame, PlayProgressFrame, TextFrame
+from pyvisualiser.presets.vua_presets import *
+from pyvisualiser.presets.background_presets import *
+from pyvisualiser.presets.outline_presets import *
 
+VUGlow =AmbientGlowStyle(colour="foreground",radius=0.2, softness=0.2)
 
 class VUTungstenScreen(Frame):
     @property
@@ -186,7 +190,7 @@ class VUVintageScreen(Frame):
         glow = AmbientGlowStyle(colour='foreground', radius=0.5, softness=0.1, opacity=0.6)
         back = BackgroundStyle(texture_path='particles.jpg', texture_style=ImageStyle(opacity=0.8), ambient_glow=glow)
         super().__init__(platform, config=FrameConfig(theme='hifi', background=back, padding=0))
-        self += VUMeterImageFrame(self, type='OldVU', config=FrameConfig(outline=OutlineDefault))
+        self += VUMeterImageFrame(self, type='OldVU', config=FrameConfig(outline=OutlinePresets.DEFAULT))
 
 
 class VUModernScreen(Frame):

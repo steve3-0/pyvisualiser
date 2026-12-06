@@ -9,7 +9,7 @@ Part of pyvisualiser v2.1.0 (Refactored to pristine dataclass API)
 
 from typing import Optional, Union, Tuple, Dict, Any
 
-from pyvisualiser.styles.presets import NeonGlow
+# from pyvisualiser.styles.presets import NeonGlow
 from pyvisualiser.styles.styles import *
 
 from pyvisualiser.visualisers.vumeters import VUBar, VUMeter

@@ -156,7 +156,7 @@ class VUAnalogPresets:
             0.8: {'text': '+3',  'width': 4, 'colour': 'alert'},
             0.9: {'text': '+6',  'width': 4, 'colour': 'alert'}, },
             arcs=None, 
-            annotate={'text': ' NEVE  '}),
+            annotate={'text': 'dB'}),
         needle=VUNeedleStyle(colour='foreground', width=3, length=0.8, radius_pc=1.0),
         show_peak=True,
         smooth=14,

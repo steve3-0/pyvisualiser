@@ -23,7 +23,7 @@ import moderngl
 from .components import Outline
 from .backgrounds import Background
 from pyvisualiser.core.render import RenderPass, RenderContext, RenderTarget, Compositor, DisplayMetrics
-from pyvisualiser.styles.profiles import ProfileManager
+from pyvisualiser.core.profile import ProfileManager
 
 # Suppress sRGB profile warnings from asset PNGs
 warnings.filterwarnings("ignore", category=UserWarning, module="pygame")
@@ -141,7 +141,7 @@ class GraphicsDriverGL:
     BACKGROUND_COLOR = (10, 10, 20)
 
     def __init__(self, events):
-        profile = ProfileManager.get_profile()
+        profile = ProfileManager.get_active()
         self.events = events
         self.W = profile.target_resolution[0]
         self.H = profile.target_resolution[1]

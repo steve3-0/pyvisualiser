@@ -199,11 +199,11 @@ class LEDtestScreen(Frame):
   
         col = self.add_cols(ratios=(10, 6), padpc=0.0, config=FrameConfig(padding=0))
 
-        bars = BarStyle(led_gap=5, peak_h=3, radius=0, tip=False, effects=NeonGlow)
+        bars = BarStyle(led_gap=5, peak_h=3, radius=0, tip=False)
         spectrum = SpectrumStyle(barw_min=19, barsize_pc=0.1,  bar_style=bars)
         
         col += SpectrumFrame(col, channel=Channel.MONO, visuals=spectrum)
-        col += VUBar(col, channel=Channel.MONO, visuals=VUBarStyle(barsize_pc=1.0, bar_style=BarStyle(orient='vert', led_h=20, led_gap=2, tip=False, effects=NeonGlow)))
+        col += VUBar(col, channel=Channel.MONO, visuals=VUBarStyle(barsize_pc=1.0, bar_style=BarStyle(orient='vert', led_h=20, led_gap=2, tip=False)))
 
 
 class TrackScreen(Frame):

@@ -4,7 +4,7 @@ Refactored Desktop Visualiser Hero Screens for pyvisualiser.
 Part of pyvisualiser v2.1.0 (Refactored to pristine dataclass API)
 """
 
-from pyvisualiser import *
+# from pyvisualiser import *
 from pyvisualiser.styles.base_defs import Channel, MetadataKey, HorizontalAlign, VerticalAlign
 from pyvisualiser.core.frame_config import FrameConfig
 from pyvisualiser.core.framecore import Frame, ColFramer, RowFramer
@@ -13,11 +13,7 @@ from pyvisualiser.visualisers.oscillogramme import Oscilogramme
 from pyvisualiser.visualisers.spectrum import SpectrumFrame
 from pyvisualiser.visualisers.vumeters import VUMeter, VUMeterStyle, VUNeedleStyle, VUMeterScale
 from pyvisualiser.visualisers.metadata import MetaDataFrame, MetaImages, MetaText, PlayProgressFrame, TextFrame
-from pyvisualiser.styles.styles import (
-    BackgroundStyle, AmbientGlowStyle, VignetteStyle, NoiseStyle, 
-    BarEffects, BarStyle, SpectrumStyle, OutlineStyle, TextStyle, 
-    ImageStyle, PlayProgressStyle, ShaderStyle,PI
-)
+from pyvisualiser.styles.styles import *
 
 # --- Standardized Widget Aesthetics ---
 WidgetOutline = OutlineStyle(colour='light', width=1, radius=12, opacity=0.4, glow_intensity=0.3, softness=0.6)

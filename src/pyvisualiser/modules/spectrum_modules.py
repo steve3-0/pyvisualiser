@@ -15,7 +15,7 @@ from typing import Optional
 from pyvisualiser.core.framecore  import Frame, Smoother, RowFramer, ColFramer
 from pyvisualiser.core.frame_config import FrameConfig, PI, Centred
 from pyvisualiser.core.components import Bar, Text, Line, Box, Image, ArcsOctaves, BarStyle, SpectrumStyle
-from pyvisualiser.styles.profiles import ProfileManager
+from pyvisualiser.core.profile import ProfileManager
 from pyvisualiser.styles.ballistics import MeterBallistics, BarBallistics
 from pyvisualiser.styles.snapshots import AudioSnapshot
 from pyvisualiser.styles.base_defs import Channel, Orientation

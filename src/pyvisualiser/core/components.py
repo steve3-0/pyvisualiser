@@ -11,9 +11,10 @@ v2.1 baloothebear4 Nov 2026     Static font cache manager & rendered surface cac
 """
 from  pyvisualiser.core.framecore import Frame, Cache, Colour, get_asset_path
 from  pyvisualiser.styles.styles import *
-from  pyvisualiser.styles.profiles import ProfileManager
+from  pyvisualiser.core.profile import ProfileManager
 from  pyvisualiser.core.render import OutlineBlurPass
 from  pyvisualiser.core.frame_config import FrameConfig
+from pyvisualiser.presets.bar_presets import *
 
 import pygame
 from   pygame.locals import *
@@ -65,23 +66,23 @@ class Bar(Frame):
         - left or right
         - peak lines
     """
+    STYLE_TYPE = BarStyle
+    DEFAULT_PRESET = BarPresets.DEFAULT
 
     def __init__(self, parent, config:Optional[FrameConfig] = None, 
                  box_size=(100, 100), bar_style=None):
 
-        resolved_config, resolved_visuals = self.resolve_frame_envelope(
+        resolved_config, self.vubar_style = self.resolve_frame_envelope(
             parent=parent,
             config=config,
-            visuals=bar_style,
-            default_preset=None,
+            visuals=bar_style
         )
 
         super().__init__(parent=parent, config=resolved_config)
-        self.vubar_style: VUBarStyle = resolved_visuals
 
         self.resize(box_size)
 
-        profile = ProfileManager.get_profile()
+        profile = ProfileManager.get_active()
         self.bar_style = bar_style if bar_style is not None else profile.get_style('bar')
         if self.bar_style is None:
             self.bar_style = BarStyle()
