@@ -33,7 +33,7 @@
      * `u_time`, `u_resolution`, `u_frame_offset`, `u_frame_size`, `u_palette_colour`
   2. A CLI/Python template generator `ShaderDescriptor.create_template("my_effect.frag.glsl")` that generates a ready-to-run fragment shader boilerplate with audio uniforms wired up.
 
-* **VUMeter Polar Math & Edge Cases:**  
+* **VUDialMeter Polar Math & Edge Cases:**  
   The bounding-box solver `compute_safe_meter_radius` will be treated as an exact constraint optimization problem. It calculates needle length, arc radius, and tick marks using the bounding envelope:
   $$R_{\text{max}} = \min \left( \frac{\frac{W}{2} - \text{margin}}{\max(|\sin\theta_{\min}|, |\sin\theta_{\max}|)}, \; \frac{H(1 - y_{\text{pivot}}) - \text{margin}}{1 + \max(\cos\theta)} \right)$$
   Unit tests will specifically target extreme aspect ratios ($3.2:1$ ultrawide down to $1:3$ vertical meter strips) and extreme pivot points ($-1.5$ to $+0.5$).
@@ -70,12 +70,12 @@ To make the styling system intuitive and allow components to be created once and
 
 #### How Resolution Works in Practice
 1. **A Component Declares Its Visual Preset:**  
-   `VUMeter(cols, channel=Channel.LEFT, preset=VUMeterPresets.TUNGSTEN)`  
+   `VUDialMeter(cols, channel=Channel.LEFT, preset=VUDialMeterPresets.TUNGSTEN)`  
    The preset specifies the scale arcs, tick proportions, needle length, and ballistics.
 2. **The Profile Resolves Dynamic Palette & Global Overrides:**  
    The preset uses symbolic theme colours (`ThemeColour.LIGHT`, `ThemeColour.ALERT`). When rendered inside `EmbeddedHiFiProfile`, `ThemeColour.LIGHT` resolves to cyan `#00BEF0`. When rendered inside `VintageLuxuryProfile`, it resolves to warm amber `#FFB84D`.
 3. **Cross-Profile Reusability:**  
-   A `VUMeter` preset configured for high-end studio monitoring can be placed directly onto an embedded 1280×400 preamplifier console or scaled down inside a 400×300 floating desktop widget without rewriting any coordinates.
+   A `VUDialMeter` preset configured for high-end studio monitoring can be placed directly onto an embedded 1280×400 preamplifier console or scaled down inside a 400×300 floating desktop widget without rewriting any coordinates.
 
 ---
 
@@ -104,9 +104,9 @@ The revised documentation will be organized into three clear, progressive tiers:
 * **Level 1: Beginner Tutorial & Declarative UI Quickstart**
   * Building a working Hi-Fi dashboard in under 30 lines of declarative Python.
   * Understanding container hierarchy: `Frame`, `ColFramer`, `RowFramer`.
-  * Using pre-built widgets (`VUMeter`, `SpectrumFrame`, `MetaDataFrame`, `PlayProgressFrame`).
+  * Using pre-built widgets (`VUDialMeter`, `SpectrumFrame`, `MetaDataFrame`, `PlayProgressFrame`).
 * **Level 2: Advanced Guide (Presets, Styles, Shaders & Ballistics)**
-  * Customizing component aesthetics via dataclasses (`BarStyle`, `VUMeterVisuals`, `OutlineStyle`).
+  * Customizing component aesthetics via dataclasses (`BarStyle`, `VUDialMeterVisuals`, `OutlineStyle`).
   * Tuning motion dynamics with `MeterBallistics` and `BarBallistics`.
   * Authoring custom GLSL background shaders with the new template generator.
   * Developing and registering custom Presets.
@@ -172,7 +172,7 @@ Below is the modular punchlist. Each task is self-contained, specifies exact tar
 ### Phase 3: Decoupled Ballistics & Bounding-Box Safe VU Meter
 
 #### Task 3.1: Decouple Ballistics from Visual Styling
-* **Objective:** Create `src/pyvisualiser/styles/ballistics.py` with `MeterBallistics` and `BarBallistics`. Refactor `VUMeter` and `VU` classes in `vumeters.py` to accept an isolated ballistics model.
+* **Objective:** Create `src/pyvisualiser/styles/ballistics.py` with `MeterBallistics` and `BarBallistics`. Refactor `VUDialMeter` and `VU` classes in `vumeters.py` to accept an isolated ballistics model.
 * **Target Files:**
   * Create: `src/pyvisualiser/styles/ballistics.py`
   * Update: `src/pyvisualiser/visualisers/vumeters.py`
@@ -221,7 +221,7 @@ Below is the modular punchlist. Each task is self-contained, specifies exact tar
   * `src/pyvisualiser/styles/presets.py`
   * `src/pyvisualiser/styles/profiles.py`
 * **Test Harness (`tests/harness/test_task5_1_preset_hierarchy.py`):**
-  * Verify cross-profile component instantiation (e.g., assigning `VUMeterPresets.LUXURY_AMBER` under `EmbeddedHiFiProfile`).
+  * Verify cross-profile component instantiation (e.g., assigning `VUDialMeterPresets.LUXURY_AMBER` under `EmbeddedHiFiProfile`).
   * Verify dynamic theme color resolution.
 
 #### Task 5.2: Live Interactive HUD Engine & Preset Serialization
@@ -257,7 +257,7 @@ Below is the modular punchlist. Each task is self-contained, specifies exact tar
 
 ### Questions Before Commencing Execution
 
-1. **Preset Library Location:** Should component presets (e.g., `VUMeterPresets`, `SpectrumPresets`, `OutlinePresets`) reside in `src/pyvisualiser/styles/presets.py` or alongside their respective component modules (e.g., `src/pyvisualiser/visualisers/vumeters.py`)?
+1. **Preset Library Location:** Should component presets (e.g., `VUDialMeterPresets`, `SpectrumPresets`, `OutlinePresets`) reside in `src/pyvisualiser/styles/presets.py` or alongside their respective component modules (e.g., `src/pyvisualiser/visualisers/vumeters.py`)?
 2. **Preset Export Format:** For the live HUD parameter dumper (`S` key), is standard Python code output (e.g., `ProfileControls(intensity=1.1, ...)`) preferred, or should it dump a `.json` file that can be loaded dynamically at runtime?
 3. **HUD Activation Key:** Currently `K_l` toggles the HUD. Would you prefer a dedicated key combination (such as `F12` or `Tab`) to avoid clashes with text search or screen hotkeys?
 
@@ -309,7 +309,7 @@ PHASE 3: BALLISTICS DECOUPLING & FREQUENCY CALIBRATION
 
 PHASE 4: SYSTEMATIC DATACLASS API MIGRATION & ERGONOMICS DOGFOODING
 ├─ Workstream 4.1: Component Constructor Modernization
-│   ├─ Sub-task 4.1.1: VUMeter & Needle/Scale Dataclass Binding
+│   ├─ Sub-task 4.1.1: VUDialMeter & Needle/Scale Dataclass Binding
 │   ├─ Sub-task 4.1.2: VUBar & BarStyle Dataclass Binding
 │   ├─ Sub-task 4.1.3: SpectrumFrame & SpectrumStyle Dataclass Binding
 │   ├─ Sub-task 4.1.4: MetaImages, ArtFrame & ReflectionStyle Dataclass Binding
@@ -358,7 +358,7 @@ PHASE 8: REAL-TIME INTERACTIVE DESIGN TOOL (HUD)
 
 ### Phase 4 Architectural Review: Interface Harmonization & Golden Standard
 
-To eliminate fragmentation across the library, every component in `pyvisualiser` must follow the identical design pattern set by **`VUMeter`** and **`SpectrumFrame`**.
+To eliminate fragmentation across the library, every component in `pyvisualiser` must follow the identical design pattern set by **`VUDialMeter`** and **`SpectrumFrame`**.
 
 ---
 
@@ -500,11 +500,11 @@ PlayProgressFrame(
 
 ## 2. Exhaustive Phase 4 API Consistency Matrix
 
-Every component across the library is now aligned with the `VUMeter` and `SpectrumFrame` pattern:
+Every component across the library is now aligned with the `VUDialMeter` and `SpectrumFrame` pattern:
 
 | Component | Domain Binding | Layout & Container | Primary Visuals | Motion Dynamics / Ballistics | Sub-Element Visuals |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`VUMeter`** | `channel: Channel` | `config: FrameConfig` | `visuals: VUMeterStyle` | `ballistics: MeterBallistics` | — |
+| **`VUDialMeter`** | `channel: Channel` | `config: FrameConfig` | `visuals: VUMeterStyle` | `ballistics: MeterBallistics` | — |
 | **`VUBar`** | `channel: Channel` | `config: FrameConfig` | `bar_visuals: BarStyle` | `ballistics: MeterBallistics` | — |
 | **`SpectrumFrame`** | `channel: Channel` | `config: FrameConfig` | `visuals: SpectrumStyle` | `ballistics: BarBallistics` | `bar_visuals: BarStyle` |
 | **`Diamondiser`** | `channel: Channel` | `config: FrameConfig` | `visuals: SpectrumStyle` | `ballistics: BarBallistics` | — |
@@ -527,7 +527,7 @@ Every component across the library is now aligned with the `VUMeter` and `Spectr
      ▼                            ▼                            ▼
 Workstream 4.1: Component    Workstream 4.2: Domain        Workstream 4.3: Screen
 Constructors Modernization   Presets Separation            Ergonomics Dogfooding
-(4.1.1 VUMeter               (4.2.1 bar_presets            (4.3.1 Studio Console
+(4.1.1 VUDialMeter               (4.2.1 bar_presets            (4.3.1 Studio Console
  4.1.2 VUBar                4.2.2 vu_analog_presets       4.3.2 Reflective Horizon
  4.1.3 SpectrumFrame          4.2.3 vu_digital_presets      4.3.3 Art Streamer
  4.1.4 MetaImages (ImageStyle)4.2.4 spectrum_presets        4.3.4 3D Immersion
@@ -537,8 +537,8 @@ Constructors Modernization   Presets Separation            Ergonomics Dogfooding
 
 ### Detailed Sub-Tasks for Workstream 4.1:
 
-* **Sub-task 4.1.1: `VUMeter` Harmonization**
-  * `VUMeter(parent, channel=Channel.LEFT, config=FrameConfig(), visuals=VUMeterStyle(), ballistics=MeterBallistics())`
+* **Sub-task 4.1.1: `VUDialMeter` Harmonization**
+  * `VUDialMeter(parent, channel=Channel.LEFT, config=FrameConfig(), visuals=VUMeterStyle(), ballistics=MeterBallistics())`
 * **Sub-task 4.1.2: `VUBar` Harmonization**
   * `VUBar(parent, channel=Channel.LEFT, config=FrameConfig(), bar_visuals=BarStyle(barsize_pc=0.7), ballistics=MeterBallistics())`
   * Loose `barsize_pc` moved into `BarStyle`.
@@ -628,7 +628,7 @@ You are acting as an Elite Principal Software Architect and Lead Systems Enginee
    * **Presets (`BarPresets`, `VUAnalogPresets`, `SpectrumPresets`, etc.):** Self-contained, immutable static classes holding reusable material packages (`VUMeterStyle`, `SpectrumStyle`, `BarStyle`, `ImageStyle`, `TextStyle`, etc.).
    * **Layout Frames (`Frame`, `ColFramer`, `RowFramer`):** Pure spatial topology constructed via declarative framers. Layout code contains zero hardcoded colors or local ballistics.
 2. **Atomic vs. Composite Frames:**
-   * **Atomic Frames** (`VUMeter`, `VUBar`, `SpectrumFrame`, `TextFrame`, `MetaImages`) render direct visual primitives.
+   * **Atomic Frames** (`VUDialMeter`, `VUBar`, `SpectrumFrame`, `TextFrame`, `MetaImages`) render direct visual primitives.
    * **Composite Frames** (`PlayProgressFrame`, `MetaDataFrame`, `SamplesFrame`) encapsulate inner multi-frame structures (like `ColFramer`/`RowFramer` and `ShaderFrame`) using clean, independent inner `FrameConfig` envelopes to prevent double-shrinking or padding corruption.
 3. **The Uniform Component Constructor Standard:**
    Every visualizer adheres strictly to the 4-parameter uniform signature:

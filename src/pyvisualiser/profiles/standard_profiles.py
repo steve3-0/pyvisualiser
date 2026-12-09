@@ -37,7 +37,7 @@ class EmbeddedHiFiProfile(VisualiserProfile):
             active_theme_name="HiFi",   # Resolves via ThemeRegistry.get("MCINTOSH") in colour_palette.py
             defaults={
                 "VUBar": VUDigitalPresets.DEFAULT,
-                "VUMeter": VUAnalogPresets.MCINTOSH_BLUE_VU,
+                "VUDialMeter": VUAnalogPresets.MCINTOSH_BLUE_VU,
                 "BarFrame": BarPresets.SEGMENTED_LED,
                 "SpectrumFrame": SpectrumPresets.REFLECTIVE_HORIZON,
                 "BackgroundFrame" : BackgroundPresets.OLED_PURE_BLACK,
@@ -66,7 +66,7 @@ class StudioMeterProfile(VisualiserProfile):
             active_theme_name="meter1",  # High-contrast white/red/grey theme
             defaults={
                 "VUBar": VUDigitalPresets.DEFAULT,
-                "VUMeter": VUAnalogPresets.MCINTOSH,
+                "VUDialMeter": VUAnalogPresets.MCINTOSH,
                 "BarVisualiser": BarPresets.SEGMENTED_LED,
                 "SpectrumFrame": SpectrumPresets.REFLECTIVE_HORIZON,
             },
@@ -87,7 +87,7 @@ class DesktopOceanProfile(VisualiserProfile):
             active_theme_name="ocean",  # Teal/ocean theme from colour_palette.py
             defaults={
                 "VUBar": VUDigitalPresets.OLED_MINIMAL_VU,
-                "VUMeter": VUAnalogPresets.MCINTOSH,
+                "VUDialMeter": VUAnalogPresets.MCINTOSH,
                 "BarVisualiser": BarPresets.SEGMENTED_LED,
                 "SpectrumFrame": SpectrumPresets.HIRES_LAB,
             },
@@ -108,7 +108,7 @@ class VintageTapeProfile(VisualiserProfile):
             active_theme_name="meter2",  # Warm cream/parchment theme
             defaults={
                 "VUBar": VUDigitalPresets.OLED_MINIMAL_VU,
-                "VUMeter": VUAnalogPresets.MCINTOSH,
+                "VUDialMeter": VUAnalogPresets.MCINTOSH,
                 "BarVisualiser": BarPresets.SEGMENTED_LED,
                 "SpectrumFrame": SpectrumPresets.CYBERPUNK,
             },
@@ -124,11 +124,11 @@ class DesktopWidgetProfile(VisualiserProfile):
             clear_color=(0.05, 0.05, 0.06, 0.95),
             active_theme_name="Ocean",       # Resolves via ThemeRegistry.get("DARK") in colour_palette.py
             defaults={
-                "VUMeter": VUAnalogPresets.ACCUPHASE_CHAMPAGNE_VU,
+                "VUDialMeter": VUAnalogPresets.ACCUPHASE_CHAMPAGNE_VU,
                 "VUBar": VUDigitalPresets.RETRO_PLASMA_VU,
                 "SpectrumFrame": SpectrumPresets.REFLECTIVE_HORIZON_SPECTRUM,
-                "BarVisualiser": BarPresets.SOLID_ANALOG,
-                "BarFrame": BarPresets.SOLID_ANALOG,
+                # "BarVisualiser": BarPresets.SOLID_ANALOG,
+                # "BarFrame": BarPresets.SOLID_ANALOG,
                 "BackgroundFrame" : BackgroundPresets.STARFIELD_DRIFT,
                 "PlayProgressFrame" : PlayProgressPresets.AUTO,
                 "ImageFrame" : ImagePresets.ALBUM_REFLECTIVE,
@@ -153,9 +153,9 @@ class HeadlessTestProfile(VisualiserProfile):
             clear_color=(0.0, 0.0, 0.0, 1.0),
             active_theme_name="Tea",
             defaults={
-                "VUBar": VUDigitalPresets.OLED_MINIMAL_VU,
-                "VUMeter": VUAnalogPresets.NEVE_CONSOLE_VU,
-                "BarFrame": BarPresets.SEGMENTED_LED,
+                "VUBar": VUDigitalPresets.MASTERING_PEAK_BAR_VU2,
+                "VUDialMeter": VUAnalogPresets.NEVE_CONSOLE_VU,
+                # "BarFrame": BarPresets.SEGMENTED_LED,
                 "SpectrumFrame": SpectrumPresets.REFLECTIVE_HORIZON,
                 "BackgroundFrame" : BackgroundPresets.VAPOR_CLOUD,
                 "PlayProgressFrame" : PlayProgressPresets.AUTO,
@@ -167,6 +167,36 @@ class HeadlessTestProfile(VisualiserProfile):
                 "Diamondiser" : SpectrumPresets.REFLECTIVE_HORIZON,
             },
         )
+
+# -----------------------------------------------------------------------------
+# 1. Test Profile (1280x400 Ultrawide Panel)
+# -----------------------------------------------------------------------------
+class Test1Profile(VisualiserProfile):
+    def __init__(self) -> None:
+        super().__init__(
+            name="Test1Profile",
+            target_resolution=(1280, 800),
+            fullscreen=True,
+            fps_limit=60,
+            clear_color=(0.015, 0.015, 0.02, 1.0),
+            active_theme_name="std",   # Resolves via ThemeRegistry.get("MCINTOSH") in colour_palette.py
+            defaults={
+                "VUBar": VUDigitalPresets.DEFAULT,
+                "VUDialMeter": VUAnalogPresets.DEFAULT,
+                # "BarFrame": BarPresets.SEGMENTED_LED,
+                "SpectrumFrame": SpectrumPresets.REFLECTIVE_HORIZON,
+                "BackgroundFrame" : BackgroundPresets.OLED_PURE_BLACK,
+                "PlayProgressFrame" : PlayProgressPresets.AUTO,
+                "ImageFrame" : ImagePresets.ALBUM_REFLECTIVE,
+                "OscillogrammeFrame" : OscillogrammePresets.SMOOTH_TRACE,
+                "ShaderFrame": ShaderPresets.MILKDROP,
+                "TextFrame" : TextPresets.HEADER_LARGE,
+                "OutlineFrame" : OutlinePresets.SUBTLE_GLOW,
+                "Diamondiser" : SpectrumPresets.REFLECTIVE_HORIZON,
+
+            },
+        )
+
 
 def register_standard_profiles() -> None:
     """Populates ProfileManager with the standard profiles catalogue."""

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Test Harness for Phase 4.1: Component Dataclass API Harmonisation
-Verifies that VUMeter, VUBar, SpectrumFrame, MetaImages, TextFrame, MetaData, 
+Verifies that VUDialMeter, VUBar, SpectrumFrame, MetaImages, TextFrame, MetaData, 
 PlayProgressFrame, and ShaderFrame instantiate cleanly using FrameConfig and harmonised visuals.
 """
 
@@ -26,7 +26,7 @@ from pyvisualiser.styles.ballistics import MeterBallistics, BarBallistics
 from pyvisualiser.styles.styles import (
     VUMeterStyle, BarStyle, SpectrumStyle, ImageStyle, TextStyle, ProgressStyle, ShaderStyle
 )
-from pyvisualiser.visualisers.vumeters import VUMeter, VUBar
+from pyvisualiser.visualisers.vumeters import VUDialMeter, VUBar
 from pyvisualiser.visualisers.spectrum import SpectrumFrame
 from pyvisualiser.visualisers.metadata import MetaImages, TextFrame, MetaData, PlayProgressFrame, ArtFrame, MetaDataFrame
 from pyvisualiser.visualisers.glvisualisers import ShaderFrame
@@ -124,10 +124,10 @@ def test_component_harmonisation():
     audio_snap = AudioSnapshot()
     media_snap = MediaSnapshot(duration=240.0, elapsed=60.0)
 
-    # 1. VUMeter
-    vu = VUMeter(root, channel=Channel.LEFT, config=FrameConfig(), visuals=VUMeterStyle(), ballistics=MeterBallistics())
+    # 1. VUDialMeter
+    vu = VUDialMeter(root, channel=Channel.LEFT, config=FrameConfig(), visuals=VUMeterStyle(), ballistics=MeterBallistics())
     assert vu.channel == Channel.LEFT
-    print("[+] VUMeter constructor harmonised.")
+    print("[+] VUDialMeter constructor harmonised.")
 
     # 2. VUBar
     vuf = VUBar(root, channel=Channel.RIGHT, config=FrameConfig(), visuals=BarStyle(barsize_pc=0.6))

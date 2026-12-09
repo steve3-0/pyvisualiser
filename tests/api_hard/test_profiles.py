@@ -3,7 +3,7 @@
 Test Harness for Task 5.4: Presets & Profile Binding Validation
 Verifies:
 1. ProfileManager correctly stores and retrieves VisualiserProfile instances.
-2. VisualiserProfile resolves default presets for all component types ("VUMeter", "SpectrumFrame", etc.).
+2. VisualiserProfile resolves default presets for all component types ("VUDialMeter", "SpectrumFrame", etc.).
 3. ThemeRegistry successfully retrieves color palettes.
 """
 
@@ -51,7 +51,7 @@ def test_presets_and_profiles():
     assert active_prof.name == "Test Preamp Profile"
 
     # Verify preset resolution through profile
-    vu_default = active_prof.get_default_visuals("VUMeter")
+    vu_default = active_prof.get_default_visuals("VUDialMeter")
     assert vu_default == VUAnalogPresets.NEVE
 
     spec_default = active_prof.get_default_visuals("SpectrumFrame")

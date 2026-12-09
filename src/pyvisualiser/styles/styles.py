@@ -13,6 +13,36 @@ from typing import Optional, Union, Tuple, Dict, Any
 from pyvisualiser.styles.ballistics import BarBallistics, MeterBallistics
 from numpy import pi as PI
 
+from dataclasses import dataclass
+import logging
+logger = logging.getLogger(__name__)
+
+class Float:
+    def __init__(self, default: float, min: float = 0.0, max: float = 1.0, clamp: bool = True):
+        self.default = default
+        self.min = min
+        self.max = max
+        self.clamp = clamp
+
+    def __set_name__(self, owner, name: str) -> None:
+        self.private_name = f"_{name}"
+
+    def __get__(self, obj, objtype=None) -> float:
+        if obj is None:
+            return self.default
+        return getattr(obj, self.private_name)
+
+    def __set__(self, obj, value: float) -> None:
+        value = float(value)
+        if not (self.min <= value <= self.max):
+            if self.clamp:
+                logger.error(f"[***] {self.private_name[1:]} must be in [{self.min}, {self.max}], got {value} > clamped")
+                value = max(self.min, min(self.max, value))
+            else:
+                raise ValueError(f"{self.private_name[1:]} must be in [{self.min}, {self.max}], got {value}")
+        object.__setattr__(obj, self.private_name, value)
+
+
 @dataclass(frozen=True)
 class VignetteStyle:
     strength: float = 0.0
@@ -180,12 +210,14 @@ class BarStyle:
     orient: str = 'vert'
     tip: bool = False
     effects: BarEffects = BarEffects()
+    brightness: float = 0.2
     edge_softness: float = 0.0
+    #legacy API
     colour_mode: Optional[str] = 'horz'
     segment_size: Optional[int] = None
     segment_gap: Optional[int] = None
     corner_radius: Optional[int] = None
-    brightness: float = 0.2
+
 
     def __post_init__(self):
         if self.segment_size is None: object.__setattr__(self, 'segment_size', self.led_h)
@@ -196,7 +228,7 @@ class BarStyle:
 
 @dataclass(frozen=True)
 class SpectrumStyle:
-    barsize_pc: float = 1
+    barsize_pc: float = Float(default=0.8)
     barw_min: int = 2
     barw_max: int = 50
     flip: bool = False
@@ -280,7 +312,7 @@ class VUMeterStyle:
     pivotcoverpc: float = 0.1
     pivotcovercolour: str = 'dark'
     pivotcoveropacity: float = 1.0
-    texture_path: Optional[str] = None
+    texture_path: Optional[str] = None # if this is populated then an image background is drawn, else a graphic scaled meter
     texture_opacity: float = 1.0
     show_peak: bool = False
     decay: float = 0.1
@@ -291,7 +323,7 @@ class VUMeterStyle:
 """ Digital Bar VU Meter"""
 @dataclass(frozen=True)
 class VUBarStyle:
-    barsize_pc: float = 0.5
+    barsize_pc: float = Float(default=0.8)
     bar_style: BarStyle = field(default_factory=BarStyle)
     ballistics: MeterBallistics = field(default_factory=MeterBallistics)
 
@@ -299,7 +331,7 @@ class VUBarStyle:
 """Oscillogramme and sample based frames"""
 @dataclass(frozen=True)
 class OscillogrammeStyle:
-    barsize_pc: float = 2
+    barsize_pc: float = Float(default=0.8)
     barw_min: int = 2
     barw_max: int = 50
     bar_style: BarStyle = field(default_factory=BarStyle)

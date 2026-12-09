@@ -14,7 +14,7 @@ from typing import Optional, Union, Tuple, Dict, Any
 # from pyvisualiser.styles.presets import NeonGlow
 from pyvisualiser.styles.styles import *
 
-from pyvisualiser.visualisers.vumeters import VUBar, VUMeter
+from pyvisualiser.visualisers.vumeters import VUBar, VUDialMeter
 from pyvisualiser.core.frame_config import Centred, FullScale, PI, FrameConfig, NOPROFILE
 from pyvisualiser.core.framecore import Frame   
 
@@ -37,6 +37,7 @@ from pyvisualiser.visualisers.oscillogramme import *
 from pyvisualiser.visualisers.playprogress import *
 from pyvisualiser.core.backgrounds import *
 from pyvisualiser.core.components import *
+from pyvisualiser.modules import *
 
 from pyvisualiser.styles.base_defs import Channel, Orientation
 
@@ -93,10 +94,16 @@ class BasicScreen1(Frame):
         
         # rows = self.add_rows(padpc=0.1, config=FrameConfig(padding=2), ratios=(5,1))
         
-        colsr1 = self.add_cols(padpc=0.1, ratios=(1,1,1), config=FrameConfig(padding=0))
-        colsr1 += VUMeter(colsr1, channel=Channel.LEFT)
-        colsr1 += MetaDataFrame(colsr1,config=FrameConfig(outline=False))
-        colsr1 += VUMeter(colsr1, channel=Channel.RIGHT)
+        colsr1 = self.add_cols(padpc=0.1, config=FrameConfig(padding=0))
+        visuals = VUMeterStyle(texture_path='blue-bgr.png')
+        # colsr1 += VUDialMeter(colsr1, channel=Channel.LEFT, visuals=None)
+        # colsr1 += VUDialMeter(colsr1, channel=Channel.RIGHT, visuals=None)
+        colsr1 += VUImageMeter(colsr1, channel=Channel.LEFT, visuals=visuals)
+        colsr1 += VUImageMeter(colsr1, channel=Channel.RIGHT, visuals=visuals)
+        # colsr1 += MetaDataFrame(colsr1,config=FrameConfig(outline=False))
+        # colsr1 += VUDialMeter(colsr1, channel=Channel.RIGHT)
+
+        # colsr1 += VUBar(colsr1, channel=Channel.MONO,visuals=VUDigitalPresets.OLED_MINIMAL_VU)
 
         # rows += PlayProgressFrame(rows)
 
@@ -188,10 +195,10 @@ class BasicScreen5(Frame):
         cols = self.add_cols(padpc=0.05)
         meter_style = VUMeterStyle(pivot=PIVOT, scale=VUMeterScale(arcs={}), endstops=ENDSTOPS, needle=VUNeedleStyle())
 
-        cols += VUMeter(cols, channel=Channel.LEFT, visuals=meter_style, 
+        cols += VUDialMeter(cols, channel=Channel.LEFT, visuals=meter_style, 
                         config=FrameConfig(background=BackgroundPresets.VU_BACKLIGHT))
         cols += MetaDataFrame(cols)
-        cols += VUMeter(cols, channel=Channel.RIGHT, visuals=meter_style, 
+        cols += VUDialMeter(cols, channel=Channel.RIGHT, visuals=meter_style, 
                         config=FrameConfig(background=BackgroundPresets.VU_BACKLIGHT))
 
 

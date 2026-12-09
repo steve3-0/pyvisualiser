@@ -7,7 +7,7 @@ Verifies:
 3. compute_safe_meter_radius guarantees all radial needle endpoints and ticks
    stay strictly inside bounding boxes across narrow (200x400), wide (600x200),
    and square (300x300) aspect ratios.
-4. VUMeter initialises and renders using MeterBallistics without regression.
+4. VUDialMeter initialises and renders using MeterBallistics without regression.
 """
 
 import os
@@ -27,7 +27,7 @@ pygame.init()
 from pyvisualiser.styles.styles import MeterBallistics, BarBallistics
 from pyvisualiser.visualisers.vumeters import (
     VU,
-    VUMeter,
+    VUDialMeter,
     compute_safe_meter_radius,
 )
 from pyvisualiser.core.framecore import Frame
@@ -159,10 +159,10 @@ def test_ballistics_and_polar_math():
 
     print(f"  [+] {name:<15} ({w}x{h}) -> Safe Radius: {radius:.1f}px (Strictly bounded)")
 
-    # 4. End-to-End VUMeter instantiation with MeterBallistics
-    print("\n[*] Test 4: Testing VUMeter component instantiation with ballistics...")
+    # 4. End-to-End VUDialMeter instantiation with MeterBallistics
+    print("\n[*] Test 4: Testing VUDialMeter component instantiation with ballistics...")
     root_frame = Frame(plat, scalers=(1.0, 1.0))
-    meter = VUMeter(
+    meter = VUDialMeter(
         root_frame,
         channel='left',
         ballistics=MeterBallistics(decay_rate=0.25, smoothing_samples=8)
@@ -170,7 +170,7 @@ def test_ballistics_and_polar_math():
     assert meter.channel == 'left'
     assert meter.VU.ballistics.decay_rate == 0.25
     meter.update_screen()
-    print("[+] VUMeter initialized and rendered without error.")
+    print("[+] VUDialMeter initialized and rendered without error.")
 
     print("\n" + "=" * 70)
     print("[+] ALL PHASE 3 TESTS PASSED SUCCESSFULLY!")

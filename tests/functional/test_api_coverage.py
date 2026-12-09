@@ -7,7 +7,7 @@ Systematically instantiates core classes with various parameters to verify API c
 from pyvisualiser import *
 # from frames import (
 #     TextFrame, MetaImages, MetaData, PlayProgressFrame,
-#     VUBar, VUMeter, SpectrumFrame, Oscilogramme, Diamondiser
+#     VUBar, VUDialMeter, SpectrumFrame, Oscilogramme, Diamondiser
 # )
 import math
 # from components import Bar, Effects, BarStyle, SpectrumStyle, NeonGlow

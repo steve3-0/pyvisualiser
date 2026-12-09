@@ -62,12 +62,12 @@ class Controller:
 
         """ Set up the screen objects to be used """
         self.screens    = {}  # dict for the screen objects
-        self.screenList = { MetaVUScreen, BigDialsScreen, TrackSpectrumScreen4,TrackOscScreen, TrackScreen, TrackVUMeterScreen, TrackSpectrumScreen2, TrackSpectrumScreen, 
-                           TrackVisScreen3, TrackVisScreen2, TrackVisScreen, TrackScreen, TrackSpectrumScreen, TrackVUMeterScreen, TrackVUMeterScreen2, TrackSpectrumScreen3, TrackVUMeterScreen2 }
+        self.screenList = { MetaVUScreen, BigDialsScreen, TrackSpectrumScreen4,TrackOscScreen, TrackScreen, Trackvumeterscreen, TrackSpectrumScreen2, TrackSpectrumScreen, 
+                           TrackVisScreen3, TrackVisScreen2, TrackVisScreen, TrackScreen, TrackSpectrumScreen, Trackvumeterscreen, Trackvumeterscreen2, TrackSpectrumScreen3, Trackvumeterscreen2 }
             
-            # TestVUMetersScreen, TestVUScreen,  }
+            # TestvumetersScreen, TestVUScreen,  }
 
-            # TestScreen, TestVUImageScreen1, TestVisualiserScreen, TestVUMetersScreen, TestVUScreen, TestSpectrumScreen, TestScreen}#, TestVUScreen, TestVUImageScreen1, TestVUImageScreen2, TestVUMetersScreen, TestSpectrumScreen }
+            # TestScreen, TestVUImageScreen1, TestVisualiserScreen, TestvumetersScreen, TestVUScreen, TestSpectrumScreen, TestScreen}#, TestVUScreen, TestVUImageScreen1, TestVUImageScreen2, TestvumetersScreen, TestSpectrumScreen }
 
         """ Screen types are:   Control for utility messages like vol change,  Test to exercise functionality, Base for mixed visual displays """
 

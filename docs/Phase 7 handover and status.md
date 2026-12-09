@@ -20,14 +20,14 @@
          │
 [Presets (Tier 3)]   ───► Immutable material styling packages (VUMeterStyle, BarStyle).
          │
-[Primitives (Tier 4)]───► Atomic visualizers (VUMeter, SpectrumFrame) & framers (Col/Row).
+[Primitives (Tier 4)]───► Atomic visualizers (VUDialMeter, SpectrumFrame) & framers (Col/Row).
 ```
 
 ### 2. State-Machine Envelope Resolution (`resolve_frame_envelope`)
 Every visualizer calls `self.resolve_frame_envelope(parent, config, visuals, *, patch_config, patch_visuals)`.
 * **Resolution Precedence:**
   $$\text{Caller (config/visuals)} > \text{Component Patch} > \text{Parent Context} > \text{Profile Defaults} > \text{Class Fallbacks}$$
-* **Direct Style Binding (`STYLE_TYPE`):** Component classes declare their target style class (e.g. `VUMeter.STYLE_TYPE = VUMeterStyle`, `MetaImages.STYLE_TYPE = ImageStyle`). The profile lookup matches directly on `STYLE_TYPE`, eliminating fuzzy string aliasing.
+* **Direct Style Binding (`STYLE_TYPE`):** Component classes declare their target style class (e.g. `VUDialMeter.STYLE_TYPE = VUMeterStyle`, `MetaImages.STYLE_TYPE = ImageStyle`). The profile lookup matches directly on `STYLE_TYPE`, eliminating fuzzy string aliasing.
 * **Component Blacklist (`NON_CARD_TYPES`):** Text lines (`TextFrame`, `MetaText`), layout framers (`ColFramer`, `RowFramer`), and internal timecode scrubbers (`PlayProgressFrame`, `TimecodeFrame`) are blacklisted from auto-outlines, preventing the "Russian nesting doll" matrix of boxes inside boxes.
 * **Declarative Opt-Out (`config=NOPROFILE`):** Passing `config=NOPROFILE` or `FrameConfig(outline=False)` provides an explicit, self-documenting mechanism to strip profile styling and render raw visual primitives.
 
@@ -56,7 +56,7 @@ $$\text{Cell Bounds} \xrightarrow{\text{margin}} \text{Outline / Glow (abs\_outl
 ## 3. Pending Architectural Decisions & Parked Items
 
 1. **Decouple `Image` from `Frame` (Task 7.4):**
-   * *Problem:* `Image` in `components.py` currently accepts `parent: Frame` and calls `parent.abs_rect()` to determine target size, which ties an asset loader to the layout tree and caused premature initialization bugs in `VUMeter`.
+   * *Problem:* `Image` in `components.py` currently accepts `parent: Frame` and calls `parent.abs_rect()` to determine target size, which ties an asset loader to the layout tree and caused premature initialization bugs in `VUDialMeter`.
    * *Target State:* Make `Image` a pure surface loading/scaling/caching utility. Introduce a shared static surface cache (`Image._surface_cache`) and a static dimension inspector (`Image.get_aspect_ratio(path)`), moving sizing responsibility strictly to the calling frame (`ArtFrame`).
 2. **Component vs. Visualizer Classification for `Bar`:**
    * *Analysis:* `Bar` in `components.py` currently inherits from `Frame` just to borrow coordinate scaling, causing it to register as a subframe in `parent.frames`.

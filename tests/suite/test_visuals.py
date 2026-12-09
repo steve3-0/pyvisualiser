@@ -349,7 +349,7 @@ class APICoverageScreen(Frame):
         # --- ROW 3: Audio Visualisers (Meters & Waveforms) & Z-Order ---
         r3 = rows.add_cols(ratios=(1, 1, 1), config=FrameConfig(padding=10))
         
-        r3 += VUMeter(r3, channel=Channel.MONO, config=FrameConfig(background=BackgroundStyle(colour='light', colour_opacity=0.2), outline=OutlineStyle(colour='alert', width=1)), visuals=VUMeterStyle(pivot=-0.2, endstops=(-PI/4, 3*PI/4)))
+        r3 += VUDialMeter(r3, channel=Channel.MONO, config=FrameConfig(background=BackgroundStyle(colour='light', colour_opacity=0.2), outline=OutlineStyle(colour='alert', width=1)), visuals=VUMeterStyle(pivot=-0.2, endstops=(-PI/4, 3*PI/4)))
         r3 += Oscilogramme(r3, channel=Channel.LEFT, config=FrameConfig(background=BackgroundStyle(colour='background')))
         
         z_test = Frame(r3, config=FrameConfig(background=BackgroundStyle(colour='mid'), outline=OutlineStyle(colour='foreground', width=1)))

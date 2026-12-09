@@ -12,7 +12,7 @@ from typing import Optional, Union, Tuple, Dict, Any
 # from pyvisualiser.styles.presets import NeonGlow
 from pyvisualiser.styles.styles import *
 
-from pyvisualiser.visualisers.vumeters import VUBar, VUMeter
+from pyvisualiser.visualisers.vumeters import VUBar, VUDialMeter
 from pyvisualiser.core.frame_config import Centred, FullScale, PI, FrameConfig
 from pyvisualiser.core.framecore import Frame   
 
@@ -119,7 +119,7 @@ class VUAPresetTestScreen(PresetTestFrame):
         super().__init__(platform, 
                          config=None, 
                          presets=VUAPresetList, 
-                         visualisercls=VUMeter
+                         visualisercls=VUDialMeter
                          )
 
 class SpectrumPresetTestScreen(PresetTestFrame):

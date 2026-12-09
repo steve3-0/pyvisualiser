@@ -10,15 +10,20 @@ from pyvisualiser.visualisers.oscillogramme import *
 from pyvisualiser.modules.vud_modules import *
 
 class VUScreen(Frame):
+    @property
+    def title(self):
+        return 'Basic Bar VU meter test'
 
+    @property
+    def type(self):
+        return 'Test'
     def __init__(self, platform):
         Frame.__init__(self, platform)
         cols=ColFramer(self,padpc=0.1)
         vubar_style=VUBarStyle(barsize_pc=0.2,  bar_style= BarStyle(colour_mode='vert', effects=BarEffects(threshold=0.6, scale=3.0, blur=0.9)))
-        cols += VUBar(cols, 'left', config=FrameConfig(align=('centre','middle')),
-                        visuals=vubar_style)
-        cols += VUBar(cols, 'right', config=FrameConfig(align=('centre','middle')),
-                        visuals=None)
+        cols += VUBar(cols, 'left')# config=FrameConfig(align=('centre','middle')),
+                        # visuals=vubar_style)
+        # cols += VUBar(cols, 'right', config=FrameConfig(align=('centre','middle')))
 
 class VU2Screen(Frame):
 
@@ -44,16 +49,16 @@ class VUVScreen(Frame):
         row1 += VU2chFrame(row1,  visuals=VUBarStyle(barsize_pc=0.3, 
                                                         bar_style=BarStyle(orient='vert', flip=False,segment_size=5, segment_gap=4, corner_radius=4, edge_softness=0.05)))
         row2 = RowFramer(cols)
-        row2 += VUFlipFrame(row2, visuals=VUBarStyle(barsize_pc=0.7, 
+        row2 += VU2chFlipFrame(row2, visuals=VUBarStyle(barsize_pc=0.7, 
                                                         bar_style=BarStyle(orient='horz', flip=True, led_h=5, led_gap=5,  
                                                    effects=BarEffects(threshold=0.6, scale=2.0, blur=0.7, alpha=80))))
-        row2 += VUFlipFrame(row2,  visuals=VUBarStyle(barsize_pc=0.7, 
+        row2 += VU2chFlipFrame(row2,  visuals=VUBarStyle(barsize_pc=0.7, 
                                                         bar_style=BarStyle(orient='horz', flip=False,led_h=5, led_gap=5, 
                                                     effects=BarEffects(threshold=0.6, scale=2.0, blur=0.7, alpha=80))))
         row3 = RowFramer(cols)
-        row3 += VUFlipFrame(row3, visuals=VUBarStyle(barsize_pc=0.3, 
+        row3 += VU2chFlipFrame(row3, visuals=VUBarStyle(barsize_pc=0.3, 
                                                         bar_style=BarStyle(orient='vert', flip=True, led_h=5, segment_size=10, segment_gap=1, corner_radius=0, edge_softness=0.05)))
-        row3 += VUFlipFrame(row3, visuals=VUBarStyle(barsize_pc=0.3, 
+        row3 += VU2chFlipFrame(row3, visuals=VUBarStyle(barsize_pc=0.3, 
                                                         bar_style=BarStyle(orient='vert', flip=False, led_h=5, segment_size=10, segment_gap=1, corner_radius=0, edge_softness=0.05)))
 
 
@@ -71,9 +76,9 @@ class TestVUScreen(Frame):
         back = BackgroundStyle(colour= 'background')
         Frame.__init__(self, platform, config=FrameConfig(background=back))
         self += VU2chFrame(self, config=FrameConfig(scalers=(0.25, 1.0), align=('left', 'top')), visuals=VUBarStyle(bar_style=BarStyle(orient='vert', flip=False)))
-        self += VUFlipFrame(self, config=FrameConfig(scalers=(0.25, 1.0), align=('right', 'bottom')), visuals=VUBarStyle(bar_style=BarStyle(orient='vert', flip=True)))
-        self += VU2chHorzFrame(self, config=FrameConfig(scalers=(0.5, 0.5), align=('centre', 'top')), tip=True)
-        self += VUFlipFrame(self, config=FrameConfig(scalers=(0.5, 0.5), align=('centre', 'bottom')), visuals=VUBarStyle(bar_style=BarStyle(orient='horz', flip=False)))
+        self += VU2chFlipFrame(self, config=FrameConfig(scalers=(0.25, 1.0), align=('right', 'bottom')), visuals=VUBarStyle(bar_style=BarStyle(orient='vert', flip=True)))
+        self += VU2chHorzFrame(self, config=FrameConfig(scalers=(0.5, 0.5), align=('centre', 'top')))
+        self += VU2chFlipFrame(self, config=FrameConfig(scalers=(0.5, 0.5), align=('centre', 'bottom')), visuals=VUBarStyle(bar_style=BarStyle(orient='horz', flip=False)))
 
 class IntensityTestScreen(Frame):
 

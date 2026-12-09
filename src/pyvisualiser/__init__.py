@@ -71,7 +71,7 @@ from .core.render import RenderContext, RenderTarget, Compositor, RenderPass, Bl
 from .core.frame_config import FrameConfig  # Unified layout, hierarchy, and styling specification for any Frame
 
 # Visualiser Components
-from .visualisers.vumeters import VUBar, VUMeter
+from .visualisers.vumeters import VUBar, VUDialMeter
 from .visualisers.metadata import MetaText, MetaImages
 from .visualisers.playprogress import PlayProgressFrame, CircularProgress
 from .visualisers.text import TextFrame
@@ -82,8 +82,8 @@ from .visualisers.glvisualisers import ShaderFrame, Kalidoscope, SpectrumMesh
 from .core.glwrapper import GLSLFrame, GLSLRenderPass
 
 
-from .modules.vua_modules import VUMeterImageFrame
-from .modules.vud_modules import VU2chFrame, VU2chHorzFrame, VUFlipFrame
+from .modules.vua_modules import *
+from .modules.vud_modules import VU2chFrame, VU2chHorzFrame, VU2chFlipFrame
 from .modules.spectrum_modules import *
 from .modules.vua_modules import *
 from .modules.metadata_modules import MetaDataFrame
@@ -165,11 +165,11 @@ __all__ = [
     "BlurPass",
     "CompositePass",
     "VUBar",
-    "VUMeter",
+    "VUDialMeter",
     "VU2chFrame",
     "VU2chHorzFrame",
-    "VUFlipFrame",
-    "VUMeterImageFrame",
+    "VU2chFlipFrame",
+    "VUDialMeterImageFrame",
     "SpectrumFrame",
     "Spectrum",
     "Diamondiser",

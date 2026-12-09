@@ -153,7 +153,7 @@ Refactor constructors across visualizers, backgrounds, and layout managers to st
    * Standardize `ReflectionStyle(size, opacity)`.
    * Enforce `MetaImages(parent, config: Optional[FrameConfig] = None, art_type: str = 'album', reflection: Optional[ReflectionStyle] = None)`.
 3. **Pillar 3 & 4 (Gauges, Bars & Decoupled Ballistics):**
-   * Refactor `VUMeter(parent, channel: Channel, visuals: VUMeterStyle, ballistics: MeterBallistics, config: Optional[FrameConfig] = None)`.
+   * Refactor `VUDialMeter(parent, channel: Channel, visuals: VUMeterStyle, ballistics: MeterBallistics, config: Optional[FrameConfig] = None)`.
    * Refactor `VUBar(parent, channel: Channel, visuals: BarStyle, ballistics: MeterBallistics, config: Optional[FrameConfig] = None)`.
    * Refactor `SpectrumFrame(parent, channel: Channel, visuals: SpectrumStyle, bar_visuals: BarStyle, ballistics: BarBallistics, config: Optional[FrameConfig] = None)`.
 4. **Pillar 5 (Emissive Shaders):**
@@ -186,7 +186,7 @@ To prove the API simplifies screen design, build and validate five distinct refe
 
 #### Screen Archetype 1: `AnalogConsoleHero` (Pillars 1, 2, 3, 4)
 * **Goal:** A classic studio preamp layout.
-* **Elements:** Dual analogue meters (`VUMeterPresets.TungstenLuxury`), ambient warm edge lighting (`BackgroundPresets.AmbientEdgeLit`), floating metal chassis borders, and a centered metadata stack (`Track`, `Artist`, `SampleRate`).
+* **Elements:** Dual analogue meters (`VUDialMeterPresets.TungstenLuxury`), ambient warm edge lighting (`BackgroundPresets.AmbientEdgeLit`), floating metal chassis borders, and a centered metadata stack (`Track`, `Artist`, `SampleRate`).
 * **Ergonomic Test:** The entire screen must be declarative, cleanly defined in fewer than 40 lines of Python with zero manual pixel calculations.
 
 #### Screen Archetype 2: `SpectrumHorizonHero` (Pillars 1, 2, 3, 4, 5)
@@ -208,7 +208,7 @@ To prove the API simplifies screen design, build and validate five distinct refe
 ---
 
 ### Task 4.4: Deprecation Warning Instrumentation
-* Instrument all legacy parameter access points (`Frame.__init__`, `Bar.__init__`, `VUMeter.__init__`, `BackgroundBase.__init__`).
+* Instrument all legacy parameter access points (`Frame.__init__`, `Bar.__init__`, `VUDialMeter.__init__`, `BackgroundBase.__init__`).
 * Emit explicit `DeprecationWarning`s when dictionaries or loose positional arguments are detected.
 * Run all five screens via `python tests/run.py` and verify zero runtime deprecation warnings are logged.
 
@@ -221,7 +221,7 @@ Once the Phase 4 dogfooding suite passes, **delete all technical debt, bridges, 
 
 ### Tasks
 * **Task 5.1: Purge Constructor Fallbacks & Loose Arguments:**
-  * Remove `*args` and loose `**kwargs` from `Frame`, `AxisFramer`, `ColFramer`, `RowFramer`, `VUMeter`, `VUBar`, and `SpectrumFrame`.
+  * Remove `*args` and loose `**kwargs` from `Frame`, `AxisFramer`, `ColFramer`, `RowFramer`, `VUDialMeter`, `VUBar`, and `SpectrumFrame`.
   * Make `config: FrameConfig` the mandatory/first-class contract.
 * **Task 5.2: Purge Dictionary Unpacking in Styles & Outlines:**
   * Delete all `if isinstance(outline, dict):` and `if isinstance(background, dict):` branches across `components.py` and `backgrounds.py`.
@@ -287,7 +287,7 @@ Deliver the real-time visual design tool for tuning profiles and exporting prese
 * **Task 8.2: Dynamic Parameter Propagation:**
   * Wire keyboard adjustments (`intensity`, `softness`, `threshold`, `warmth`, `energy`) to update the compositor live *and* propagate changes down to active screen components.
 * **Task 8.3: Preset Exporter (`S` Key):**
-  * Pressing `S` serializes the tuned parameters into formatted Python code (e.g. `VUMeterPresets.CustomTuned = ...`) printed to the console or written to `presets/custom_presets.py`.
+  * Pressing `S` serializes the tuned parameters into formatted Python code (e.g. `VUDialMeterPresets.CustomTuned = ...`) printed to the console or written to `presets/custom_presets.py`.
 
 ---
 
@@ -331,7 +331,7 @@ The execution plan below is fully comprehensive, ensuring 100% coverage of all 6
 │ • 4.2 Core Component Signatures Across All 6 Pillars                   │
 │     - Pillar 1: Frame, ColFramer, RowFramer                            │
 │     - Pillar 2 & 3: BackgroundBase, Outline, Line, Box, MetaImages     │
-│     - Pillar 3 & 4: VUMeter, VUBar, SpectrumFrame, Diamondiser       │
+│     - Pillar 3 & 4: VUDialMeter, VUBar, SpectrumFrame, Diamondiser       │
 │     - Pillar 5: ShaderFrame & GLSLFrame                                │
 │     - Pillar 6: TextFrame, MetaData, PlayProgressFrame, Oscillogramme  │
 │ • 4.3 Modular Domain Preset Libraries (`presets/`)                     │
@@ -417,7 +417,7 @@ PHASE 6: SNAPSHOT PROPAGATION & COMPONENT STATE MIGRATION
 ├─ Task 6.1: Recursive Snapshot Pumping in ScreenController.run()
 ├─ Task 6.2: Refactor PlayProgress & TimecodeMixin to consume MediaSnapshot
 ├─ Task 6.3: Refactor MetaData & TextFrame to consume MediaSnapshot
-├─ Task 6.4: Refactor VUMeter, VUBar & Spectrum to consume AudioSnapshot
+├─ Task 6.4: Refactor VUDialMeter, VUBar & Spectrum to consume AudioSnapshot
 └─ Task 6.5: Automated Test Harness: test_snapshot_propagation.py
      └─ Regression Check: python tests/run.py --meta --vua --spec
 

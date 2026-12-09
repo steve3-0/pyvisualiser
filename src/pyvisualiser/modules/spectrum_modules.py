@@ -23,47 +23,44 @@ from pyvisualiser.styles.styles import *
 from pyvisualiser.presets.spectrum_presets import SpectrumPresets
 from pyvisualiser.visualisers.spectrum import SpectrumFrame, Diamondiser, Octaviser
 
+from dataclasses import replace
 
 class StereoSpectrumFrame(Frame):
     """Dual-channel vertical split spectrum analyzer."""
+    STYLE_TYPE = SpectrumStyle
+    DEFAULT_PRESET = SpectrumPresets.DEFAULT
+
     def __init__(
         self,
         parent,
         config: Optional[FrameConfig] = None,
         visuals: Optional[SpectrumStyle] = None
     ):
-        resolved_config, resolved_visuals = self.resolve_frame_envelope(
-            parent=parent,
-            config=config,
-            visuals=visuals,
-            default_preset=SpectrumPresets.DEFAULT,
-        )
-
-        super().__init__(parent, config=resolved_config)
-        self.spectrum_style = resolved_visuals if resolved_visuals is not None else SpectrumStyle(barw_min=15, barsize_pc=0.5)
+        super().__init__(parent, config=config, visuals=visuals, patch_config=FrameConfig(outline=False))
         self.configure()
 
     def configure(self):
+        # if self.style is None: raise ValueError("no visuals")
         style_r = SpectrumStyle(
-            barsize_pc=self.spectrum_style.barsize_pc,
-            barw_min=self.spectrum_style.barw_min,
+            barsize_pc=self.style.barsize_pc,
+            barw_min=self.style.barw_min,
             bar_style=BarStyle(led_gap=5, peak_h=3, radius=0)
         )
         style_l = SpectrumStyle(
-            barsize_pc=self.spectrum_style.barsize_pc,
-            barw_min=self.spectrum_style.barw_min,
-            bar_style=BarStyle(led_gap=5, peak_h=3, radius=0)
+            barsize_pc=self.style.barsize_pc,
+            barw_min=self.style.barw_min,
+            bar_style=BarStyle(led_gap=5, peak_h=3, radius=0, flip=True)
         )
         self += SpectrumFrame(
             self,
             channel=Channel.RIGHT,
-            config=FrameConfig(scalers=(1.0, 0.5), align=('left', 'top')),
+            config=FrameConfig(scalers=(1.0, 0.5), align=('left', 'top'), outline=False),
             visuals=style_r
         )
         self += SpectrumFrame(
             self,
             channel=Channel.LEFT,
-            config=FrameConfig(scalers=(1.0, 0.5), align=('left', 'bottom')),
+            config=FrameConfig(scalers=(1.0, 0.5), align=('left', 'bottom'), outline=False),
             visuals=style_l
         )
 
@@ -80,78 +77,139 @@ class StereoSpectrumFrame(Frame):
 
 class Spectrum2chFrame(Frame):
     """Dual-channel side-by-side vertical split spectrum."""
+    STYLE_TYPE = SpectrumStyle
+    DEFAULT_PRESET = SpectrumPresets.DEFAULT
+
     def __init__(
         self,
         parent,
         config: Optional[FrameConfig] = None,
         visuals: Optional[SpectrumStyle] = None
     ):
-        resolved_config, resolved_visuals = self.resolve_frame_envelope(
-            parent=parent,
-            config=config,
-            visuals=visuals,
-            default_preset=SpectrumPresets.DEFAULT,
-        )
-        super().__init__(parent, config=resolved_config)
-        self.spectrum_style = visuals
+        super().__init__(parent, config=config, visuals=visuals, patch_config=FrameConfig(outline=False))
         self.configure()
 
     def configure(self):
         from pyvisualiser.core.framecore import ColFramer
-        cols = ColFramer(self, col_ratios=(1, 1), config=FrameConfig(scalers=(0.7, 0.7), padding=10))
-        cols += SpectrumFrame(cols, channel=Channel.LEFT, visuals=self.spectrum_style)
-        cols += SpectrumFrame(cols, channel=Channel.RIGHT, visuals=self.spectrum_style)
+        cols = ColFramer(self, col_ratios=(1, 1), config=FrameConfig(padding=10))
+        cols += SpectrumFrame(cols, channel=Channel.LEFT)
+        cols += SpectrumFrame(cols, channel=Channel.RIGHT)
 
 
 
 class SpectrumStereoFrame(Frame):
+    STYLE_TYPE = SpectrumStyle
+    DEFAULT_PRESET = SpectrumPresets.DEFAULT
 
-    def __init__(self, parent, scalers=None, align=None, config=None):
-        Frame.__init__(self, parent, config=config)
-        bar = BarStyle(flip=False, led_gap=2, peak_h=0, radius=2, colour_mode='vert')
+    def __init__(
+        self,
+        parent,
+        config: Optional[FrameConfig] = None,
+        visuals: Optional[SpectrumStyle] = None
+    ):
+        super().__init__(parent, config=config, visuals=visuals, patch_config=FrameConfig(outline=False))
+        self.configure()
+
+    def configure(self):
+        bar = BarStyle(flip=False, led_gap=2, peak_h=2, led_h=2,radius=2, colour_mode='vert')
         col = ColFramer(self)
-        col += SpectrumFrame(col, 'left', config=FrameConfig(theme='rainbow', background=None), visuals=SpectrumStyle(barw_min=10, barsize_pc=0.4, flip=True, bar_style=bar))
-        col += SpectrumFrame(col, 'right', config=FrameConfig(theme='rainbow', background=None), visuals=SpectrumStyle(barw_min=10, barsize_pc=0.4, bar_style=bar))
+        col += SpectrumFrame(col, 'left', config=FrameConfig(outline=False), visuals=SpectrumStyle(colour_mode='horz',barw_min=1, barsize_pc=0.4, flip=True, bar_style=bar))
+        col += SpectrumFrame(col, 'right', config=FrameConfig(outline=False), visuals=SpectrumStyle(colour_mode='horz',barw_min=1, barsize_pc=0.4, bar_style=bar))
 
 class SpectrumStereoLRFrame(Frame):
+    STYLE_TYPE = SpectrumStyle
+    DEFAULT_PRESET = SpectrumPresets.DEFAULT
 
-    def __init__(self, parent, config=None):
-        Frame.__init__(self, parent, config=config)
-        bar = BarStyle(flip=True, led_gap=1, peak_h=1, radius=2)
-        self += SpectrumFrame(self, 'right', config=FrameConfig(theme='white',scalers=(1.0, 0.5), align=('left', 'top')), visuals=SpectrumStyle(barw_min=12, bar_style=bar))
-        self += SpectrumFrame(self, 'left', config=FrameConfig(scalers=(1.0, 0.5), theme='red',align=('left', 'bottom')), visuals=SpectrumStyle(barw_min=12, bar_style=bar))
+    def __init__(
+        self,
+        parent,
+        config: Optional[FrameConfig] = None,
+        visuals: Optional[SpectrumStyle] = None
+    ):
+        super().__init__(parent, config=config, visuals=visuals, patch_config=FrameConfig(outline=False))
+        self.configure()
+
+    def configure(self):
+        bar = BarStyle(flip=False, led_gap=1, peak_h=1, radius=2)
+        spect=SpectrumStyle(barsize_pc=0.1,barw_min=5, bar_style=bar)
+        row = self.add_rows()
+        row += SpectrumFrame(row, 'right', config=FrameConfig(), visuals=spect)
+        row += SpectrumFrame(row, 'left', config=FrameConfig(), visuals=spect)
 
 class SpectrumStereoSplitFrame(Frame):
+    STYLE_TYPE = SpectrumStyle
+    DEFAULT_PRESET = SpectrumPresets.DEFAULT
 
-    def __init__(self, parent, config=None):
-        Frame.__init__(self, parent, config=config)
+    def __init__(
+        self,
+        parent,
+        config: Optional[FrameConfig] = None,
+        visuals: Optional[SpectrumStyle] = None
+    ):
+        super().__init__(parent, config=config, visuals=visuals, patch_config=FrameConfig(outline=False))
+        self.configure()
+
+    def configure(self):
         rows = RowFramer(self)
-        bar_style = BarStyle(led_gap=0, flip=False, tip=True)
-        rows += SpectrumFrame(rows, 'right', config=FrameConfig(scalers=(1.0, 0.5), align=('left', 'top')), visuals=SpectrumStyle(barw_min=5, barsize_pc=0.5, bar_style=bar_style))
-        bar_style = BarStyle(led_gap=0, flip=True, tip=True)
-        rows += SpectrumFrame(self, 'left', config=FrameConfig(scalers=(1.0, 0.5), align=('left', 'bottom')), visuals=SpectrumStyle(barw_min=5, barsize_pc=0.5, bar_style=bar_style))
+        r_bar_style = BarStyle(led_gap=0, flip=False, tip=True)
+        rows += SpectrumFrame(rows, 'right', config=FrameConfig(outline=False), visuals=SpectrumStyle(barw_min=5, barsize_pc=0.5, bar_style=r_bar_style))
+        l_bar_style = BarStyle(led_gap=0, flip=True, tip=True)
+        rows += SpectrumFrame(self, 'left', config=FrameConfig(outline=False), visuals=SpectrumStyle(barw_min=5, barsize_pc=0.5, bar_style=l_bar_style))
 
 class SpectrumStereoOffsetFrame(Frame):
+    STYLE_TYPE = SpectrumStyle
+    DEFAULT_PRESET = SpectrumPresets.DEFAULT
 
-    def __init__(self, parent, config=None):
-        Frame.__init__(self, parent, config=config)
-        self += SpectrumFrame(self, 'right', config=FrameConfig(scalers=(1.0, 1.0), align=('left', 'top'), theme='red', background=None), visuals=SpectrumStyle(barw_min=8, barsize_pc=1.5, bar_style=BarStyle(led_gap=0, tip=True, right_offset=2)))
-        self += SpectrumFrame(self, 'left', config=FrameConfig(scalers=(1.0, 1.0), align=('left', 'bottom'), theme='blue', background=None), visuals=SpectrumStyle(barw_min=8, barsize_pc=1.5, bar_style=BarStyle(led_gap=0, tip=True)))
+    def __init__(
+        self,
+        parent,
+        config: Optional[FrameConfig] = None,
+        visuals: Optional[SpectrumStyle] = None
+    ):
+        super().__init__(parent, config=config, visuals=visuals, patch_config=FrameConfig(outline=False))
+        self.configure()
 
-class StereoSpectrumFrame(Frame):
+    def configure(self):
+        self += SpectrumFrame(self, 'right', config=FrameConfig(outline=False))
 
-    def __init__(self, parent):
-        super().__init__(parent)
-        self += SpectrumFrame(self, 'right', config=FrameConfig(scalers=(1.0, 0.5), align=('left', 'top')), 
-                              visuals=SpectrumStyle(barw_min=15, barsize_pc=0.5, bar_style=BarStyle(led_gap=5, peak_h=3, radius=0)))
-        self += SpectrumFrame(self, 'left', config=FrameConfig(scalers=(1.0, 0.5), align=('left', 'bottom')), 
-                              visuals=SpectrumStyle(barw_min=15, barsize_pc=0.5, bar_style=BarStyle(led_gap=5, peak_h=3, radius=0, flip=True)))
-' Spectrum Analyser based Screens '
 
-class Spectrum2chFrame(Frame):
+        profile_style = ProfileManager.get_active().get_default_visuals(SpectrumFrame)
+        # print("REFRACTION CHECK:", profile_style.bar_style.effects.reflection)
+        visuals=replace(profile_style, bar_style=replace(profile_style.bar_style, right_offset=20))
 
-    def __init__(self, parent,config=None):
-        Frame.__init__(self, parent, config=config)
-        rows = ColFramer(self, config=FrameConfig(scalers=(0.7, 0.7), padding=10, outline=OutlineStyle(width= 4, colour='light')))
-        rows += SpectrumFrame(rows, 'left')
-        rows += SpectrumFrame(rows, 'right')
+
+        self += SpectrumFrame(self, 'right', config=FrameConfig(outline=False,theme='meter1'),  visuals=visuals)
+        self += SpectrumFrame(self, 'left', config=FrameConfig(outline=False,theme='ocean'))
+
+class MonoSpectrumLEDScreen(Frame):
+    """ Volume/Source on left - Stereo Spectrum overlaid """
+    STYLE_TYPE = SpectrumStyle
+    DEFAULT_PRESET = SpectrumPresets.DEFAULT
+
+    def __init__(
+        self,
+        parent,
+        config: Optional[FrameConfig] = None,
+        visuals: Optional[SpectrumStyle] = None
+    ):
+        super().__init__(parent, config=config, visuals=visuals, patch_config=FrameConfig(outline=False))
+
+        self += SpectrumFrame(self, 'mono', 
+                              visuals=SpectrumStyle(barw_min=6, barsize_pc=0.2, 
+                                                    bar_style=BarStyle(peak_h=2, led_gap=3, led_h=4),
+                             ballistics=BarBallistics(attack_rate=0.9, decay_rate=0.05, peak_decay_rate=0.005, smoothing_factor=0.5)))
+
+class MonoSpectrumScreen(Frame):
+    """ Volume/Source on left - Stereo Spectrum overlaid """
+    STYLE_TYPE = SpectrumStyle
+    DEFAULT_PRESET = SpectrumPresets.DEFAULT
+
+    def __init__(
+        self,
+        parent,
+        config: Optional[FrameConfig] = None,
+        visuals: Optional[SpectrumStyle] = None
+    ):
+        super().__init__(parent, config=config, visuals=visuals, patch_config=FrameConfig(outline=False))
+
+        self += SpectrumFrame(self, channel='mono', visuals=SpectrumStyle(barsize_pc=1, bar_style=BarStyle(led_gap=0)))

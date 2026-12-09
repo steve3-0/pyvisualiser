@@ -43,7 +43,7 @@ class VUDigitalPresets:
 
     # 2. OLED Minimal Dual Blade (Ultra-clean solid bar with smooth edges)
     OLED_MINIMAL_VU = VUBarStyle(
-        barsize_pc=0.55,
+        barsize_pc=0.3,
         bar_style=BarStyle(
             orient='vert',
             led_h=12,

@@ -25,26 +25,46 @@ from   pathlib import Path
 import os
 
 from pyvisualiser.styles.colour_palette import COLOUR_THEMES, purple, ThemeRegistry
-# from pyvisualiser.styles.presets import BackgroundDefault, PaletteDefault, OutlineDefault
+from pyvisualiser.presets.background_presets import BackgroundPresets
+from pyvisualiser.styles.styles import BackgroundStyle
 from pyvisualiser.core.profile import ProfileManager
 from pyvisualiser.core.frame_config import FrameConfig, Centred, FullScale, PI, NOPROFILE
 from dataclasses import fields, replace, is_dataclass
 
+import logging
+logger = logging.getLogger(__name__)
+
 def merge_dataclass(base: Any, patch: Any) -> Any:
-    """Non-destructively merges non-None fields from patch over base."""
+    """Recursively and non-destructively merges non-None fields from patch over base."""
     if base is None:
         return patch
     if patch is None or not is_dataclass(patch):
         return base
 
+    # If types differ but both are dataclasses, try to merge matching fields if possible, 
+    # or fallback to patch. But here they match (SpectrumStyle -> SpectrumStyle).
+    if type(base) is not type(patch):
+        return patch
+
     overrides = {}
     for f in fields(patch):
-        val = getattr(patch, f.name)
-        # Only override if patch explicitly specified a value
-        if val is not None:
-            overrides[f.name] = val
+        patch_val = getattr(patch, f.name)
+        base_val = getattr(base, f.name)
 
-    return replace(base, **overrides) if overrides else base
+        if patch_val is not None:
+            if is_dataclass(patch_val) and is_dataclass(base_val):
+                # Deep recursive merge for nested style objects (like bar_style inside SpectrumStyle)
+                overrides[f.name] = merge_dataclass(base_val, patch_val)
+            else:
+                overrides[f.name] = patch_val
+        else:
+            overrides[f.name] = base_val
+
+    # return replace(base, **overrides)
+    result = replace(base, **overrides)
+    # print(f"[MERGE DEBUG] base type: {type(base).__name__} | patch type: {type(patch).__name__}")
+    # print(f"[MERGE DEBUG] merged result bar_style: {getattr(result, 'bar_style', 'N/A')}")
+    return result
 
 """
 Geometry is a fundemental class that manages the coordinate system of a frame, and provides methods to convert between relative and absolute coordinates, as well as alignment and scaling.
@@ -523,16 +543,16 @@ class Geometry():
         self.endstops      = [0,2*PI] if endstops is None else list(endstops)
         minmax= [self.arctheta(self.endstops[0]), self.arctheta(self.endstops[1])]
 
-        for val in range(int(self.arctheta(self.endstops[0])*100), int(self.arctheta(self.endstops[1])*100)):
-            xy = self.anglexy(val/100, radius)
+        # for val in range(int(self.arctheta(self.endstops[0])*100), int(self.arctheta(self.endstops[1])*100)):
+        #     xy = self.anglexy(val/100, radius)
 
-            if xy[0]< self.x0 and val/100>minmax[0]:
-                # print("min", xy, minmax, val/100, self.x0, self.x1, self.endstops)
-                minmax[0], self.endstops[0] = val/100, self.theta(val/100)+PI/2
+        #     if xy[0]< self.x0 and val/100>minmax[0]:
+        #         # print("min", xy, minmax, val/100, self.x0, self.x1, self.endstops)
+        #         minmax[0], self.endstops[0] = val/100, self.theta(val/100)+PI/2
 
-            if xy[0]> self.x1 and val/100<minmax[1]:
-                minmax[1], self.endstops[1] = val/100, self.theta(val/100)+PI/2
-                # print("max", xy, minmax, val/100, self.x0, self.x1, self.endstops)
+        #     if xy[0]> self.x1 and val/100<minmax[1]:
+        #         minmax[1], self.endstops[1] = val/100, self.theta(val/100)+PI/2
+        #         # print("max", xy, minmax, val/100, self.x0, self.x1, self.endstops)
 
         # print("Geometry.anglescale>", minmax, (minmax[1]-minmax[0]))
         # print("Geometry.anglescale> start endstops", endstops, "after", self.endstops, "minmax", minmax, "scale", (minmax[1]-minmax[0]), )
@@ -630,15 +650,33 @@ class Frame(Geometry):
         padding     is a % additional scaling added to the absolute size is a smaller than the scaled size
         
     """
+    STYLE_TYPE = None
+    DEFAULT_PRESET = None
 
-    def __init__(self, parent, config: Optional[FrameConfig] = None):
+    def __init__(
+        self,
+        parent: Any,
+        config: Optional[FrameConfig] = None,
+        visuals: Optional[Any] = None,
+        *,
+        patch_config: Optional[FrameConfig] = None,
+        patch_visuals: Optional[Any] = None,
+    ) -> None:
+
         """
         Initialise a Frame container strictly via a FrameConfig specification.
         Child frames automatically inherit theme and context from the parent container.
         Top-level screens adopt ambient theme and atmosphere from the active Profile.
         """
         # 1. Resolve configuration or fall back to default
-        self.config = config if config is not None else FrameConfig.default()
+        #    Automatically run class-driven state-machine envelope resolution
+        self.config, self.style = self.resolve_frame_envelope(
+            parent=parent,
+            config=config,
+            visuals=visuals,
+            patch_config=patch_config,
+            patch_visuals=patch_visuals,
+        )
 
         self.scalers = self.config.scalers
         self.alignment = self.config.align
@@ -652,13 +690,14 @@ class Frame(Geometry):
         # Note: Checks component class for INTRINSIC_ASPECT_RATIO if config.lock_aspect is True
         default_intrinsic = getattr(self, 'INTRINSIC_ASPECT_RATIO', None)
         self.target_aspect = self.config.resolve_aspect_ratio(default_intrinsic)
+        # print(self.target_aspect, self.__class__)
 
         # 2. Hierarchy & Context Inheritance
         if isinstance(parent, Frame):
             # -------------------------------------------------------------
             # Sub-frame: scale to parent's inner canvas
             # - Layout framers (ColFramer, RowFramer) have config.outline=None -> no outline.
-            # - Visualizers (VUMeter, etc.) have config.outline from resolve_frame_envelope() -> profile outline!
+            # - Visualizers (VUDialMeter, etc.) have config.outline from resolve_frame_envelope() -> profile outline!
             # -------------------------------------------------------------
             bounds = parent.canvas_coords()
             self.platform = parent.platform
@@ -691,14 +730,30 @@ class Frame(Geometry):
                 self.theme = active_profile.theme.name.lower()
 
             # TOP-LEVEL SCREEN ATMOSPHERE: Config background overrides profile atmosphere
-            # Precedence: Explicit config.background -> Profile.background -> Profile.defaults["Background"] -> BackgroundDefault
+            # Precedence: Explicit config.background 
+            #          -> Profile.background 
+            #          -> Profile.defaults lookup for "Background" / "BackgroundFrame" / BackgroundStyle
+            #          -> Profile class/component default via get_default_visuals(cls)
+            #          -> Global Fallback (BackgroundDefault)
             if self.config.background is not None:
                 resolved_background = self.config.background
             elif active_profile.background is not None:
                 resolved_background = active_profile.background
             else:
-                profile_bg_default = active_profile.get_default_visuals("Background")
-                resolved_background = profile_bg_default if profile_bg_default is not None else BackgroundDefault
+                # 1. Try looking up semantic background keys from the active profile defaults
+                profile_bg_default = (
+                    active_profile.get_default_visuals("Background") or
+                    active_profile.get_default_visuals("BackgroundFrame") or
+                    active_profile.get_default_visuals(BackgroundStyle)
+                )
+                
+                # 2. If profile doesn't specify one, ask the class itself via get_default_visuals(cls)
+                if profile_bg_default:
+                    profile_bg_default = active_profile.get_default_visuals(self.__class__)
+                    print("FrameCore.__init__> DEBUG : picking up default background")
+
+                # 3. Ultimate fallback sentinel
+                resolved_background = profile_bg_default if profile_bg_default is not None else BackgroundPresets.DEFAULT
 
             # TOP-LEVEL SCREEN OUTLINE ATMOSPHERE:
             # Precedence: Explicit config.outline -> Profile.outline -> Profile.defaults["Outline"] -> OutlineDefault
@@ -731,6 +786,8 @@ class Frame(Geometry):
         self.colours = Colour(self.theme, self.w)
         self.background_frame = self.platform.create_background(self, resolved_background)
 
+        return self.style
+
 
     def __iadd__(self, frame):
         self.frames.append(frame)
@@ -747,15 +804,14 @@ class Frame(Geometry):
             self.scale(scalers)
             self.align(align, offset)
 
-            # Snapshot existing children before rebuilding `self.frames`
-            existing_children = list(self.frames)
+
 
             if hasattr(self, "configure"):
                 self.frames.clear()
                 self.configure()
 
             # Propagate new canvas bounds to children (`f.update_geometry` calls `f.configure()`)
-            for f in existing_children:
+            for f in list(self.frames):
                 f.update_geometry(self.canvas_coords())
 
         except Exception as e:
@@ -878,7 +934,6 @@ class Frame(Geometry):
         "TextFrame", "MetaText",
         "TimecodeFrame", "ColFramer", "RowFramer",
     }
-    STYLE_TYPE = None  # Base class default
 
     @classmethod
     def resolve_frame_envelope(
@@ -904,23 +959,21 @@ class Frame(Geometry):
         """
         active_profile = ProfileManager.get_active()
         is_no_profile = (config is NOPROFILE) or (config is not None and getattr(config, "no_profile", False))
-
         # -------------------------------------------------------------
         # 1. THEME PIPELINE
-        # Caller -> Patch -> Parent Frame -> Profile Active -> 'std'
         # -------------------------------------------------------------
         resolved_theme = _first_valid(
             getattr(config, "theme", None),
             getattr(patch_config, "theme", None),
             getattr(parent, "theme", None),
             getattr(getattr(parent, "config", None), "theme", None),
-            None if is_no_profile else active_profile.theme.name,
+            None if is_no_profile else getattr(active_profile, "active_theme_name", None),
             "std",
         )
 
+
         # -------------------------------------------------------------
         # 2. OUTLINE PIPELINE
-        # Check explicit False/disable first, then search providers
         # -------------------------------------------------------------
         if is_no_profile or (config and config.outline is False) or (patch_config and patch_config.outline is False):
             resolved_outline = None
@@ -933,7 +986,6 @@ class Frame(Geometry):
 
         # -------------------------------------------------------------
         # 3. CONFIG MERGE (Non-destructive)
-        # Base (Theme/Outline) < Component Patch < Caller Config
         # -------------------------------------------------------------
         resolved_config = FrameConfig(theme=resolved_theme, outline=resolved_outline)
         if patch_config:
@@ -942,26 +994,42 @@ class Frame(Geometry):
             resolved_config = merge_dataclass(resolved_config, config)
 
         # -------------------------------------------------------------
-        # 4. VISUALS PIPELINE
-        # Caller -> Profile Default (Class or STYLE_TYPE) -> Class Preset
+        # 4. VISUALS PIPELINE (Hardened Precedence)
+        # Precedence: 
+        #   1. Explicit caller `visuals` argument
+        #   2. Explicit `patch_visuals`
+        #   3. Profile Default for this specific class/STYLE_TYPE (if profile active)
+        #   4. Class-level `DEFAULT_PRESET`
+        #   5. None / Fallback
         # -------------------------------------------------------------
+        profile_default = None
+        if not is_no_profile:
+            # Query profile for this class or its STYLE_TYPE contract
+            profile_default = active_profile.get_default_visuals(cls)
+            if profile_default is None and hasattr(cls, "STYLE_TYPE") and cls.STYLE_TYPE is not None:
+                profile_default = active_profile.get_default_visuals(cls.STYLE_TYPE)
+
+        # Strict Precedence Order: Caller > Patch > Profile Default > Class Default
         base_visuals = _first_valid(
             visuals,
-            None if is_no_profile else active_profile.get_default_visuals(cls),
+            profile_default,
             getattr(cls, "DEFAULT_PRESET", None),
         )
 
-        # Only raise if the component explicitly declares it expects a style
-        # (i.e. has a STYLE_TYPE or DEFAULT_PRESET) and resolution failed completely:
+        # Diagnostic warning if visuals expected but completely missing
         expects_visuals = (getattr(cls, "STYLE_TYPE", None) is not None) or (getattr(cls, "DEFAULT_PRESET", None) is not None)
-        
         if base_visuals is None and expects_visuals:
+            logger.warning(
+                f"[**] Frame.resolve > Frame '{cls.__name__}' expects visuals "
+                f"(STYLE_TYPE={getattr(cls, 'STYLE_TYPE', None)}, DEFAULT_PRESET={getattr(cls, 'DEFAULT_PRESET', None)}), "
+                f"but none could be resolved from caller args, profile, or class fallbacks."
+            )
             raise ValueError(f"No visuals or default preset could be resolved for {cls.__name__}")
 
-        resolved_visuals = merge_dataclass(base_visuals, patch_visuals) if (patch_visuals and base_visuals) else base_visuals
+        # Non-destructive merge with patch_visuals if both exist
+        resolved_visuals = merge_dataclass(base_visuals, patch_visuals) if (patch_visuals and base_visuals) else (base_visuals if base_visuals is not None else patch_visuals)
 
         return resolved_config, resolved_visuals
-
 
 """
 Is an alignment device to equally align all the subframes in columns, with a padding (ie spacing), that is even.
@@ -1018,37 +1086,68 @@ class AxisFramer(Frame):
         self._apply_layout()
 
         return self
-    
 
     def _apply_layout(self):
-        """Compute frame sizes and positions along this axis."""
         frames = self.frames
         count = len(frames)
         if count == 0:
             return
 
-        #Offset first gap percentage
         gap_space_pc = (1 - self.padpc) / (count + 1)
         current_offset_pc = gap_space_pc
 
         for i, f in enumerate(frames):
-            # scale width or height depending on axis
             frame_width_pc = self.padpc * self._scalers[i]
+            
+            # Record slot allocation percentage on the child frame
+            f._slot_span_pc = frame_width_pc
+
             if self.axis == 'x':
-
-                f.update_geometry(self.canvas_coords(), 
-                                  scalers = (self.padpc * self._scalers[i], f.scalers[1]),
-                                  align   = ('col', f.alignment[1]), 
-                                  offset  = current_offset_pc)
-
+                f.update_geometry(
+                    self.canvas_coords(), 
+                    scalers = (frame_width_pc, f.scalers[1]),
+                    align   = ('col', f.alignment[1]), 
+                    offset  = current_offset_pc
+                )
             else:
+                f.update_geometry(
+                    self.canvas_coords(),
+                    scalers= (f.scalers[0], frame_width_pc),
+                    align  = (f.alignment[0], 'row'), 
+                    offset = current_offset_pc
+                )
 
-                f.update_geometry(self.canvas_coords(),
-                                  scalers= (f.scalers[0], self.padpc * self._scalers[i]),
-                                  align  = (f.alignment[0],'row'), 
-                                  offset = current_offset_pc)
- 
             current_offset_pc += frame_width_pc + gap_space_pc
+
+    # def _apply_layout(self):
+    #     """Compute frame sizes and positions along this axis."""
+    #     frames = self.frames
+    #     count = len(frames)
+    #     if count == 0:
+    #         return
+
+    #     #Offset first gap percentage
+    #     gap_space_pc = (1 - self.padpc) / (count + 1)
+    #     current_offset_pc = gap_space_pc
+
+    #     for i, f in enumerate(frames):
+    #         # scale width or height depending on axis
+    #         frame_width_pc = self.padpc * self._scalers[i]
+    #         if self.axis == 'x':
+
+    #             f.update_geometry(self.canvas_coords(), 
+    #                               scalers = (self.padpc * self._scalers[i], f.scalers[1]),
+    #                               align   = ('col', f.alignment[1]), 
+    #                               offset  = current_offset_pc)
+
+    #         else:
+
+    #             f.update_geometry(self.canvas_coords(),
+    #                               scalers= (f.scalers[0], self.padpc * self._scalers[i]),
+    #                               align  = (f.alignment[0],'row'), 
+    #                               offset = current_offset_pc)
+ 
+    #         current_offset_pc += frame_width_pc + gap_space_pc
 
 class ColFramer(AxisFramer):
     def __init__(

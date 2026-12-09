@@ -4,7 +4,7 @@ Test Harness for Sub-task 3.1.1: MeterBallistics Integration & Verification
 Verifies:
 1. MeterBallistics dataclass validation (e.g. decay_rate bounds, smoothing_samples min).
 2. VU calculation with MeterBallistics (rise response, exponential decay, peak-hold persistence).
-3. VUMeter constructor cleanly accepts ballistics=MeterBallistics(...) and passes it to self.VU.
+3. VUDialMeter constructor cleanly accepts ballistics=MeterBallistics(...) and passes it to self.VU.
 """
 
 import os
@@ -21,7 +21,7 @@ import pygame
 pygame.init()
 
 from pyvisualiser.styles.ballistics import MeterBallistics
-from pyvisualiser.visualisers.vumeters import VU, VUMeter
+from pyvisualiser.visualisers.vumeters import VU, VUDialMeter
 from pyvisualiser.styles.snapshots import AudioSnapshot
 from pyvisualiser.core.framecore import Frame
 from pyvisualiser.styles.profiles import ProfileManager
@@ -139,10 +139,10 @@ def test_meter_ballistics():
     assert h_snap > 0.0, "AudioSnapshot injection should drive level"
     print("[+] AudioSnapshot read verified.")
 
-    # 4. VUMeter Constructor Integration
-    print("\n[*] Test 4: Testing VUMeter constructor with ballistics...")
+    # 4. VUDialMeter Constructor Integration
+    print("\n[*] Test 4: Testing VUDialMeter constructor with ballistics...")
     root_frame = Frame(plat, scalers=(1.0, 1.0))
-    meter = VUMeter(
+    meter = VUDialMeter(
         root_frame,
         channel='left',
         ballistics=MeterBallistics(decay_rate=0.15, smoothing_samples=6)
@@ -151,7 +151,7 @@ def test_meter_ballistics():
     assert meter.VU.ballistics.decay_rate == 0.15
     assert meter.VU.ballistics.smoothing_samples == 6
     meter.update_screen()
-    print("[+] VUMeter component instantiation with custom ballistics verified.")
+    print("[+] VUDialMeter component instantiation with custom ballistics verified.")
 
     print("\n" + "=" * 70)
     print("[+] ALL SUB-TASK 3.1.1 TESTS PASSED SUCCESSFULLY!")

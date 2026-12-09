@@ -176,12 +176,12 @@ VUBar(parent, channel, orient='vert', flip=False, barsize_pc=0.7, bar_style=None
 
 ---
 
-### `VUMeter` (Needle Dial)
+### `VUDialMeter` (Needle Dial)
 A classic skeuomorphic analogue needle meter with custom markings, glowing needles, and specular pivots.
 
 **Constructor:**
 ```python
-VUMeter(parent, channel, style=None, **kwargs)
+VUDialMeter(parent, channel, style=None, **kwargs)
 ```
 
 **Parameters:**
@@ -264,7 +264,7 @@ The following code illustrates how to build a custom multi-panel Hifi screen and
 ```python
 import platform
 from pyvisualiser import (
-    Frame, ColFramer, RowFramer, SpectrumFrame, VUMeter, 
+    Frame, ColFramer, RowFramer, SpectrumFrame, VUDialMeter, 
     MetaDataFrame, MetaImages, PlayProgressFrame, ScreenController
 )
 from pyvisualiser.styles.presets import EmbeddedHiFiProfile
@@ -293,7 +293,7 @@ class CustomStudioDashboard(Frame):
         cols = ColFramer(self, col_ratios=(1, 2, 1), padpc=0.04)
         
         # Col 1: Analogue needle VU meter for Left channel
-        cols += VUMeter(cols, channel='left', outline={'colour': 'light', 'width': 1, 'radius': 12})
+        cols += VUDialMeter(cols, channel='left', outline={'colour': 'light', 'width': 1, 'radius': 12})
         
         # Col 2: Stack of album artwork, metadata text fields, and play progress bar
         center_stack = RowFramer(cols, row_ratios=(4, 2, 1), padpc=0.03)

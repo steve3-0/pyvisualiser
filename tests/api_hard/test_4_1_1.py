@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Test Harness for Sub-task 4.1.1: VUMeter Dataclass API Harmonization
+Test Harness for Sub-task 4.1.1: VUDialMeter Dataclass API Harmonization
 Verifies:
-1. VUMeter instantiates cleanly using FrameConfig, VUMeterStyle, and MeterBallistics.
+1. VUDialMeter instantiates cleanly using FrameConfig, VUMeterStyle, and MeterBallistics.
 2. Channel Enum and string aliases ('left', Channel.LEFT) resolve correctly.
 3. Passing dictionary outlines/backgrounds triggers DeprecationWarning.
 """
@@ -25,7 +25,7 @@ from pyvisualiser.styles.base_defs import Channel
 from pyvisualiser.core.config import FrameConfig
 from pyvisualiser.styles.ballistics import MeterBallistics
 from pyvisualiser.styles.styles import VUMeterStyle, OutlineStyle
-from pyvisualiser.visualisers.vumeters import VUMeter
+from pyvisualiser.visualisers.vumeters import VUDialMeter
 from pyvisualiser.core.framecore import Frame
 from pyvisualiser.styles.profiles import ProfileManager
 from pyvisualiser.styles.presets import EmbeddedHiFiProfile
@@ -62,17 +62,17 @@ class MockPlatform:
         return Dummy()
 
 
-def test_vumeter_modern_api():
+def test_VUDialMeter_modern_api():
     print("=" * 70)
-    print("Running Sub-task 4.1.1 Verification Test: VUMeter Modern API")
+    print("Running Sub-task 4.1.1 Verification Test: VUDialMeter Modern API")
     print("=" * 70)
 
     plat = MockPlatform()
     root = Frame(plat, config=FrameConfig())
 
     # 1. Test clean dataclass instantiation
-    print("[*] Test 1: Instantiating VUMeter with FrameConfig, VUMeterStyle, MeterBallistics...")
-    meter = VUMeter(
+    print("[*] Test 1: Instantiating VUDialMeter with FrameConfig, VUMeterStyle, MeterBallistics...")
+    meter = VUDialMeter(
         root,
         channel=Channel.LEFT,
         config=FrameConfig(scalers=(0.5, 1.0), theme='hifi'),
@@ -82,14 +82,14 @@ def test_vumeter_modern_api():
     assert meter.channel == Channel.LEFT
     assert meter.VU.ballistics.decay_rate == 0.2
     meter.update_screen()
-    print("[+] VUMeter modern dataclass instantiation verified.")
+    print("[+] VUDialMeter modern dataclass instantiation verified.")
 
     # 2. Test string channel conversion & DeprecationWarning on dicts
     print("\n[*] Test 2: Testing string channel conversion & legacy dict deprecation warning...")
     warnings.simplefilter("always", DeprecationWarning)
     
     with warnings.catch_warnings(record=True) as w:
-        meter_str = VUMeter(
+        meter_str = VUDialMeter(
             root,
             channel="right",
             outline={'colour': 'light', 'width': 2} # Should trigger DeprecationWarning
@@ -105,4 +105,4 @@ def test_vumeter_modern_api():
 
 
 if __name__ == "__main__":
-    test_vumeter_modern_api()
+    test_VUDialMeter_modern_api()

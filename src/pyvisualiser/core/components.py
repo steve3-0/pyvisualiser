@@ -684,6 +684,8 @@ class Box(Frame):
 
 
 class Line(Frame):
+
+    
     def __init__(self, parent, config:Optional[FrameConfig] = None, colour=None, width=1, 
                   circle=True, endstops=(PI / 2, 3 * PI / 2), radius=100, centre_offset=0, tick_pc=1.0, amp_scale=0.9):
 
@@ -1110,6 +1112,8 @@ class Text:
             self.rendered_surface = surface
             self.last_params = (text, col_key, id(self.font))
             self.parent.platform.renderer.blit(surface, (x, y), z_order=z_order)
+
+        # print(f"TEXT DEBUG: text='{text}', val={val}, radius={self.radius}, xy={xy}, w={w}, h={h}")
 
     def textsize(self, text=None, font=None):
         """ Return (w, h) metrics directly from font metrics without surface allocation """

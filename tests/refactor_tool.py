@@ -5,7 +5,7 @@ pyvisualiser - Robust AST Screen API Migrator v2
 Parses Python screen files into an Abstract Syntax Tree to accurately refactor:
 - Frame.__init__ / super().__init__
 - ColFramer & RowFramer (scans padding, outline, background -> config=FrameConfig(...))
-- VUMeter & VUBar
+- VUDialMeter & VUBar
 - MetaImages & MetaData (preserving exact string metadata keys)
 - Injects required modern imports cleanly.
 
@@ -38,9 +38,9 @@ class ComprehensiveTransformer(ast.NodeTransformer):
         if func_name in ("ColFramer", "RowFramer"):
             return self._transform_framer_call(node)
 
-        # 3. Refactor VUMeter
-        if func_name == "VUMeter":
-            return self._transform_vumeter_call(node)
+        # 3. Refactor VUDialMeter
+        if func_name == "VUDialMeter":
+            return self._transform_VUDialMeter_call(node)
 
         # 4. Refactor MetaData
         if func_name == "MetaData":
@@ -105,8 +105,8 @@ class ComprehensiveTransformer(ast.NodeTransformer):
         node.keywords = rem_kws + [self._build_frame_config_call(cfg_kws)]
         return node
 
-    def _transform_vumeter_call(self, node: ast.Call) -> ast.Call:
-        # VUMeter(parent, 'left', style=meter, outline=OUT, background=BG)
+    def _transform_VUDialMeter_call(self, node: ast.Call) -> ast.Call:
+        # VUDialMeter(parent, 'left', style=meter, outline=OUT, background=BG)
         if len(node.args) >= 2 and isinstance(node.args[1], ast.Constant):
             ch_val = str(node.args[1].value).lower()
             node.args[1] = ast.Attribute(

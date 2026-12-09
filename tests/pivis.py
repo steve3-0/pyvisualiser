@@ -20,12 +20,12 @@ from    screens import *
 from    screenhandler import ScreenController
 
 """ Screen types are:   Control for utility messages like vol change,  Test to exercise functionality, Base for mixed visual displays """
-# TestVUMetersScreen, TestVUScreen,  
-# TestScreen, TestVUImageScreen1, TestVisualiserScreen, TestVUMetersScreen, TestVUScreen, TestSpectrumScreen, TestScreen,\
-# TestVUScreen, TestVUImageScreen1, TestVUImageScreen2, TestVUMetersScreen, TestSpectrumScreen 
+# TestvumetersScreen, TestVUScreen,  
+# TestScreen, TestVUImageScreen1, TestVisualiserScreen, TestvumetersScreen, TestVUScreen, TestSpectrumScreen, TestScreen,\
+# TestVUScreen, TestVUImageScreen1, TestVUImageScreen2, TestvumetersScreen, TestSpectrumScreen 
 
 SCREENS = ( ArtistScreen, MetaVUScreen, BigDialsScreen, TrackScreen, TrackSpectrumScreen, TrackSpectrumScreen2, TrackSpectrumScreen3, TrackSpectrumScreen4, \
-            TrackOscScreen, TrackVisScreen, TrackVisScreen2, TrackVisScreen3, TrackVUMeterScreen, TrackVUMeterScreen2,  )
+            TrackOscScreen, TrackVisScreen, TrackVisScreen2, TrackVisScreen3, Trackvumeterscreen, Trackvumeterscreen2,  )
     
 PI_PLATFORM  = { "gfx": "pi_kms", "loopback":"loopin", "roon_zone":"pre3" }
 MAC_PLATFORM = { "gfx": "mac", "loopback":"BlackHole 2ch", "roon_zone":"MacViz" }

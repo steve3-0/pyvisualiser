@@ -82,7 +82,7 @@ class H1(Frame):
         METAPAD = 0
         cols = ColFramer(self, col_ratios=(1, 2, 1), padpc=0.1)
         row_l = RowFramer(cols, row_ratios=(2, 1), padpc=0.15)
-        row_l += VUMeter(row_l, Channel.LEFT, visuals=meter, config=FrameConfig(square=False, background=VUBackground, outline=SimpleOutline, padding=METERPAD))
+        row_l += VUDialMeter(row_l, Channel.LEFT, visuals=meter, config=FrameConfig(square=False, background=VUBackground, outline=SimpleOutline, padding=METERPAD))
         source = RowFramer(row_l, row_ratios=(2, 1, 1))
         source += MetaText(source, key=MetadataKey.SOURCE, visuals=TextStyle(colour='light'))
         source += MetaText(source, key=MetadataKey.FORMAT, visuals=TextStyle(colour='light'))
@@ -96,7 +96,7 @@ class H1(Frame):
         metadata += MetaText(metadata, key=MetadataKey.ARTIST, visuals=TextStyle(justify='left', colour='light'))
         centre += PlayProgressFrame(centre)
         rows_r = RowFramer(cols, row_ratios=(2, 1), padpc=0.15)
-        rows_r += VUMeter(rows_r, Channel.RIGHT, visuals=meter, config=FrameConfig(square=False, background=VUBackground, outline=SimpleOutline, padding=METERPAD))
+        rows_r += VUDialMeter(rows_r, Channel.RIGHT, visuals=meter, config=FrameConfig(square=False, background=VUBackground, outline=SimpleOutline, padding=METERPAD))
         rows_r += MetaText(rows_r, key=MetadataKey.VOLUME, visuals=TextStyle(colour='foreground'), config=FrameConfig(padding=METAPAD))
 
 class H2(Frame):
@@ -204,8 +204,8 @@ class H5(Frame):
         cols_all = ColFramer(self, col_ratios=(10, 1))
         rows = RowFramer(cols_all, row_ratios=(4, 1), padpc=0.0, config=FrameConfig(padding=10))
         cols = ColFramer(rows, padpc=0.22, config=FrameConfig(padding=20))
-        cols += VUMeter(cols, Channel.LEFT, visuals=style, config=FrameConfig(background=vubackground, outline=vuoutline))
-        cols += VUMeter(cols, Channel.RIGHT, visuals=style, config=FrameConfig(background=vubackground, outline=vuoutline))
+        cols += VUDialMeter(cols, Channel.LEFT, visuals=style, config=FrameConfig(background=vubackground, outline=vuoutline))
+        cols += VUDialMeter(cols, Channel.RIGHT, visuals=style, config=FrameConfig(background=vubackground, outline=vuoutline))
         metadata = RowFramer(rows, padpc=0.05, config=FrameConfig(outline=None))
         metadata += MetaText(metadata, key=MetadataKey.TRACK, visuals=TextStyle(justify='centre', colour='foreground'))
         metadata += MetaText(metadata, key=MetadataKey.ARTIST, visuals=TextStyle(justify='centre', colour='light'))

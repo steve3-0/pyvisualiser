@@ -20,7 +20,12 @@ from    pyvisualiser.styles.ballistics import MeterBallistics
 from    pyvisualiser.visualisers.metadata   import TextFrame
 from pyvisualiser.presets.vua_presets import *
 from pyvisualiser.presets.vud_presets import *
+from pyvisualiser.core.profile import ProfileManager
+from dataclasses import replace
+import math
 
+import logging
+logger = logging.getLogger(__name__)
 
 class VU:
     """Calculates instantaneous audio level, smoothed ballistics, and floating peaks."""
@@ -83,107 +88,107 @@ class VU:
         return height, self.peaks
 
 """
-Analogue VU Meter frames
+Mixin in Class for Analogue VU Meter frames ie swinging needles
 """
 class VUMeter(Frame):
-
     STYLE_TYPE = VUMeterStyle
     DEFAULT_PRESET = VUAnalogPresets.DEFAULT
+    INTRINSIC_ASPECT_RATIO = 1/1
 
     def __init__(
         self,
         parent: Any,
-        channel: int = 0,
+        channel: Channel | str = Channel.MONO,
         config: Optional[FrameConfig] = None,
         visuals: Optional[VUMeterStyle] = None,
+        aspect = None
     ) -> None:
+        self.channel = channel
 
-        resolved_config, self.style = self.resolve_frame_envelope(
+        super().__init__(
             parent=parent,
             config=config,
-            visuals=visuals
+            visuals=visuals,
+            patch_config=FrameConfig(lock_aspect=aspect) if aspect else None
         )
 
-        if self.style is not None and self.style.texture_path is not None:
-            self.path = get_asset_path('VU Images', self.style.texture_path)
-            # print(self.path)
-            
-            # 1. Evaluate native aspect ratio directly from the image file header/surface
-            # without creating a component wrapper or leaking GPU textures!
-            # if config is None or config.lock_aspect is False:
-            try:
-                surf = pygame.image.load(self.path)
-                w, h = surf.get_size()
-                if h > 0:
-                    aspect = float(w) / float(h)
-                resolved_config = replace(resolved_config, lock_aspect=aspect)
-            except Exception as e:
-                print(f"VUMeter> Warning: Could not read aspect ratio for '{self.path}': {e}")
-        
-
-        self.channel = channel
         self.ballistics = self.style.ballistics
+        self.path = get_asset_path('VU Images', self.style.texture_path) if self.style.texture_path else None
 
 
 
-        super().__init__(parent=parent, config=resolved_config)
-
-
-        self.configure()
-
-    def configure(self):
+    def configure_radius(self):
         self.shape = self.abs_wh
+
+        # 1. Radius constrained by height and pivot anchor
+        r_from_h = self.abs_h * (0.5 - self.style.pivot)
+
+        # 2. Radius constrained by width spread to prevent left/right spillover
+        start_a, end_a = self.style.endstops
+        max_sin = max(abs(math.sin(start_a)), abs(math.sin(end_a)), 0.707)
+        r_from_w = (self.abs_w * 0.5 - 20) / max(0.1, max_sin * self.style.scale.scale_radius)
+
+        self.radius= min(r_from_h, r_from_w)
         
-        radius = self.abs_h * (0.5 - self.style.pivot)
-        self.anglescale(radius, self.style.endstops, self.style.pivot)
+        # self.radius= self.abs_h * (0.5 - self.style.pivot)
+        self.anglescale(self.radius, self.style.endstops, self.style.pivot)
 
-        if self.style.texture_path is not None:
-            self.path = get_asset_path('VU Images', self.style.texture_path)
-            self.bgdimage = Image(self, path=self.path, opacity=int(self.style.texture_opacity))
 
+
+    def configure_dial(self):
+        self.path = None
+        current_marks = self.style.scale.marks if self.style.scale and self.style.scale.marks is not None else {}
+        current_arcs = self.style.scale.arcs if self.style.scale and self.style.scale.arcs is not None else {}
+        current_annotate = self.style.scale.annotate if self.style.scale and self.style.scale.annotate is not None else {}
+
+        self.scales = {
+            mark: Text(self, text=current_marks[mark]['text'], 
+                            style= TextStyle(fontmax=self.abs_h * self.style.scale.font_height,
+                            colour=current_marks[mark]['colour'],
+                            endstops=self.style.endstops,
+                            centre_offset=self.style.pivot,
+                            radius=self.radius* self.style.scale.scale_radius,
+                            reset=False))
+            for mark in current_marks
+        }
+        
+        if current_annotate and current_annotate.get('text'):
+            self.dB = Text(self, 
+                            text=current_annotate.get('text', ''),
+                            style = TextStyle(
+                                fontmax=self.abs_h * self.style.scale.font_height * 2,
+                                justify=('centre', current_annotate.get('Valign', 'middle')),
+                                colour=current_annotate.get('colour', 'mid'),
+                                reset=True)
+                            )
         else:
-            self.path = None
-            current_marks = self.style.scale.marks if self.style.scale and self.style.scale.marks is not None else {}
-            current_arcs = self.style.scale.arcs if self.style.scale and self.style.scale.arcs is not None else {}
-            current_annotate = self.style.scale.annotate if self.style.scale and self.style.scale.annotate is not None else {}
+            self.dB = None
 
-            self.scales = {
-                mark: Text(self, text=current_marks[mark]['text'], 
-                               style= TextStyle(fontmax=self.abs_h * self.style.scale.font_height,
-                               colour=current_marks[mark]['colour'],
-                               endstops=self.style.endstops,
-                               centre_offset=self.style.pivot,
-                               radius=radius * self.style.scale.scale_radius,
-                               reset=False))
-                for mark in current_marks
-            }
-            
-            if current_annotate and current_annotate.get('text'):
-                self.dB = Text(self, 
-                               text=current_annotate.get('text', ''),
-                               style = TextStyle(
-                                   fontmax=self.abs_h * self.style.scale.font_height * 2,
-                                    justify=('centre', current_annotate.get('Valign', 'middle')),
-                                    colour=current_annotate.get('colour', 'mid'),
-                                    reset=True)
-                               )
-            else:
-                self.dB = None
-            
-            self.ticks = Line(self, width=self.style.scale.tick_width, endstops=self.style.endstops, colour=self.style.scale.tick_colour,
-                              tick_pc=self.style.scale.tick_radius_pc, centre_offset=self.style.pivot, 
-                              radius=radius * self.style.scale.tick_length)
-            
-            self.arclines = []
-            if current_arcs:
-                for rad_pc, arc in current_arcs.items():
-                    self.arclines.append(
-                        Line(self, width=arc['width'], colour=arc['colour'],
-                             endstops=self.style.endstops, tick_pc=self.style.scale.tick_radius_pc,
-                             centre_offset=self.style.pivot, radius=radius * rad_pc)
-                    )
+        self.ticks = Line(
+            self, 
+            width=self.style.scale.tick_width, 
+            endstops=self.style.endstops, 
+            colour=self.style.scale.tick_colour,
+            tick_pc=self.style.scale.tick_radius_pc, 
+            centre_offset=self.style.pivot, 
+            radius=self.radius* self.style.scale.tick_length
+        )
+        # Guarantee ticks, needles, and text share the exact same angular calibration
+        self.ticks.min_offset = self.min_offset
+        self.ticks.circle_scale = self.circle_scale
 
-        effective_ballistics = self.ballistics if self.ballistics is not None else MeterBallistics(
+
+        self.arclines = []
+        if current_arcs:
+            for rad_pc, arc in current_arcs.items():
+                self.arclines.append(
+                    Line(self, width=arc['width'], colour=arc['colour'],
+                            endstops=self.style.endstops, tick_pc=self.style.scale.tick_radius_pc,
+                            centre_offset=self.style.pivot, radius=self.radius* rad_pc)
+                )
+
+    def configure_needle(self):
+        effective_ballistics = self.style.ballistics if self.style.ballistics is not None else MeterBallistics(
             decay_rate=self.style.decay,
             smoothing_samples=self.style.smooth
         )
@@ -196,21 +201,76 @@ class VUMeter(Frame):
         
         self.needle = Line(self, width=self.style.needle.width, tick_pc=self.style.needle.radius_pc, 
                            centre_offset=self.style.pivot, endstops=self.style.endstops, 
-                           radius=radius * self.style.needle.length, 
+                           radius=self.radius* self.style.needle.length, 
                            colour=self.style.needle.colour)
         
         self.peak = Line(self, width=self.style.needle.width, tick_pc=self.style.needle.radius_pc, 
                          centre_offset=self.style.pivot, endstops=self.style.endstops, 
-                         radius=radius * self.style.needle.length, 
+                         radius=self.radius* self.style.needle.length, 
                          colour='alert')
 
-    def update_screen(self, audio=None, media=None):
-        if self.path is None:
-            self.drawVUBackground()
-        else:
-            self.bgdimage.draw()
-        self.drawNeedle(audio)
-        return True
+    def configure_image(self):
+        if self.style.texture_path is not None:
+            self.path = get_asset_path('VU Images', self.style.texture_path)
+            self.bgdimage = Image(self, path=self.path, opacity=int(self.style.texture_opacity))
+
+
+    def _calculate_image_aspect(self, visuals: VUMeterStyle):
+        # Resolve style candidate to check if there is an image texture
+        target_visuals = visuals or ProfileManager.get_active().get_default_visuals(self.__class__) or self.DEFAULT_PRESET
+        texture = getattr(target_visuals, "texture_path", None)
+        if texture:
+            try:
+                path = get_asset_path('VU Images', texture)
+                surf = pygame.image.load(path)
+                w, h = surf.get_size()
+                if h > 0:
+                    aspect = float(w) / float(h)
+            except Exception as e:
+                logger.warning(f"VUMeter> Could not probe aspect for '{texture}': {e}")
+        return aspect
+
+
+    def _calculate_natural_aspect(self,visuals: VUMeterStyle) -> float:
+        """
+        Derives the exact minimum aspect ratio (W / H) so that scale labels
+        never spill outside the frame boundaries.
+        """
+        style = visuals or ProfileManager.get_active().get_default_visuals(self.__class__) or self.DEFAULT_PRESET
+
+        # 1. Effective radius as a multiple of frame height H
+        pivot = float(getattr(style, 'pivot', -0.5))
+        # Distance from bottom pivot to top of arc:
+        r_mult = max(0.5, 0.5 - pivot)  # Typically 1.0 when pivot = -0.5
+
+        # 2. Maximum angle divergence from vertical center
+        # endstops are typically (3*pi/4, 5*pi/4) or (pi/2, 3*pi/2)
+        # Angle from vertical (12 o'clock) is abs(angle - pi)
+        start_a, end_a = style.endstops
+        dev_start = abs(math.sin(start_a))
+        dev_end = abs(math.sin(end_a))
+        max_sin = max(dev_start, dev_end, 0.75)
+
+        # 3. Scale radius factor (how far out ticks and text sit)
+        scale_r = 0.9
+        if hasattr(style, 'scale') and style.scale and hasattr(style.scale, 'scale_radius'):
+            scale_r = float(style.scale.scale_radius)
+
+        # 4. Font width headroom (e.g. for "-40" text width)
+        font_h = 0.05
+        if hasattr(style, 'scale') and style.scale and hasattr(style.scale, 'font_height'):
+            font_h = float(style.scale.font_height)
+        font_headroom = font_h * 2.5  # padding for 2-3 characters
+
+        # 5. Exact total width as a multiple of H:
+        half_w_mult = (r_mult * max_sin * scale_r) + font_headroom
+        total_w_mult = 2.0 * half_w_mult
+
+        # The aspect ratio W / H:
+        aspect = total_w_mult
+        
+        # Round cleanly and ensure it stays within standard Hi-Fi dial ratios
+        return max(1.4, min(2.5, round(aspect, 2)))
         
 
     def drawVUBackground(self):
@@ -339,6 +399,63 @@ class VUMeter(Frame):
                                                      level=min(1.0, shine_level), axis=1.0)
 
 
+""" Analogue Dial VU made from vector graphics """
+class VUDialMeter(VUMeter):
+    def __init__(
+        self,
+        parent: Any,
+        channel: Channel | str = Channel.MONO,
+        config: Optional[FrameConfig] = None,
+        visuals: Optional[VUMeterStyle] = None
+    ) -> None:
+
+        aspect = self._calculate_natural_aspect(visuals)
+        super().__init__(
+            parent=parent,
+            channel=channel,
+            config=config,
+            visuals=visuals,
+            aspect=aspect)
+        self.configure()
+
+
+    def configure(self):
+        self.configure_radius()
+        self.configure_dial()
+        self.configure_needle()
+
+    def update_screen(self, audio=None, media=None):
+        self.drawVUBackground()
+        self.drawNeedle(audio)  
+
+""" Analogue VU meter with an image as the background"""
+class VUImageMeter(VUMeter):
+    def __init__(
+        self,
+        parent: Any,
+        channel: Channel | str = Channel.MONO,
+        config: Optional[FrameConfig] = None,
+        visuals: Optional[VUMeterStyle] = None
+    ) -> None:
+
+        aspect = self._calculate_image_aspect(visuals)
+        super().__init__(
+            parent=parent,
+            channel=channel,
+            config=config,
+            visuals=visuals,
+            aspect=aspect)
+        self.configure()
+
+    def configure(self):
+        self.configure_radius()
+        self.configure_image()
+        self.configure_needle()
+
+    def update_screen(self, audio=None, media=None):
+        self.bgdimage.draw()
+        self.drawNeedle(audio)
+
 
 
 """ Digital Bar VU"""
@@ -356,19 +473,22 @@ class VUBar(Frame):
         config: Optional[FrameConfig] = None,
         visuals: Optional[VUBarStyle] = None,
     ) -> None:
-        resolved_config, self.vubar_style = self.resolve_frame_envelope(
-            parent=parent,
-            config=config,
-            visuals=visuals,
-        )
-
-        super().__init__(parent=parent, config=resolved_config)
+        
+        self.vubar_style = super().__init__(parent=parent, config=config,visuals=visuals)
         self.channel = channel
         self.configure()
 
     def configure(self):
-        box = (self.abs_w * self.vubar_style.barsize_pc, self.abs_h) if self.vubar_style.bar_style.orient == 'vert' else (self.abs_w, self.abs_h * self.vubar_style.barsize_pc)
-        self.barw   = self.abs_w * self.vubar_style.barsize_pc if self.vubar_style.bar_style.orient == 'vert' else self.abs_h * self.vubar_style.barsize_pc 
+        # Clamp barsize not to exceed the frame width
+        #
+        # if self.vubar_style.barsize_pc > 1.0:
+        #     barsize_pc = min(self.vubar_style.barsize_pc, 1.0) 
+        #     logging.error(f"{type(self).__name__} > barsize_pc > 1.0 : {self.vubar_style.barsize_pc}")
+        # else 
+        barsize_pc = min(self.vubar_style.barsize_pc, 1.0) 
+
+        box = (self.abs_w * barsize_pc, self.abs_h) if self.vubar_style.bar_style.orient == 'vert' else (self.abs_w, self.abs_h * barsize_pc)
+        self.barw   = self.abs_w * barsize_pc if self.vubar_style.bar_style.orient == 'vert' else self.abs_h * barsize_pc 
    
         self.bar = Bar(self, config=FrameConfig(align=('centre', 'middle')), box_size=box, bar_style=self.vubar_style.bar_style)
         self.VU = VU(self.platform, self.channel, ballistics=self.vubar_style.ballistics)

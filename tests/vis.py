@@ -35,44 +35,44 @@ warnings.filterwarnings("ignore", category=UserWarning, module="pygame.pkgdata")
 warnings.filterwarnings("ignore", category=UserWarning, message=".*pkg_resources is deprecated.*")
 
 """ Screen types are:   Control for utility messages like vol change,  Test to exercise functionality, Base for mixed visual displays """
-# TestVUMetersScreen, TestVUScreen,  
-# TestScreen, TestVUImageScreen1, TestVisualiserScreen, TestVUMetersScreen, TestVUScreen, TestSpectrumScreen, TestScreen,\
-# TestVUScreen, TestVUImageScreen1, TestVUImageScreen2, TestVUMetersScreen, TestSpectrumScreen 
+# TestvumetersScreen, TestVUScreen,  
+# TestScreen, TestVUImageScreen1, TestVisualiserScreen, TestvumetersScreen, TestVUScreen, TestSpectrumScreen, TestScreen,\
+# TestVUScreen, TestVUImageScreen1, TestVUImageScreen2, TestvumetersScreen, TestSpectrumScreen 
 
-# SCREENS = ( ColAlignedScreen, TrackVUMeterScreen21 )
+# SCREENS = ( ColAlignedScreen, Trackvumeterscreen21 )
 ALLSCREENS = ( MinSpectrumArt, TrackScreen, TrackSpectrumScreen, TrackSpectrumScreen2,\
             TrackSpectrumScreen3, TrackSpectrumScreen4, \
-            TrackOscScreen, TrackVisScreen, TrackVisScreen2, TrackVisScreen3, TrackVUMeterScreen, TrackVUMeterScreen2, \
+            TrackOscScreen, TrackVisScreen, TrackVisScreen2, TrackVisScreen3, Trackvumeterscreen, Trackvumeterscreen2, \
             ArtMetaSpectrumScreen, MinSpectrumArt, ColAlignedScreen  )
-# SCREENS = (F7,F6,F5, F8)#, F4, F5, F7)# F5)#F4, F3, F1, F2)#F5, F3)ColAlignedScreen, ColAlignedScreen) #TrackVUMeterScreen, ArtMetaSpectrumScreen, TrackVUMeterScreen2, ArtistScreen, MetaVUScreen , TrackOscScreen,TrackVisScreen3, MinSpectrumArt, TrackSpectrumScreen3, TrackSpectrumScreen, TrackSpectrumScreen2)
-# SCREENS = (ColAlignedScreen, TrackVUMeterScreen2) #, ArtistScreen, MetaVUScreen , TrackOscScreen,TrackVisScreen3, TrackSpectrumScreen3, TrackVUMeterScreen,MinSpectrumArt)
+# SCREENS = (F7,F6,F5, F8)#, F4, F5, F7)# F5)#F4, F3, F1, F2)#F5, F3)ColAlignedScreen, ColAlignedScreen) #Trackvumeterscreen, ArtMetaSpectrumScreen, Trackvumeterscreen2, ArtistScreen, MetaVUScreen , TrackOscScreen,TrackVisScreen3, MinSpectrumArt, TrackSpectrumScreen3, TrackSpectrumScreen, TrackSpectrumScreen2)
+# SCREENS = (ColAlignedScreen, Trackvumeterscreen2) #, ArtistScreen, MetaVUScreen , TrackOscScreen,TrackVisScreen3, TrackSpectrumScreen3, Trackvumeterscreen,MinSpectrumArt)
 
 ART_SCREENS= (ArtistScreen, ImageTestScreen, ReflectionTestScreen)
 
 SPECTRUM_SCREENS= (StereoSpectrumLRScreen, FullSpectrumOffsetScreen, StereoSpectrumScreen, StereoSpectrumSplitScreen, \
                         MonoSpectrumScreen, MonoSpectrumLEDScreen, MixedLEDScreen)
 
-VU_TEST_SCREENS= (TrackVUMeterScreen2, VUImageScreen, VUScreen, VUVScreen, TestVUImageScreen1, TestVUImageScreen2, \
-                  TestVUMetersScreen, TestVisualiserScreen, TestSpectrumScreen, TestVUScreen)
+VU_TEST_SCREENS= (Trackvumeterscreen2, VUImageScreen, VUScreen, VUVScreen, TestVUImageScreen1, TestVUImageScreen2, \
+                  TestvumetersScreen, TestVisualiserScreen, TestSpectrumScreen, TestVUScreen)
 VU_BAR_TEST_SCREENS = (VUScreen, VUVScreen, TestVUScreen, IntensityTestScreen)
 GEO_TEST_SCREENS= (ColAlignedScreen, RowAlignedScreen, \
                    F1, F2,  F3, F4, F5, F6, F7, F8 )
 
-VU_METER_SCREENS = (VUTestScreen1,  VUTestScreen2,VUImageScreen, VUVintageScreen, VUModernScreen, VUTungstenScreen, VUNeedleStylesScreen,VUNeedleEffectsScreen, TestVUMetersScreen, TestVUImageScreen1, TestVUImageScreen2)
+VU_METER_SCREENS = (VUTestScreen1,  VUTestScreen2,VUImageScreen, VUVintageScreen, VUModernScreen, VUTungstenScreen, VUNeedleStylesScreen,VUNeedleEffectsScreen, TestvumetersScreen, TestVUImageScreen1, TestVUImageScreen2)
 #,
 TEST_SCREENS = (AmbientGlowTunerScreen, AdvancedVisualsScreen, APICoverageScreen, BarParametersTestScreen, VUVScreen, IntensityTestScreen, OutlineGlowTestScreen )
 
 MAIN_SCREENS= (TrackScreen, TrackVisScreen, TrackVisScreen2, TrackVisScreen3, TrackSpectrumScreen, \
                TrackSpectrumScreen2, MetaArtFrame, TrackSpectrumScreen3, TrackSpectrumScreen4,\
-               TrackVUMeterScreen, TrackVUMeterScreen2, TrackVUMeterScreen21, TrackOscScreen,\
+               Trackvumeterscreen, Trackvumeterscreen2, Trackvumeterscreen21, TrackOscScreen,\
                )  
 
 FULL_SCREENS = (Screen1, Screen2, Screen3, Screen4, Screen5, Screen6, Screen7)
 #subframes.py
 #
 SUBFRAMES = (TrackScreen, TrackVisScreen, TrackVisScreen2, TrackVisScreen3, TrackSpectrumScreen, \
-             TrackSpectrumScreen2, MetaArtFrame, TrackSpectrumScreen3, TrackSpectrumScreen4, TrackVUMeterScreen, \
-             TrackVUMeterScreen2, TrackVUMeterScreen21, TrackOscScreen, MinSpectrumArt, \
+             TrackSpectrumScreen2, MetaArtFrame, TrackSpectrumScreen3, TrackSpectrumScreen4, Trackvumeterscreen, \
+             Trackvumeterscreen2, Trackvumeterscreen21, TrackOscScreen, MinSpectrumArt, \
              ArtMetaSpectrumScreen, BigDialsScreen2, ArtistScreen, VU2chFrame, VUFlipFrame, \
              VUHorzFrame, VU2chHorzFrame, MetaDataFrame, ArtistMetaDataFrame, \
              StereoSpectrumFrame, MetaMiniSpectrumFrame, SamplesFrame)
@@ -80,17 +80,17 @@ SUBFRAMES = (TrackScreen, TrackVisScreen, TrackVisScreen2, TrackVisScreen3, Trac
 #frames.py
 #
 BASE_FRAMES = (TextFrame, PlayProgressFrame, ArtFrame, MetaImages, MetaData,\
-               VUMeter, VUBar, SpectrumFrame, OscilogrammeBar, Oscilogramme,\
+               VUDialMeter, VUBar, SpectrumFrame, OscilogrammeBar, Oscilogramme,\
                Octaviser, Diamondiser)
 
 SUBFRAMES2 = (Spectrum2chFrame, SpectrumStereoFrame,  SpectrumStereoLRFrame,  SpectrumStereoSplitFrame,\
-              SpectrumStereoOffsetFrame, VUMeterFrame1, VUMeterFrame2, VUMeterFrame3, VUMeterFrame4, VUMeterImageFrame)   
+              SpectrumStereoOffsetFrame, VUDialMeterFrame1, VUDialMeterFrame2, VUDialMeterFrame3, VUDialMeterFrame4, VUDialMeterImageFrame)   
 
 GLSCREENS  = (GLTestScreen3,GLTestScreen1, GLTestScreen2)
 
 MANY_SCREENS = FULL_SCREENS+MAIN_SCREENS+ART_SCREENS +GEO_TEST_SCREENS+SPECTRUM_TEST_SCREENS+VU_TEST_SCREENS
-# SCREENS = (ProgressScreen, ArtistScreen,F4, TrackVUMeterScreen2)
-# SCREENS = (TrackVUMeterScreen2, VUImageScreen, VUScreen, VUVScreen, \
+# SCREENS = (ProgressScreen, ArtistScreen,F4, Trackvumeterscreen2)
+# SCREENS = (Trackvumeterscreen2, VUImageScreen, VUScreen, VUVScreen, \
 #                    TestVUScreen)+ART_SCREENS+GEO_TEST_SCREENS
 # SCREENS = (ShadowTestScreen, ) + FULL_SCREENS
 # SCREENS = VU_BAR_TEST_SCREENS + FULL_SCREENS

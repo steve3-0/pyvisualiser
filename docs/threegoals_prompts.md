@@ -358,7 +358,7 @@ Provide backward compatibility so self.platform remains accessible during the tr
 Verification Test Harness:
 Create a standalone script tests/test_task_3_1.py:
 
-Instantiate SpectrumFrame, VUMeter, and MetaDataFrame in complete isolation (passing platform=None).
+Instantiate SpectrumFrame, VUDialMeter, and MetaDataFrame in complete isolation (passing platform=None).
 
 Create mock AudioState and PlaybackState instances with synthetic sine-wave FFT data and fake track metadata.
 

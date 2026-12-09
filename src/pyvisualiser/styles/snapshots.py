@@ -58,69 +58,6 @@ class AudioSnapshot:
             val = next(iter(self.samples.values()))
         return val
 
-    # def get_bins(self, channel: Union[Channel, str] = Channel.MONO) -> np.ndarray:
-    #     """Safe retrieval of 1D FFT frequency bins array for the given channel."""
-    #     if not self.bins:
-    #         return np.array([], dtype=np.float32)
-
-    #     # If bins is a channel dictionary: {'left': array, 'right': array}
-    #     if isinstance(self.bins, dict):
-    #         key = channel.value if hasattr(channel, 'value') else str(channel).lower()
-    #         raw = self.bins.get(channel, self.bins.get(key, self.bins.get('mono', None)))
-    #         if raw is None and self.bins:
-    #             raw = next(iter(self.bins.values()))
-    #         if raw is not None:
-    #             return np.asarray(raw, dtype=np.float32)
-    #         return np.array([], dtype=np.float32)
-
-    #     # Flat array or list fallback
-    #     return np.asarray(self.bins, dtype=np.float32)
-
-    # def pack_fft(
-    #     self,
-    #     intervalUpperF: List[float],
-    #     channel: Union[Channel, str] = Channel.MONO,
-    #     bin_bandwidth: float = 43.066,   # RATE / (FRAME + NUMPADS) e.g. 44100 / 1024
-    #     floor_db: float = 72.0,          # -minC from AudioProcessor
-    #     dyn_scale: float = 112.0,        # peakC + floor from AudioProcessor
-    # ) -> List[float]:
-    #     """
-    #     Packs continuous FFT bins into octave intervals and converts amplitudes into
-    #     calibrated decibel percentages [0.0, 1.0]. Matches AudioProcessor.packFFT.
-    #     """
-    #     raw_bins = self.get_bins(channel)
-    #     if len(raw_bins) <= 1:
-    #         return [0.0] * len(intervalUpperF)
-
-    #     startbin = 1  # Ignore bin 0 (DC offset)
-    #     spectrumBands = []
-    #     num_raw_bins = len(raw_bins)
-
-    #     for band in intervalUpperF:
-    #         bincount = startbin
-
-    #         while bincount * bin_bandwidth <= band and bincount < num_raw_bins:
-    #             bincount += 1
-
-    #         # Extract slice of bins for this octave band
-    #         band_slice = raw_bins[startbin:bincount]
-    #         if len(band_slice) > 0:
-    #             mean_val = float(np.mean(band_slice))
-    #         else:
-    #             mean_val = float(raw_bins[min(startbin, num_raw_bins - 1)])
-
-    #         # Convert to decibels (log10)
-    #         level = 20.0 * np.log10(mean_val + 1e-7)
-
-    #         # Normalise dB to [0.0, 1.0] percentage
-    #         pc = (floor_db + level) / dyn_scale
-    #         spectrumBands.append(max(0.0, min(1.0, pc)))
-
-    #         startbin = bincount
-
-    #     return spectrumBands
-
-# In src/pyvisualiser/styles/state.py
 
 # @dataclass(frozen=True)
 # class AudioSnapshot:
@@ -141,9 +78,14 @@ class AudioSnapshot:
         if not self.vu:
             return 0.0
         key = channel.value if hasattr(channel, 'value') else str(channel).lower()
-        val = self.vu.get(channel, self.vu.get(key, self.vu.get('mono', None)))
-        if val is None and self.vu:
-            val = next(iter(self.vu.values()))
+        
+        for k, val in self.vu.items():
+            k_str = k.value if hasattr(k, 'value') else str(k).lower()
+            if k_str == key:
+                return float(val) if val is not None else 0.0
+                
+        # Fallback to mono or first available
+        val = self.vu.get('mono', next(iter(self.vu.values()) if self.vu else 0.0))
         return float(val) if val is not None else 0.0
 
     def get_bins(self, channel: Union[Channel, str] = Channel.MONO) -> np.ndarray:
@@ -151,10 +93,20 @@ class AudioSnapshot:
             return np.array([], dtype=np.float32)
 
         if isinstance(self.bins, dict):
+            # Coerce channel to standard string key ('left', 'right', 'mono')
             key = channel.value if hasattr(channel, 'value') else str(channel).lower()
-            raw = self.bins.get(channel, self.bins.get(key, self.bins.get('mono', None)))
+            
+            # Try searching by string key or enum key
+            raw = None
+            for dict_key, val in self.bins.items():
+                dict_str = dict_key.value if hasattr(dict_key, 'value') else str(dict_key).lower()
+                if dict_str == key:
+                    raw = val
+                    break
+            
             if raw is None and self.bins:
                 raw = next(iter(self.bins.values()))
+                
             if raw is not None:
                 return np.asarray(raw, dtype=np.float32)
             return np.array([], dtype=np.float32)
@@ -164,11 +116,12 @@ class AudioSnapshot:
     def pack_fft(
         self,
         intervalUpperF: List[float],
-        channel: Union[Channel, str] = Channel.MONO
+        channel: Union[Channel, str] = Channel.MONO,
+        gain: float = 3.0  # <--- Tunable master sensitivity multiplier
     ) -> List[float]:
         """
-        Packs continuous FFT bins into octave intervals using the snapshot's
-        own sample rate and dynamic calibration.
+        Packs continuous FFT bins into octave intervals using robust logarithmic
+        perceptual scaling and adjustable gain.
         """
         raw_bins = self.get_bins(channel)
         if len(raw_bins) <= 1:
@@ -177,12 +130,13 @@ class AudioSnapshot:
         startbin = 1  # Ignore DC offset (bin 0)
         spectrumBands = []
         num_raw_bins = len(raw_bins)
-
-        # Uses the snapshot's own dynamic bin_bandwidth
-        bandwidth = self.bin_bandwidth
+        bandwidth = max(1.0, self.bin_bandwidth)
 
         for band in intervalUpperF:
             bincount = startbin
+
+            if bincount < num_raw_bins:
+                bincount += 1
 
             while bincount * bandwidth <= band and bincount < num_raw_bins:
                 bincount += 1
@@ -193,14 +147,20 @@ class AudioSnapshot:
             else:
                 mean_val = float(raw_bins[min(startbin, num_raw_bins - 1)])
 
-            # Decibel conversion
-            level = 20.0 * np.log10(mean_val + 1e-7)
+            # 1. Convert raw magnitude to decibels safely (-80dB to 0dB scale)
+            db_val = 20.0 * np.log10(mean_val + 1e-6)
+            
+            # 2. Map decibels from a typical music floor (-50dB..0dB) to a 0.0..1.0 range
+            min_db = -50.0  # Noise floor cutoff (lower = more sensitive to quiet sounds)
+            max_db = 0.0    # Ceiling reference
+            
+            normalized = (db_val - min_db) / (max_db - min_db)
+            
+            # 3. Apply master gain and clamp strictly between 0.0 and 1.0
+            scaled_val = max(0.0, min(1.0, normalized * gain))
+            spectrumBands.append(scaled_val)
 
-            # Normalise using snapshot's dynamic floor and scale
-            pc = (self.floor_db + level) / self.dyn_scale
-            spectrumBands.append(max(0.0, min(1.0, pc)))
-
-            startbin = bincount
+            startbin = max(startbin + 1, bincount)
 
         return spectrumBands
 

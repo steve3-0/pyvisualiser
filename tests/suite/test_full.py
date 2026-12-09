@@ -121,9 +121,9 @@ class Screen5(Frame):
         cols = self.add_cols(padpc=0.05)
         meter_style = VUMeterStyle(pivot=PIVOT, scale=VUMeterScale(arcs={}), endstops=ENDSTOPS, needle=VUNeedleStyle())
 
-        cols += VUMeter(cols, channel=Channel.LEFT, visuals=meter_style, config=FrameConfig(square=False, outline=OUTLINE, background=BACK))
+        cols += VUDialMeter(cols, channel=Channel.LEFT, visuals=meter_style, config=FrameConfig(square=False, outline=OUTLINE, background=BACK))
         cols += MetaDataFrame(cols, config=FrameConfig(padding=0, background=None))
-        cols += VUMeter(cols, channel=Channel.RIGHT, visuals=meter_style, config=FrameConfig(square=False, outline=OUTLINE, background=BACK))
+        cols += VUDialMeter(cols, channel=Channel.RIGHT, visuals=meter_style, config=FrameConfig(square=False, outline=OUTLINE, background=BACK))
 
 
 class Screen6(Frame):
@@ -186,7 +186,7 @@ class ProfileTestScreen(Frame):
         cols += MetaImages(cols, key=MetadataKey.ALBUM, config=FrameConfig(outline=OutlineStyle(colour='light', width=4, glow_intensity=1.0, softness=0.5)))
         
         meter_style = VUMeterStyle(pivot=-0.5, endstops=(3 * PI / 4, 5 * PI / 4), needle=VUNeedleStyle(width=4, colour='light', length=0.8, radius_pc=1.0))
-        cols += VUMeter(cols, channel=Channel.LEFT, visuals=meter_style, config=FrameConfig(square=False, background=None))
+        cols += VUDialMeter(cols, channel=Channel.LEFT, visuals=meter_style, config=FrameConfig(square=False, background=None))
 
 
 class LEDtestScreen(Frame):
@@ -339,7 +339,7 @@ class TrackSpectrumScreen4(Frame):
         self += MetaText(self, key=MetadataKey.TRACK, config=FrameConfig(scalers=(1.0, 0.2), align=('centre', 'top')))
 
 
-class TrackVUMeterScreen(Frame):
+class Trackvumeterscreen(Frame):
     @property
     def title(self): return 'VU Meters, Roon Album Art, Metadata and progress bar'
     @property
@@ -347,10 +347,10 @@ class TrackVUMeterScreen(Frame):
 
     def __init__(self, platform):
         super().__init__(platform, config=FrameConfig(theme='blue'))
-        self += VUMeterImageFrame(self, type='blueVU', config=FrameConfig(scalers=(0.5, 0.5), align=('centre', 'middle'), outline=OutlineStyle(colour='light', width=1)))
+        self += VUDialMeterImageFrame(self, type='blueVU', config=FrameConfig(scalers=(0.5, 0.5), align=('centre', 'middle'), outline=OutlineStyle(colour='light', width=1)))
 
 
-class TrackVUMeterScreen21(Frame):
+class Trackvumeterscreen21(Frame):
     @property
     def title(self): return 'Analogue VU Meters, Roon Album Art, Metadata and progress bar'
     @property
@@ -365,9 +365,9 @@ class TrackVUMeterScreen21(Frame):
         OUTLINE = OutlineStyle(colour='light', width=2, opacity=0.8, radius=20)
 
         colframe = self.add_cols(config=FrameConfig(padding=0.01, scalers=(1.0, 1.0), align=('centre', 'top'), background=BackgroundStyle(colour='dark')))
-        colframe += VUMeter(colframe, channel=Channel.LEFT, config=FrameConfig(scalers=(1.0, 1.0), outline=OUTLINE, background=BackgroundStyle(colour='dark')), visuals=VUMeterStyle(pivot=PIVOT, scale=VUMeterScale(arcs={}), endstops=ENDSTOPS, needle=NEEDLE))
+        colframe += VUDialMeter(colframe, channel=Channel.LEFT, config=FrameConfig(scalers=(1.0, 1.0), outline=OUTLINE, background=BackgroundStyle(colour='dark')), visuals=VUMeterStyle(pivot=PIVOT, scale=VUMeterScale(arcs={}), endstops=ENDSTOPS, needle=NEEDLE))
         colframe += MetaDataFrame(colframe)
-        self += VUMeter(self, channel=Channel.RIGHT, config=FrameConfig(scalers=(0.3, 1.0), outline=OUTLINE, background=BackgroundStyle(colour='dark')), visuals=VUMeterStyle(pivot=PIVOT, scale=VUMeterScale(arcs={}), endstops=ENDSTOPS, needle=NEEDLE))
+        self += VUDialMeter(self, channel=Channel.RIGHT, config=FrameConfig(scalers=(0.3, 1.0), outline=OUTLINE, background=BackgroundStyle(colour='dark')), visuals=VUMeterStyle(pivot=PIVOT, scale=VUMeterScale(arcs={}), endstops=ENDSTOPS, needle=NEEDLE))
 
 
 
@@ -431,7 +431,7 @@ class BigDialsScreen2(Frame):
         NEEDLE = VUNeedleStyle(width=4, colour='foreground', length=NEEDLELEN, radius_pc=1.0)
     
         vu_style = VUMeterStyle(pivot=0, endstops=(3 * PI / 8, 13 * PI / 8), needle=NEEDLE, scale=VUMeterScale(marks=MARKS, arcs=ARCS, annotate=ANNOTATE, tick_width=TICK_W, tick_length=TICKLEN, tick_radius_pc=TICK_PC, scale_radius=SCALESLEN), show_peak=True)
-        self += VUMeter(self, channel=Channel.MONO, config=FrameConfig(scalers=(0.7, 0.7), align=('centre', 'middle')), visuals=vu_style)
+        self += VUDialMeter(self, channel=Channel.MONO, config=FrameConfig(scalers=(0.7, 0.7), align=('centre', 'middle')), visuals=vu_style)
         
         subframe = Frame(self, config=FrameConfig(scalers=(0.32, 0.95), align=('right', 'middle')))
         subframe2 = Frame(self, config=FrameConfig(scalers=(0.31, 0.55), align=('left', 'top')))

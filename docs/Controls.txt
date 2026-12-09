@@ -253,7 +253,7 @@ Background motion < 10% intensity of foreground motion Otherwise the eye cannot 
   top, they emit light beams. Visual concept: bar ↑ light beam Shader idea: beam_intensity=bar_height * 0.5
   beam_blur=20px This creates the feeling of concert lighting. 4. Analog Glow Meters
   https://m.media-amazon.com/images/I/61zLH7RKQtL.jpg
-  https://le-cdn.website-editor.net/s/77f4855e13d6480084dc222a576390af/dms3rep/multi/opt/vumeter%2Bebay%2Balle-640w.jpg?Expires=1773856110&Key-Pair-Id=K2NXBXLF010TJW&Signature=Fr~T1bqnyu6XrQ-i7b9FC~xs-cWTm72zW5gUehoYAJjW0SHufQrYMXd-N9p5ljgD7L4Yy1P~no~DCIqwM0cJynCSFkmaxKYVfuWNjvycVHm5Itq1sgtBayXS5np104jriiDNQQYj9gWcBVIGI4lOktsV2zamXQyAfAmxXhRkXByF1jnk0cYyGea2Ut6cXLTt3T3VyOsJS9kfji2Up9u45xnykszTIIOTGdVwxXrkVhyEP5e~FahA~dyVWlXE-pPGmDmUQcYIi00E-wMC1VETkiEPlUHjAkbyqjBBvhBEgH6HMP0l0xLgdkZQeqjvWuz5bwTi45cRLYfCbGPsFAnDUA__
+  https://le-cdn.website-editor.net/s/77f4855e13d6480084dc222a576390af/dms3rep/multi/opt/VUDialMeter%2Bebay%2Balle-640w.jpg?Expires=1773856110&Key-Pair-Id=K2NXBXLF010TJW&Signature=Fr~T1bqnyu6XrQ-i7b9FC~xs-cWTm72zW5gUehoYAJjW0SHufQrYMXd-N9p5ljgD7L4Yy1P~no~DCIqwM0cJynCSFkmaxKYVfuWNjvycVHm5Itq1sgtBayXS5np104jriiDNQQYj9gWcBVIGI4lOktsV2zamXQyAfAmxXhRkXByF1jnk0cYyGea2Ut6cXLTt3T3VyOsJS9kfji2Up9u45xnykszTIIOTGdVwxXrkVhyEP5e~FahA~dyVWlXE-pPGmDmUQcYIi00E-wMC1VETkiEPlUHjAkbyqjBBvhBEgH6HMP0l0xLgdkZQeqjvWuz5bwTi45cRLYfCbGPsFAnDUA__
   For a high-end preamp display this is gold. Notice the lighting: soft backlight behind meter warm glow subtle shadows
   Lighting model: background light gradient + needle highlight + glass reflection You can fake the glass reflection
   with: thin white arc opacity 5–10% 5. Retro Light Tubes

@@ -25,6 +25,9 @@ from pyvisualiser.visualisers.spectrum import *
 from pyvisualiser.visualisers.oscillogramme import *
 from pyvisualiser.visualisers.playprogress import *
 
+from pyvisualiser.modules.vua_modules import *
+
+
 # --- Suite Imports (Standard Absolute Imports) ---
 from suite.test_api import *
 from suite.test_desktop_profile import (
@@ -48,12 +51,8 @@ from suite.test_vua import (
     VUModernScreen,
     TestVUImageScreen1,
     TestVUImageScreen2,
-    TestVUMetersScreen,
-    VUMeterFrame1,
-    VUMeterFrame2,
-    VUMeterFrame3,
-    VUMeterFrame4,
-    TrackVUMeterScreen2,
+    TestvumetersScreen,
+    Trackvumeterscreen2,
 )
 from suite.test_spectrum import (
     SpectrumStereoFrame,
@@ -90,8 +89,8 @@ from suite.test_full import (
     MetaArtFrame,
     TrackSpectrumScreen3,
     TrackSpectrumScreen4,
-    TrackVUMeterScreen,
-    TrackVUMeterScreen21,
+    Trackvumeterscreen,
+    Trackvumeterscreen21,
     MinSpectrumArt,
     ArtMetaSpectrumScreen,
     BigDialsScreen2,
@@ -163,7 +162,7 @@ from suite.test_osc import (
 
 from pyvisualiser import ScreenController
 from pyvisualiser.core.profile import ProfileManager
-from pyvisualiser.profiles.standard_profiles import EmbeddedHiFiProfile, DesktopWidgetProfile, HeadlessTestProfile
+from pyvisualiser.profiles.standard_profiles import EmbeddedHiFiProfile, DesktopWidgetProfile, HeadlessTestProfile, Test1Profile
 
 warnings.filterwarnings("ignore", category=UserWarning, module="pygame.pkgdata")
 warnings.filterwarnings("ignore", category=UserWarning, message=".*pkg_resources is deprecated.*")
@@ -190,7 +189,9 @@ PRESET_SCREENS = (
 
 MODULE_SCREENS = (
     VUDModuleTestScreen,
-    VUAModuleTestScreen,
+    VUDialModuleTestScreen,
+    VUImage1ModuleTestScreen,
+    VUImage2ModuleTestScreen,
     SpectrumModuleTestScreen,
     # TextModuleTestScreen,
     MetaModuleTestScreen,
@@ -217,12 +218,12 @@ VU_METER_SCREENS = (
     VUModernScreen,
     TestVUImageScreen1,
     TestVUImageScreen2,
-    TestVUMetersScreen,
-    VUMeterFrame1,
-    VUMeterFrame2,
-    VUMeterFrame3,
-    VUMeterFrame4,
-    TrackVUMeterScreen2,
+    TestvumetersScreen,
+    VUDialMeterFrame1,
+    VUDialMeterFrame2,
+    VUDialMeterFrame3,
+    VUDialMeterFrame4,
+    Trackvumeterscreen2,
 )
 
 VU_BAR_TEST_SCREENS = (
@@ -316,8 +317,8 @@ MAIN_SCREENS = (
     MetaArtFrame,
     TrackSpectrumScreen3,
     TrackSpectrumScreen4,
-    TrackVUMeterScreen,
-    TrackVUMeterScreen21,
+    Trackvumeterscreen,
+    Trackvumeterscreen21,
     TrackOscScreen,
     MinSpectrumArt,
     ArtMetaSpectrumScreen,
@@ -442,7 +443,8 @@ if __name__ == "__main__":
     #     print("[*] Active Profile: Embedded HiFi Profile")
 
     # else:
-    ProfileManager.register(EmbeddedHiFiProfile(), set_active=True)
+    ProfileManager.register(Test1Profile(), set_active=True)
+    ProfileManager.register(EmbeddedHiFiProfile(), set_active=False)
     ProfileManager.register(DesktopWidgetProfile(), set_active=False)
     ProfileManager.register(HeadlessTestProfile(), set_active=False)
 

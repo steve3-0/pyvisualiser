@@ -24,7 +24,28 @@ from ..styles.styles import (
     ImageStyle
 )
 
+class AmbientGlowPresets:
 
+    VUGLOW =AmbientGlowStyle(
+        colour="foreground",
+        radius=0.2, 
+        softness=0.2)
+
+    BIGGLOW =AmbientGlowStyle(
+        colour="foreground",
+        radius=0.4, 
+        softness=0.7)
+
+seen: set[int] = set()
+AmbientGlowPresetList: list[AmbientGlowStyle] = []
+
+for obj in vars(AmbientGlowPresets).values():
+    if isinstance(obj, AmbientGlowStyle) and id(obj) not in seen:
+        seen.add(id(obj))
+        AmbientGlowPresetList.append(obj)
+
+
+#-----------------------------------
 class BackgroundPresets:
     """Curated presets for background atmospheres, shaders, and lighting."""
 
@@ -44,8 +65,8 @@ class BackgroundPresets:
         )
     )
     VU_BACKLIGHT = BackgroundStyle(
-        colour="dark",
-        ambient_glow=AmbientGlowStyle(colour="foreground",radius=0.2, softness=0.2),
+        colour="light",
+        ambient_glow=AmbientGlowPresets.VUGLOW,
         colour_opacity=1.0,
         shadow=ShadowStyle(colour="background", opacity=0.3, softness=0.5, offset=(0.0, 0.0)),
 
@@ -102,6 +123,9 @@ class BackgroundPresets:
         shadow=ShadowStyle(colour='alert', softness=0.5, opacity=0.5, offset=(0.0, 0.0))
     )
 
+    VUBACKGROUND = BackgroundStyle(
+        colour='dark', colour_opacity=0.6, ambient_glow=AmbientGlowPresets.VUGLOW)
+
     # Aliases
     OLED = OLED_PURE_BLACK
     VIGNETTE = CINEMATIC_VIGNETTE
@@ -119,3 +143,4 @@ for obj in vars(BackgroundPresets).values():
     if isinstance(obj, BackgroundStyle) and id(obj) not in seen:
         seen.add(id(obj))
         BackgroundPresetList.append(obj)
+

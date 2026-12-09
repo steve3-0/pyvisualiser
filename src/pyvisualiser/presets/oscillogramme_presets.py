@@ -43,7 +43,7 @@ class OscillogrammePresets:
 
 
     FAST_BARS = OscillogrammeStyle(
-        barsize_pc = 2,
+        barsize_pc = 0.2,
         barw_min = 2,
         barw_max = 50,
         circle = False,
@@ -71,7 +71,7 @@ class OscillogrammePresets:
     )
 
     SEGMENTED_LEDS = OscillogrammeStyle(
-        barsize_pc = 4,
+        barsize_pc = 0.8,
         barw_min = 2,
         barw_max = 50,
         circle = False,

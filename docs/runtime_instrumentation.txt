@@ -55,7 +55,7 @@ ScreenController.__init__> intialised screen --> FIX TO EXCLUDE TEST & CONTROL S
 ScreenController.__init__> intialised screen --> FIX TO EXCLUDE TEST & CONTROL SCREENS VUTungstenScreen
 ScreenController.__init__> intialised screen --> FIX TO EXCLUDE TEST & CONTROL SCREENS VUNeedleStylesScreen
 ScreenController.__init__> intialised screen --> FIX TO EXCLUDE TEST & CONTROL SCREENS VUNeedleEffectsScreen
-ScreenController.__init__> intialised screen --> FIX TO EXCLUDE TEST & CONTROL SCREENS TestVUMetersScreen
+ScreenController.__init__> intialised screen --> FIX TO EXCLUDE TEST & CONTROL SCREENS TestvumetersScreen
 libpng warning: iCCP: known incorrect sRGB profile
 libpng warning: iCCP: known incorrect sRGB profile
 libpng warning: iCCP: known incorrect sRGB profile

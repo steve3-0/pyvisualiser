@@ -11,7 +11,7 @@ from pyvisualiser.core.framecore import Frame, ColFramer, RowFramer
 from pyvisualiser.visualisers.glvisualisers import ShaderFrame
 from pyvisualiser.visualisers.oscillogramme import Oscilogramme
 from pyvisualiser.visualisers.spectrum import SpectrumFrame
-from pyvisualiser.visualisers.vumeters import VUMeter, VUMeterStyle, VUNeedleStyle, VUMeterScale
+from pyvisualiser.visualisers.vumeters import VUDialMeter, VUMeterStyle, VUNeedleStyle, VUMeterScale
 from pyvisualiser.visualisers.metadata import MetaImages, MetaText, PlayProgressFrame, TextFrame
 from pyvisualiser.styles.styles import *
 from pyvisualiser.modules import *
@@ -131,9 +131,9 @@ class StellarPulseScreen(Frame):
 
         vu_bg = BackgroundStyle(colour='background', colour_opacity=0.9, ambient_glow=AmbientGlowStyle(colour='foreground', opacity=0.4, radius=0.4))
 
-        mid_cols += VUMeter(mid_cols, channel=Channel.LEFT, visuals=meter_style, config=FrameConfig(background=vu_bg, outline=WidgetOutline))
+        mid_cols += VUDialMeter(mid_cols, channel=Channel.LEFT, visuals=meter_style, config=FrameConfig(background=vu_bg, outline=WidgetOutline))
         mid_cols += ShaderFrame(mid_cols, visuals=ShaderStyle(shader_name='supernova', colour='mid'))
-        mid_cols += VUMeter(mid_cols, channel=Channel.RIGHT, visuals=meter_style, config=FrameConfig(background=vu_bg, outline=WidgetOutline))
+        mid_cols += VUDialMeter(mid_cols, channel=Channel.RIGHT, visuals=meter_style, config=FrameConfig(background=vu_bg, outline=WidgetOutline))
 
         # Bottom: Horizon Spectrum & Progress Bar
         bottom_stack = rows.add_rows(ratios=(2, 1), padpc=0.04)

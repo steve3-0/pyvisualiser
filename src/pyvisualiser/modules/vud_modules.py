@@ -34,15 +34,17 @@ from pyvisualiser.styles.base_defs import Channel, HorizontalAlign, VerticalAlig
 
 class VU2chFrame(Frame):
     """Stereo dual-channel level bar meter."""
+    STYLE_TYPE = SpectrumStyle
+    DEFAULT_PRESET = VUDigitalPresets.DEFAULT
+
     def __init__(
         self,
         parent,
         config: Optional[FrameConfig] = None,
         visuals: Optional[VUBarStyle] = None
     ):
-        resolved_config = config if config is not None else FrameConfig()
-        super().__init__(parent, config=resolved_config)
-        self.vubar_style = visuals if visuals is not None else VUBarStyle()
+
+        self.vubar_style = super().__init__(parent, config=config, visuals=visuals, patch_config=FrameConfig(outline=False))
         self.configure()
 
     def configure(self):
@@ -75,63 +77,116 @@ class VU2chFrame(Frame):
 
 
 
-class VUFlipFrame(Frame):
+class VU2chFlipFrame(Frame):
     """Stereo level bar meter where channels grow away from or towards each other."""
+
+    STYLE_TYPE = SpectrumStyle
+    DEFAULT_PRESET = VUDigitalPresets.DEFAULT
+
     def __init__(
         self,
         parent,
         config: Optional[FrameConfig] = None,
         visuals: Optional[VUBarStyle] = None,
-        flip_order: tuple[bool, bool] = (True, False)
+        flip = False,
+        orient = 'vert'
     ):
-        resolved_config = config if config is not None else FrameConfig()
-        super().__init__(parent, config=resolved_config)
-        self.vubar_style = visuals if visuals is not None else VUBarStyle()
-        self.flip_order = flip_order
+
+        self.flip_l, self.flip_r = flip, not flip
+        self.orient = orient
+        self.vubar_style = super().__init__(parent, config=config, visuals=visuals, patch_config=FrameConfig(outline=False))
         self.configure()
 
     def configure(self):
-        import dataclasses
-        from pyvisualiser.core.framecore import ColFramer, RowFramer
 
-        flip_l, flip_r = self.flip_order
-        style_l = dataclasses.replace(self.vubar_style, bar_style=replace(self.vubar_style.bar_style, flip=flip_l))
-        style_r = dataclasses.replace(self.vubar_style, bar_style=replace(self.vubar_style.bar_style,flip=flip_r))
+        style_l = replace(self.vubar_style, bar_style=replace(self.vubar_style.bar_style, flip=self.flip_l,orient=self.orient))
+        style_r = replace(self.vubar_style, bar_style=replace(self.vubar_style.bar_style,flip=self.flip_r, orient=self.orient))
+        config = replace(self.config, outline=False)
 
-        if self.vubar_style.bar_style.orient == 'horz':
+        if self.vubar_style.bar_style.orient == 'horz' or self.orient == 'horz':
             cols = ColFramer(self, col_ratios=(1, 1))
-            cols += VUBar(cols, channel=Channel.LEFT, visuals=style_l)
-            cols += VUBar(cols, channel=Channel.RIGHT, visuals=style_r)
+            cols += VUBar(cols, channel=Channel.LEFT, config=config, visuals=style_l)
+            cols += VUBar(cols, channel=Channel.RIGHT, config=config, visuals=style_r)
         else:
             rows = RowFramer(self, row_ratios=(1, 1))
-            rows += VUBar(rows, channel=Channel.LEFT, visuals=style_l)
-            rows += VUBar(rows, channel=Channel.RIGHT, visuals=style_r)
+            rows += VUBar(rows, channel=Channel.LEFT, config=config, visuals=style_l)
+            rows += VUBar(rows, channel=Channel.RIGHT, config=config, visuals=style_r)
 
+class VU2chFlipInFrame(Frame):
+    """Stereo level bar meter where channels grow away from or towards each other."""
+ 
+    STYLE_TYPE = SpectrumStyle
+    DEFAULT_PRESET = VUDigitalPresets.DEFAULT
 
-
-class VUHorzFrame(Frame):
-    """Horizontal stereo/mono channel meter row with a channel label prefix."""
     def __init__(
         self,
         parent,
-        channel: Channel | str = Channel.LEFT,
         config: Optional[FrameConfig] = None,
-        visuals: Optional[VUBarStyle] = None
+        visuals: Optional[VUBarStyle] = None,
     ):
-        super().__init__(parent, config=config or FrameConfig())
-        self.channel = Channel.from_str(str(channel))
-        
-        # Ensure the passed BarStyle is configured for horizontal orientation
-        base_vubar_style = visuals if visuals is not None else VUBarStyle()
-        self.vubar_style = replace( base_vubar_style, bar_style=replace(base_vubar_style.bar_style, orient='horz'))
-        
+        self.vubar_style = super().__init__(parent, config=config, visuals=visuals, patch_config=FrameConfig(outline=False))
         self.configure()
 
     def configure(self):
-        # Use fluent add_cols helper (ColFramer with ratios 1:3 for label vs bar)
-        cols = self.add_cols(ratios=(1, 3), padpc=0.0, config=FrameConfig(padding=0))
+        self += VU2chFlipFrame(self, flip=True, orient='vert')
+
+class VU2chHorzFlipFrame(Frame):
+    """Stereo level bar meter where channels grow away from or towards each other."""
+ 
+    STYLE_TYPE = SpectrumStyle
+    DEFAULT_PRESET = VUDigitalPresets.DEFAULT
+
+    def __init__(
+        self,
+        parent,
+        config: Optional[FrameConfig] = None,
+        visuals: Optional[VUBarStyle] = None,
+    ):
+        self.vubar_style = super().__init__(parent, config=config, visuals=visuals, patch_config=FrameConfig(outline=False))
+        self.configure()
+
+    def configure(self):
+        self += VU2chFlipFrame(self, flip=True, orient='horz')
+
+class VU2chHorzFlipInFrame(Frame):
+    """Stereo level bar meter where channels grow away from or towards each other."""
+ 
+    STYLE_TYPE = SpectrumStyle
+    DEFAULT_PRESET = VUDigitalPresets.DEFAULT
+
+    def __init__(
+        self,
+        parent,
+        config: Optional[FrameConfig] = None,
+        visuals: Optional[VUBarStyle] = None,
+    ):
+        self.vubar_style = super().__init__(parent, config=config, visuals=visuals, patch_config=FrameConfig(outline=False))
+        self.configure()
+
+    def configure(self):
+        self += VU2chFlipFrame(self, flip=False, orient='horz')
+
+class VUHorzFrame(Frame):
+    """Horizontal stereo/mono channel meter row with a channel label prefix."""
+    STYLE_TYPE = SpectrumStyle
+    DEFAULT_PRESET = VUDigitalPresets.DEFAULT
+
+    def __init__(
+        self,
+        parent,
+        channel: Channel = Channel.MONO,
+        config: Optional[FrameConfig] = None,
+        visuals: Optional[VUBarStyle] = None
+    ):
+        self.channel = channel
+        super().__init__(parent, config=config, visuals=visuals, patch_config=FrameConfig(outline=False))
+        self.configure()
+
+    def configure(self):
+        cols = self.add_cols(ratios=(1, 3))
 
         channel_text = ' L' if self.channel == Channel.LEFT else ' R'
+        self.vubar_style = replace(self.style, bar_style=replace(self.style.bar_style, orient='horz'))
         
         # Add channel text label
         cols += TextFrame(
@@ -143,13 +198,24 @@ class VUHorzFrame(Frame):
         cols += VUBar(cols, channel=self.channel, visuals=self.vubar_style)
 
 class VU2chHorzFrame(Frame):
-    def __init__(self, parent, tip=False, config=None, visuals=None):
-        # Pass the FrameConfig object directly to the parent Frame constructor 
-        # using your existing bridge layer (config=frameconfig)
-        super().__init__(parent, config=config)
+    STYLE_TYPE = SpectrumStyle
+    DEFAULT_PRESET = VUDigitalPresets.DEFAULT
+
+    def __init__(
+        self,
+        parent,
+        config: Optional[FrameConfig] = None,
+        visuals: Optional[VUBarStyle] = None
+    ):
+
+        self.vubar_style = super().__init__(parent, config=config, visuals=visuals, patch_config=FrameConfig(outline=False))
+        self.configure()
+
+    def configure(self):
 
         # Pass style, tip, and component-specific arguments down to the subframes
         rows = RowFramer(self)
-        rows += VUHorzFrame(rows, Channel.LEFT, visuals=visuals)
-        rows += VUHorzFrame(rows, Channel.RIGHT, visuals=visuals)
-        # self += VUBar(self, channel='left', visuals=visuals)
+        rows += VUHorzFrame(rows, Channel.LEFT)
+        rows += VUHorzFrame(rows, Channel.RIGHT)
+
+

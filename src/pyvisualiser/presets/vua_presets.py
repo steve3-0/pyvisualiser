@@ -1,7 +1,7 @@
 """
 pyvisualiser - Analogue VU Meter Presets (`vua_presets.py`)
 ===========================================================
-Predefined aesthetic specifications for analogue needle meters (VUMeter).
+Predefined aesthetic specifications for analogue needle meters (VUDialMeter).
 Strictly uses verified dataclass structures from pyvisualiser.styles.styles.
 """
 
@@ -15,9 +15,39 @@ from ..styles.styles import (
 )
 from ..styles.ballistics import MeterBallistics
 
+
+class VUNeedlePresets:
+    SHADOW_GLOW_TIP = VUNeedleStyle(
+        width=2, 
+        colour='foreground', 
+        length=0.8, 
+        radius_pc=0.7, 
+        glow_intensity=0.3, 
+        glow_colour='foreground', 
+        tip_glow=True, 
+        shadow=True)
+
+    DEFAULT = VUNeedleStyle(
+        width=4, colour='foreground', length=0.8, radius_pc=1.0
+
+    )
+
+
+
+class MeterBallisticsPresets:
+    DEFAULT = MeterBallistics (
+        decay_rate = 0.150,         # Fractional decay per frame (0.01 to 0.99) - useful below 0.2
+        peak_decay_rate = 0.005,    # Fall-off rate for floating peak markers
+        smoothing_samples = 10,       # Moving average window size for needle inertia
+        peak_hold_frames = 30,        # Frames to freeze peak before initiating decay
+        overshoot_damping = 0.85
+    )
+
+
 class VUAnalogPresets:
     """Curated presets for skeuomorphic analogue needle meters."""
 
+    # ------- IMAGE Based Meters ------------
     # 1. Accuphase Champagne (Warm Gold Faceplate, Dark Brown Accents, Elegant Ballistics)
     ACCUPHASE_CHAMPAGNE_VU = VUMeterStyle(
         texture_path='gold-bgr.png',
@@ -77,6 +107,37 @@ class VUAnalogPresets:
         ),
     )
 
+    # Nagra Precision Studio (Sleek Industrial Instrument, High Accuracy Damping)
+    NAGRA_PRECISION_VU = VUMeterStyle(
+        texture_path='black-white-bgr.png',
+        texture_opacity=1.0,
+        endstops=(3 * PI / 4, 5 * PI / 4),
+        pivot=-0.65,
+        needle=VUNeedleStyle(
+            colour='foreground',
+            width=2,
+            length=0.75,
+            radius_pc=0.65,
+            shadow=True
+        ),
+        scale=VUMeterScale(
+            scale_radius=0.85,
+            font_height=0.05
+        ),
+        show_peak=False,
+        smooth=6, # Snappy, highly responsive professional tape machine needle
+        ballistics=MeterBallistics(
+            decay_rate = 0.150,         # Fractional decay per frame (0.01 to 0.99) - useful below 0.2
+            peak_decay_rate = 0.005,    # Fall-off rate for floating peak markers
+            smoothing_samples = 10,       # Moving average window size for needle inertia
+            peak_hold_frames = 30,        # Frames to freeze peak before initiating decay
+            overshoot_damping = 0.85
+        ),
+    )
+
+
+
+    # --------------Dial Based VU Meters -------------------------- 
     # 3. BBC Broadcast PPM (Peak Programme Meter - Ballistic standard, 1-7 Scale layout)
     BBC_BROADCAST_PPM_VU = VUMeterStyle(
         endstops=(PI / 2, 3 * PI / 2), # 180-degree sweep layout characteristic of PPMs
@@ -110,36 +171,8 @@ class VUAnalogPresets:
             peak_hold_frames = 30,        # Frames to freeze peak before initiating decay
             overshoot_damping = 0.85
         ),
+        texture_path=None
     )
-
-    # 4. Nagra Precision Studio (Sleek Industrial Instrument, High Accuracy Damping)
-    NAGRA_PRECISION_VU = VUMeterStyle(
-        texture_path='black-white-bgr.png',
-        texture_opacity=1.0,
-        endstops=(3 * PI / 4, 5 * PI / 4),
-        pivot=-0.65,
-        needle=VUNeedleStyle(
-            colour='foreground',
-            width=2,
-            length=0.75,
-            radius_pc=0.65,
-            shadow=True
-        ),
-        scale=VUMeterScale(
-            scale_radius=0.85,
-            font_height=0.05
-        ),
-        show_peak=False,
-        smooth=6, # Snappy, highly responsive professional tape machine needle
-        ballistics=MeterBallistics(
-            decay_rate = 0.150,         # Fractional decay per frame (0.01 to 0.99) - useful below 0.2
-            peak_decay_rate = 0.005,    # Fall-off rate for floating peak markers
-            smoothing_samples = 10,       # Moving average window size for needle inertia
-            peak_hold_frames = 30,        # Frames to freeze peak before initiating decay
-            overshoot_damping = 0.85
-        ),
-    )
-
 
 
     # 5. Neve Mixing Console (Vintage Broadcast Green-Amber Metering Standard)
@@ -167,10 +200,124 @@ class VUAnalogPresets:
             peak_hold_frames = 30,        # Frames to freeze peak before initiating decay
             overshoot_damping = 0.85
         ),
+        texture_path=None
     )
 
+    PPM_VU = VUMeterStyle(
+
+        endstops=(PI / 2, 3 * PI / 2),
+        pivot=-0.4, 
+        needle=VUNeedleStyle(width=4, colour='foreground', length=0.8, radius_pc=1.0),
+        scale=VUMeterScale(
+            marks={
+                0.0: {'text': '0', 'width': 3, 'colour': 'mid'},
+                0.14: {'text': '1', 'width': 3, 'colour': 'mid'},
+                0.28: {'text': '2', 'width': 3, 'colour': 'mid'},
+                0.42: {'text': '3', 'width': 3, 'colour': 'mid'},
+                0.56: {'text': '4', 'width': 3, 'colour': 'light'},
+                0.70: {'text': '5', 'width': 3, 'colour': 'light'},
+                0.84: {'text': '6', 'width': 3, 'colour': 'alert'},
+                1.0: {'text': '7', 'width': 3, 'colour': 'alert'}
+            }, 
+            arcs={ (0.8-(1-0.1)): {'width': 3 // 2, 'colour': 'mid'}}, 
+            annotate={'Valign': 'middle', 'text': 'PPM', 'colour': 'mid'}, 
+            tick_width=3, 
+            tick_length=0.8, 
+            tick_radius_pc=0.1, 
+            scale_radius=0.9), 
+        show_peak=True,
+        ballistics=MeterBallistics(
+            decay_rate = 0.150,         # Fractional decay per frame (0.01 to 0.99) - useful below 0.2
+            peak_decay_rate = 0.005,    # Fall-off rate for floating peak markers
+            smoothing_samples = 10,       # Moving average window size for needle inertia
+            peak_hold_frames = 30,        # Frames to freeze peak before initiating decay
+            overshoot_damping = 0.85
+        ),
+        texture_path=None
+    )
+
+
+    DIAL2 = VUMeterStyle(
+        endstops=(PI / 2, 3 * PI / 2),
+        pivot=-0.4, 
+        needle=VUNeedleStyle(width=4, colour='foreground', length=0.8, radius_pc=1.0),
+        scale=VUMeterScale(
+            marks= {
+                0.0: {'text': '0', 'width': 3, 'colour': 'mid'},
+                0.14: {'text': '1', 'width': 3, 'colour': 'mid'},
+                0.28: {'text': '2', 'width': 3, 'colour': 'mid'},
+                0.42: {'text': '3', 'width': 3, 'colour': 'mid'},
+                0.56: {'text': '4', 'width': 3, 'colour': 'light'},
+                0.70: {'text': '5', 'width': 3, 'colour': 'light'},
+                0.84: {'text': '6', 'width': 3, 'colour': 'alert'},
+                1.0: {'text': '7', 'width': 3, 'colour': 'alert'}
+            }, 
+            arcs={0.8: {'width': 3 // 2, 'colour': 'mid'}}, 
+            annotate={'Valign': 'middle', 'text': 'PPM', 'colour': 'mid'}, 
+            tick_width=3, 
+            tick_length=0.8, 
+            tick_radius_pc=0.1, 
+            scale_radius=0.9), 
+        show_peak=True
+        )
+
+
+    DIAL3 = VUMeterStyle(
+        pivot=0,
+        endstops=(PI / 4, 7 * PI / 4),
+        needle=VUNeedlePresets.SHADOW_GLOW_TIP,
+        scale=VUMeterScale(
+            marks={
+                0.0: {'text': '0', 'width': 3, 'colour': 'mid'},
+                0.14: {'text': '1', 'width': 3, 'colour': 'mid'},
+                0.28: {'text': '2', 'width': 3, 'colour': 'mid'},
+                0.42: {'text': '3', 'width': 3, 'colour': 'mid'},
+                0.56: {'text': '4', 'width': 3, 'colour': 'light'},
+                0.70: {'text': '5', 'width': 3, 'colour': 'light'},
+                0.84: {'text': '6', 'width': 3, 'colour': 'alert'},
+                1.0: {'text': '7', 'width': 3, 'colour': 'alert'}
+                }, 
+            arcs={0.7: {'width': 3 // 2, 'colour': 'mid'}}, 
+            annotate={'Valign': 'bottom', 'text': 'Peak RMS', 'colour': 'mid'}, 
+            tick_width=3),
+        show_peak = False,
+        ballistics=MeterBallisticsPresets.DEFAULT,
+        texture_path= None        
+        )
+
+    DIAL4 = VUMeterStyle(
+        pivot=-0.7,
+        endstops=(3 * PI / 4, 5 * PI / 4),
+        pivotcovercolour='foreground',
+        pivotcoverpc=0.28,
+        needle=VUNeedlePresets.DEFAULT,
+        scale=VUMeterScale(marks={
+            0.0: {'text': '-20', 'width': 3, 'colour': 'mid'},
+            0.1: {'text': '-15', 'width': 3, 'colour': 'mid'},
+            0.2: {'text': '-10', 'width': 3, 'colour': 'mid'},
+            0.3: {'text': '-7', 'width': 3, 'colour': 'mid'},
+            0.4: {'text': '-5', 'width': 3, 'colour': 'mid'},
+            0.5: {'text': '-3', 'width': 3, 'colour': 'mid'},
+            0.6: {'text': '-1', 'width': 3, 'colour': 'mid'},
+            0.7: {'text': '0', 'width': 3 * 2, 'colour': 'alert'},
+            0.8: {'text': '+1', 'width': 3 * 2, 'colour': 'alert'},
+            0.9: {'text': '+2', 'width': 3 * 2, 'colour': 'alert'},
+            1.0: {'text': '+3', 'width': 3 * 2, 'colour': 'alert'}
+            }, 
+            arcs={0.8 * (1 - 0.1): {'width': 3 - 1, 'colour': 'mid'}}, 
+            annotate={'Valign': 'middle', 'text': 'dB', 'colour': 'mid'}, 
+            tick_width=3, 
+            tick_radius_pc=0.1),
+        show_peak = False,
+        ballistics=MeterBallisticsPresets.DEFAULT,
+        texture_path= None
+        )
+
+
+
+
     # Aliases mapping directly to short names for convenience
-    DEFAULT = BBC_BROADCAST_PPM_VU
+    DEFAULT = NEVE_CONSOLE_VU
     ACCUPHASE = ACCUPHASE_CHAMPAGNE_VU
     MCINTOSH = MCINTOSH_BLUE_VU
     BBC_PPM = BBC_BROADCAST_PPM_VU

@@ -12,12 +12,13 @@ from typing import Optional, Union, Tuple, Dict, Any
 # from pyvisualiser.styles.modules import NeonGlow
 from pyvisualiser.styles.styles import *
 
-from pyvisualiser.visualisers.vumeters import VUBar, VUMeter
+from pyvisualiser.visualisers.vumeters import VUBar, VUDialMeter
 from pyvisualiser.core.frame_config import Centred, FullScale, PI, FrameConfig
 from pyvisualiser.core.framecore import Frame   
 
 from pyvisualiser.modules import spectrum_modules, vua_modules, vud_modules, oscillogramme_modules, metadata_modules
 
+from pyvisualiser.modules.vua_modules import VUImageFrame
 
 from pyvisualiser.visualisers.vumeters import *
 from pyvisualiser.visualisers.metadata import *
@@ -54,13 +55,18 @@ class ModuleTestText(Frame):
     @property
     def type(self): return 'Test'
 
-    def __init__(self, parent, config: Optional[FrameConfig] = None, modulecls=None):
+    def __init__(self, parent, config: Optional[FrameConfig] = None, modulecls=None, **kwargs):
         cfg=FrameConfig(outline=OutlineStyle(width=2))
         super().__init__(parent, config=cfg)
 
         rows =self.add_rows(ratios=(4,1))
-        rows +=modulecls(rows)
-        rows +=TextFrame(rows, text=modulecls.__name__)
+        rows +=modulecls(rows, **kwargs)
+
+        first_key, first_val = next(iter(kwargs.items()), (None, None))
+        text = first_val if modulecls is VUImageFrame else modulecls.__name__
+        text = text if text is not None else modulecls.__name__
+        rows +=TextFrame(rows, text=text)
+
 
 
 
@@ -72,28 +78,32 @@ class ModuleTestFrame(Frame):
     @property
     def type(self): return 'Test'
 
-    def __init__(self, parent, config: Optional[FrameConfig] = None, modules=None):
-        cfg=FrameConfig(background=BackgroundStyle(texture_path='particles.jpg', texture_style=ImageStyle(opacity=0.1)))
+    STYLE_TYPE = None
+    DEFAULT = None
+
+    def __init__(self, parent, config: Optional[FrameConfig] = None, modules=None, **kwargs):
+        cfg=FrameConfig(background=BackgroundStyle(colour='background')) #texture_path='particles.jpg', texture_style=ImageStyle(opacity=0.1)))
         super().__init__(parent, config=cfg)
 
 
         num_modules = len(modules)
         
-        rows = self.add_rows(padpc=0.1, config=FrameConfig(padding=2))
+        rows = self.add_rows(padpc=0.05, config=FrameConfig(padding=2))
         
-        colsr1 = rows.add_cols(padpc=0.1, config=FrameConfig(padding=2))
-        colsr2 = rows.add_cols(padpc=0.1, config=FrameConfig(padding=2))
+        colsr1 = rows.add_cols(padpc=0.05, config=FrameConfig(padding=2))
+        colsr2 = rows.add_cols(padpc=0.05, config=FrameConfig(padding=2))
 
         _counter = 0
         for module in modules:
+            # print(f"Added modules{module.__name__ }")
             if _counter < num_modules // 2:
-                colsr1 += ModuleTestText(colsr1, modulecls=module)
-                # preset_name = getattr(preset, "name", None) or preset_names.get(id(preset), type(preset).__name__)
+                colsr1 += ModuleTestText(colsr1, modulecls=module, visuals=self.style)
+
 
             else:
-                colsr2 += ModuleTestText(colsr2, modulecls=module)
+                colsr2 += ModuleTestText(colsr2, modulecls=module, visuals=self.style)
             _counter += 1
-        # print(f"Added {preset_counter} modules for: {type(preset).__name__ }")
+
 
 
 class VUDModuleTestScreen(ModuleTestFrame):
@@ -103,13 +113,47 @@ class VUDModuleTestScreen(ModuleTestFrame):
                          modules=vud_classes
                          )
 
-class VUAModuleTestScreen(ModuleTestFrame):
+class VUDialModuleTestScreen(ModuleTestFrame):
     def __init__(self, platform, config: Optional[FrameConfig] = None):
+        dial_classes = [cls for cls in vua_classes if "Dial" in cls.__name__]
         super().__init__(platform, 
                          config=None, 
-                         modules=vua_classes
+                         modules=dial_classes
                          )
 
+class VUImage1ModuleTestScreen(ModuleTestFrame):
+    def __init__(self, platform, config: Optional[FrameConfig] = None):
+        image_classes = [cls for cls in vua_classes if "Dial" not in cls.__name__]
+        print(image_classes)
+        super().__init__(platform, 
+                         config=None, 
+                         modules=image_classes
+                         )
+
+class VUImage2ModuleTestScreen(Frame):
+    def __init__(self, platform, config: Optional[FrameConfig] = None):
+        image_refs = list(VUImageFrame.METERS_THEME)
+
+        super().__init__(platform)
+
+        num_modules = len(image_refs)
+        rows = self.add_rows(padpc=0.1, config=FrameConfig(padding=2))
+        
+        colsr1 = rows.add_cols(padpc=0.1, config=FrameConfig(padding=2))
+        colsr2 = rows.add_cols(padpc=0.1, config=FrameConfig(padding=2))
+
+        _counter = 0
+        for ref in image_refs:
+            # print(f"Added modules{module.__name__ }")
+            if _counter < num_modules // 2:
+                # colsr1 += VUImageFrame(colsr1, meter_ref=ref)
+                colsr1 += ModuleTestText(colsr1, modulecls=VUImageFrame, meter_ref=ref)
+
+            else:
+                # colsr2 += VUImageFrame(colsr1, meter_ref=ref)
+                colsr2 += ModuleTestText(colsr2, modulecls=VUImageFrame, meter_ref=ref)
+            _counter += 1
+                   
 
 class SpectrumModuleTestScreen(ModuleTestFrame):
     def __init__(self, platform, config: Optional[FrameConfig] = None):

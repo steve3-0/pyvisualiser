@@ -22,15 +22,15 @@ from ..styles.styles import BarEffects, BarStyle, ReflectionStyle, SpectrumStyle
 
 # 1. Studio Equalizer Spectrum (Clean standard frequency distribution)
 OCTAVE_31_STUDIO_SPECTRUM =SpectrumStyle(
-    barsize_pc=0.75,
-    barw_min=3,
+    barsize_pc=0.5,
+    barw_min=1,
     barw_max=30,
     bar_style=BarStyle(
         orient='vert',
-        led_h=8,
-        led_gap=2,
-        radius=1,
-        tip=False,
+        led_h=3,
+        led_gap=0,
+        radius=3,
+        tip=True,
         effects=BarEffects(
             threshold=0.75,
             scale=2.0,
@@ -48,13 +48,13 @@ OCTAVE_31_STUDIO_SPECTRUM =SpectrumStyle(
 
 # 2. Reflective Horizon Spectrum (Ultrawide panel setup with floor reflection)
 REFLECTIVE_HORIZON_SPECTRUM = SpectrumStyle(
-    barsize_pc=0.82,
-    barw_min=2,
-    barw_max=20,
+    barsize_pc=0.8,
+    barw_min=0,
+    barw_max=100,
     bar_style=BarStyle(
         orient='vert',
-        led_h=10,
-        led_gap=1,
+        led_h=4,
+        led_gap=2,
         radius=2,
         tip=True,
         effects=BarEffects(

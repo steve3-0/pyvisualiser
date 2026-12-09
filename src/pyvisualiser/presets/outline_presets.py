@@ -52,6 +52,13 @@ class OutlinePresets:
         softness=0.0
     )
 
+    VUOUTLINE = OutlineStyle(
+        colour='mid', 
+        width=4, opacity=1.0, 
+        radius=25, 
+        glow_intensity=0.1, 
+        softness=0.5)
+
     # Aliases
     SUBTLE = SUBTLE_GLOW
     CHASSIS = CHASSIS_BEZEL

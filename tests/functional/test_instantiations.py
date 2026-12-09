@@ -22,7 +22,7 @@ failures = []
 for ScreenClass in TARGET_SCREENS:
     print(f"Testing instantiation of {ScreenClass.__name__}...", end=" ")
     try:
-        if ScreenClass.__name__ == 'VUMeterImageFrame':
+        if ScreenClass.__name__ == 'VUDialMeterImageFrame':
             screen = ScreenClass(controller.platform, type='blueVU')
         elif ScreenClass.__name__ == 'IntensityTestScreen':
             # Needs specific arguments?

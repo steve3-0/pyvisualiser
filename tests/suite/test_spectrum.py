@@ -17,15 +17,16 @@ class FullSpectrumOffsetScreen(Frame):
     """ Volume/Source on left - Spectrum on left - one channel """
 
     def __init__(self, platform):
-        Frame.__init__(self, platform, config=FrameConfig(background=None))
-        self += SpectrumStereoOffsetFrame(self)
+        Frame.__init__(self, platform,config=FrameConfig(padding=60) )
+        cols=self
+        cols += SpectrumStereoOffsetFrame(cols)
 
 class StereoSpectrumScreen(Frame):
     """ Volume/Source on left - Stereo Spectrum overlaid """
 
     def __init__(self, platform):
-        Frame.__init__(self, platform)
-        self += SpectrumStereoFrame(self)
+        Frame.__init__(self, platform,)
+        self += SpectrumStereoFrame(self,config=FrameConfig(padding=10))
 
 class StereoSpectrumSplitScreen(Frame):
     """ Volume/Source on left - Stereo Spectrum overlaid """

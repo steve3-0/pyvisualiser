@@ -5,7 +5,7 @@ This feeling is justified. What makes that code feel like a hack comes down to
 three clear architectural violations:
 
 1.  Raw I/O in a Constructor: Performing ad-hoc file I/O (pygame.image.load())
-    inside VUMeter.__init__ bypasses your caching system and loads the image
+    inside VUDialMeter.__init__ bypasses your caching system and loads the image
     from disk twice (once in __init__ and again inside Image).
 2.  Defeating resolve_frame_envelope(): The whole purpose of
     resolve_frame_envelope() is to output a fully resolved
@@ -23,7 +23,7 @@ To make this elegant, maintainable, and completely eliminate the hack:
 1.  Make Image a true resource manager with a shared cache (just like
     FontCacheManager): Image should offer a classmethod
     Image.get_aspect_ratio(path_or_ref) -> float. It loads the surface once,
-    puts it in the cache, and returns w / h. When VUMeter draws the image later,
+    puts it in the cache, and returns w / h. When VUDialMeter draws the image later,
     it hits the exact same cached surface in memory with zero disk I/O.
 2.  Add an INTRINSIC_ASPECT_RATIO hook to Frame: resolve_frame_envelope()
     resolves visuals first, and then checks if the class knows its own intrinsic
@@ -117,13 +117,13 @@ lock_aspect using this hook:
 
         return resolved_config, resolved_visuals
 
-Step 3: What VUMeter Looks Like Now
+Step 3: What VUDialMeter Looks Like Now
 
-Now look at how clean VUMeter becomes. Every single line of the hack vanishes:
+Now look at how clean VUDialMeter becomes. Every single line of the hack vanishes:
 
 # In src/pyvisualiser/visualisers/vumeters.py
 
-class VUMeter(Frame):
+class VUDialMeter(Frame):
     DEFAULT_PRESET = VUAnalogPresets.DEFAULT
 
     @classmethod
@@ -168,7 +168,7 @@ class VUMeter(Frame):
 
 Why this is the right architecture:
 
-1.  Zero Hacks in __init__: VUMeter.__init__ is 5 lines of declarative setup.
+1.  Zero Hacks in __init__: VUDialMeter.__init__ is 5 lines of declarative setup.
 2.  Zero Duplicate Disk Reads: Image._surface_cache caches the surface on the
     first lookup. When configure() builds the visualizer, it hits memory
     instantly.
