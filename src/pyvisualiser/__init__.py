@@ -176,7 +176,7 @@ __all__ = [
     "Octaviser",
     "Oscilogramme",
     "OscilogrammeBar",
-    "SamplesFrame",
+    "StereoOscillogrammeFrame",
     "EchoWaveFrame",
     "KaleidoscopeFrame",
     "PulseOrbFrame",

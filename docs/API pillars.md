@@ -304,7 +304,7 @@ To ensure a **production-quality v2.1.0 release**, we must expand Phase 4 and Ph
 1. **Primitive & Auxiliary Visualizers Missing from Signature Modernization:**
    * **`Line` & `Box` (`components.py`):** These foundational primitives are used heavily in analogue meter needles, circular displays (`Diamondiser`), and procedural elements. They must accept styling datclasses (`OutlineStyle` or a dedicated `LineStyle`).
    * **`ArcsOctaves` & `Octaviser` (`spectrum.py`):** Multi-octave radial displays need a clean config contract.
-   * **`SamplesFrame` & `OscilogrammeBar` (`oscillogramme.py`):** Time-series oscilloscope frames must map to `FrameConfig`, `OscillogrammeStyle`, and `BarStyle`.
+   * **`StereoOscillogrammeFrame` & `OscilogrammeBar` (`oscillogramme.py`):** Time-series oscilloscope frames must map to `FrameConfig`, `OscillogrammeStyle`, and `BarStyle`.
 2. **Preset Integration Across All Pillars:**
    * Every pillar requires dedicated preset files to ensure end users can instantiate pre-tuned aesthetics instantly.
 3. **End-to-End System Integration Testing (The "System Verification Gate"):**

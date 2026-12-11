@@ -37,13 +37,12 @@ class MetaText(TextFrame):
         parent: Any,
         key: MetadataKey | str = MetadataKey.TRACK,
         config: Optional[FrameConfig] = None,
-        visuals: Optional[TextStyle] = None
+        visuals: Optional[TextStyle] = None,
+        *,
+        patch_config:Optional[FrameConfig] = None,
+        patch_visuals: Optional[ImageStyle] = None,
     ) -> None:
-        resolved_config, resolved_visuals = self.resolve_frame_envelope(
-            parent=parent,
-            config=config,
-            visuals=visuals
-        )
+
 
         self.metadata_key = key if isinstance(key, MetadataKey) else MetadataKey(str(key).lower())
         key_name = self.metadata_key.value if hasattr(self.metadata_key, 'value') else str(self.metadata_key).lower().replace("metadatakey.", "")
@@ -58,9 +57,11 @@ class MetaText(TextFrame):
         super().__init__(
             parent=parent,
             text="",
-            config=resolved_config,
-            visuals=resolved_visuals,
-            update_fn=_resolver
+            config=config,
+            visuals=visuals,
+            update_fn=_resolver,
+            patch_config=patch_config, 
+            patch_visuals=patch_visuals
         )
 
 
@@ -84,13 +85,12 @@ class ArtFrame(Frame):
         parent,
         update_fn: Optional[Callable[..., Any]] = None,
         config: Optional[FrameConfig] = None,
-        visuals: Optional[ImageStyle] = None
+        visuals: Optional[ImageStyle] = None,
+        *,
+        patch_config:Optional[FrameConfig] = None,
+        patch_visuals: Optional[ImageStyle] = None,
     ):
-        resolved_config, self.image_style = self.resolve_frame_envelope(
-            parent=parent,
-            config=config,
-            visuals=visuals,
-        )
+
         self.update_fn = update_fn
 
         # If ImageStyle defines a margin and config didn't set padding/margin, adopt it:
@@ -98,16 +98,16 @@ class ArtFrame(Frame):
         # if style_margin > 0 and resolved_config.padding is None and resolved_config.margin is None:
         #     resolved_config = replace(resolved_config, margin=style_margin)
 
-        super().__init__(parent, config=resolved_config)
+        super().__init__(parent, config=config, visuals=visuals, patch_config=patch_config, patch_visuals=patch_visuals)
         self.configure()
 
     def configure(self):
-        blur_val = getattr(self.image_style, 'blur', 0.0) or 0.0
+        blur_val = getattr(self.style, 'blur', 0.0) or 0.0
         self.image_container = Image(
             self,
-            opacity=self.image_style.opacity,
-            reflection=self.image_style.reflection,
-            default_image=self.image_style.default_texture,
+            opacity=self.style.opacity,
+            reflection=self.style.reflection,
+            default_image=self.style.default_texture,
             blur=blur_val,                        # <--- Forward blur to Image component
         )
 
@@ -141,26 +141,17 @@ class MetaImages(ArtFrame):
         parent,
         key: MetadataKey | str = MetadataKey.ALBUM,
         config: Optional[FrameConfig] = None,
-        visuals: Optional[ImageStyle] = None
-    ):
+        visuals: Optional[ImageStyle] = None,
+        *,
+        patch_config:Optional[FrameConfig] = None,
+        patch_visuals: Optional[ImageStyle] = None,
+    ) -> None:
+
+        super().__init__(parent=parent, config=config, visuals=visuals, patch_config=patch_config, patch_visuals=patch_visuals )
 
         art_key = str(key).lower()
         attr_name = f"{'album' if 'album' in art_key else 'artist'}_art"
         aspect = SQUARE if 'album' in art_key else None
-
-        art_config, self.image_style = self.resolve_frame_envelope(
-            parent=parent,
-            config=config,
-            visuals=visuals,
-            patch_config=FrameConfig(lock_aspect=aspect)
-        )
-
-        # super().__init__(parent=parent, config=FrameConfig(outline=False))
-
-
-
-        # self.image_style = resolved_visuals if resolved_visuals is not None else ImageStyle()
-        # art_config = replace(resolved_config, lock_aspect=aspect)
 
         def _art_resolver(media=None, audio=None):
             if media is not None and hasattr(media, attr_name):
@@ -172,6 +163,7 @@ class MetaImages(ArtFrame):
         super().__init__(
             parent,
             update_fn=_art_resolver,
-            visuals=self.image_style,
-            config=art_config,
+            visuals=visuals,
+            config=config,
+            patch_config=FrameConfig(lock_aspect=aspect)
         )

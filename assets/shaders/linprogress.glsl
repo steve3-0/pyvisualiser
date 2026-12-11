@@ -35,14 +35,14 @@ float linearProgress(vec2 p, vec2 a, vec2 b, float thickness, float progress, fl
     return capsuleMask(p, a, endPoint, thickness, feather);
 }
 
-// vec3 srgbToLinear(vec3 c) {
-//     return pow(max(c, vec3(0.0)), vec3(2.2));
-// }
+vec3 srgbToLinear(vec3 c) {
+    return pow(max(c, vec3(0.0)), vec3(2.2));
+}
 
-// vec3 boostSaturation(vec3 col, float amount) {
-//     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-//     return max(mix(vec3(luma), col, amount), vec3(0.0));
-// }
+vec3 boostSaturation(vec3 col, float amount) {
+    float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+    return max(mix(vec3(luma), col, amount), vec3(0.0));
+}
 
 vec3 colour_correction(vec3 col, float saturation, float power, float vert_shade) {
     vec3 safe_col = max(col, vec3(0.0));
@@ -92,3 +92,81 @@ void main() {
     // Premultiplied output for ONE, ONE_MINUS_SRC_ALPHA blending
     f_color = vec4(finalRGB * backPattern, backPattern);
 }
+
+
+// #version 330
+
+// out vec4 f_colour;
+
+// uniform float u_progress;
+// uniform vec3  u_colour;
+// uniform vec2  u_frame_size; // Exact pixel width and height of this sub-frame!
+
+// #define PI 3.14159265
+
+// float sdSegment(vec2 p, vec2 a, vec2 b) {
+//     vec2 pa = p - a;
+//     vec2 ba = b - a;
+//     float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+//     return length(pa - ba * h);
+// }
+
+// float capsuleMask(vec2 p, vec2 a, vec2 b, float thickness, float feather) {
+//     float halfThick = thickness * 0.5;
+//     float dist = sdSegment(p, a, b) - halfThick;
+//     return 1.0 - smoothstep(-feather, feather, dist);
+// }
+
+// float linearProgress(vec2 p, vec2 a, vec2 b, float thickness, float progress, float feather) {
+//     float pClamped = clamp(progress, 0.0, 1.0);
+//     if (pClamped <= 0.0001) {
+//         return 0.0;
+//     }
+//     vec2 endPoint = mix(a, b, pClamped);
+//     return capsuleMask(p, a, endPoint, thickness, feather);
+// }
+
+// // void main() {
+// //     float t = iTime;
+// //     // Solid, unmasked, full-brightness neon cyan output:
+// //     f_color = vec4(0.0, 1.0, 1.0, 1.0);
+// // }
+
+// void main() {
+//     // 1. Calculate the TRUE local aspect ratio of this specific progress bar viewport:
+//     float aspect = u_frame_size.x / max(u_frame_size.y, 1.0);
+//     float t = iTime;
+
+//     // 2. Map coordinates: X scaled by aspect, Y from -1.0 to 1.0
+//     vec2 uv = (v_uv * 2.0 - 1.0);
+//     uv.x *= aspect;
+
+//     float progress = clamp(u_progress, 0.0, 1.0);
+
+//     // Bar dimensions
+//     float thickness = 0.5; // Thinner, elegant Hi-Fi track bar (half of cell height)
+//     float halfThick = thickness * 0.5;
+//     float margin    = 0.1;
+//     float halfLen   = max(0.0, aspect - halfThick - margin);
+
+//     vec2 barStart = vec2(-halfLen, 0.0);
+//     vec2 barEnd   = vec2( halfLen, 0.0);
+
+//     // Color resolution
+//     vec3 baseCol = max(u_colour, vec3(0.0));
+//     if (length(baseCol) < 0.1) {
+//         baseCol = vec3(0.6, 0.6, 0.65); // Fallback visible light grey if colour was zero/black
+//     }
+
+//     vec3 backingColour  = baseCol * 0.25; // Darker inactive track
+//     vec3 progressColour = baseCol * 1.2;  // Bright active bar
+
+//     float feather = 0.03;
+//     float backPattern = capsuleMask(uv, barStart, barEnd, thickness, feather);
+//     float barPattern  = linearProgress(uv, barStart, barEnd, thickness, progress, feather);
+
+//     vec3 finalRGB = mix(backingColour, progressColour, barPattern);
+
+//     // Output with solid alpha where the capsule track exists
+//     f_colour = vec4(finalRGB, backPattern);
+// }

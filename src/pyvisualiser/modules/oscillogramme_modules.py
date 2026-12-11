@@ -29,7 +29,7 @@ from dataclasses import replace
 from pyvisualiser.styles.base_defs import Channel, HorizontalAlign, VerticalAlign
 
 
-class SamplesFrame(Frame):
+class StereoOscillogrammeFrame(Frame):
     """
     Dual-channel flipped time-domain oscillogramme stack.
     """
@@ -39,27 +39,25 @@ class SamplesFrame(Frame):
         self,
         parent: Any,
         config: Optional[FrameConfig] = None,
-        visuals: Optional[OscillogrammeStyle] = None
+        visuals: Optional[OscillogrammeStyle] = None,
+        *,
+        patch_config:Optional[FrameConfig] = None,
+        patch_visuals: Optional[PlayProgressStyle] = None,
     ) -> None:
-        resolved_config, self.oscillograme = self.resolve_frame_envelope(
-            parent=parent,
-            config=config,
-            visuals=visuals,
-        )
 
-        super().__init__(parent, config=resolved_config)
+        super().__init__(parent=parent, config=config, visuals=visuals, patch_config=patch_config, patch_visuals=patch_visuals )
 
         self.oscillograme_l = replace(
-            self.oscillograme,
-            bar_style=replace(self.oscillograme.bar_style, led_gap=0, colour_mode='horz')
+            self.style,
+            bar_style=replace(self.style.bar_style, led_gap=0, colour_mode='horz')
         )
         self.oscillograme_r = replace(
-            self.oscillograme,
-            bar_style=replace(self.oscillograme.bar_style, led_gap=0, flip=True, colour_mode='horz')
+            self.style,
+            bar_style=replace(self.style.bar_style, led_gap=0, flip=True, colour_mode='horz')
         )
         self.configure()
 
     def configure(self) -> None:
         rows = self.add_rows(padpc=0.0, ratios=(1, 1), config=FrameConfig(padding=0, margin=0))
-        rows += OscilogrammeBar(rows, channel=Channel.LEFT, visuals=self.oscillograme_l)
-        rows += OscilogrammeBar(rows, channel=Channel.RIGHT, visuals=self.oscillograme_r)
+        rows += OscilogrammeBar(rows, channel=Channel.LEFT, visuals=self.oscillograme_l, patch_config=FrameConfig(outline=False))
+        rows += OscilogrammeBar(rows, channel=Channel.RIGHT, visuals=self.oscillograme_r, patch_config=FrameConfig(outline=False))

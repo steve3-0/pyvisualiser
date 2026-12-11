@@ -4,9 +4,17 @@ pyvisualiser - Bar & LED Indicator Presets
 Predefined visual specifications for digital bars, LED ladders, and level meters.
 """
 
-from ..styles.styles import BarStyle, BarEffects
+from ..styles.styles import BarStyle, BarEffects, ReflectionStyle
 from ..styles.base_defs import ThemeColour
 
+
+class ReflectionPresets:
+    SOFT_REFLECTION = ReflectionStyle(size=0.2, opacity=0.05)
+
+class BarEffectsPresets:
+    LOW_REFLECT = BarEffects(
+        reflection=ReflectionPresets.SOFT_REFLECTION, 
+        threshold=0.6, scale=2.0, alpha=200, blur=1.5)
 
 class BarPresets:
     """Standardized material presets for digital bars and LED ladders."""

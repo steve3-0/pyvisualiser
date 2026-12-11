@@ -36,14 +36,17 @@ class AmbientGlowPresets:
         radius=0.4, 
         softness=0.7)
 
-seen: set[int] = set()
-AmbientGlowPresetList: list[AmbientGlowStyle] = []
+class EdgeLightPresets:
+    DEFAULT = EdgeLightStyle(
+            enabled=True,
+            intensity=0.8,
+            width=0.3,
+            softness=1.8,
+            audio_reactivity=0
+    )
 
-for obj in vars(AmbientGlowPresets).values():
-    if isinstance(obj, AmbientGlowStyle) and id(obj) not in seen:
-        seen.add(id(obj))
-        AmbientGlowPresetList.append(obj)
-
+class ShadowPresets:
+    BACK_GLOW = ShadowStyle(colour="background", opacity=0.3, softness=0.5, offset=(0.0, 0.0))
 
 #-----------------------------------
 class BackgroundPresets:
@@ -124,7 +127,23 @@ class BackgroundPresets:
     )
 
     VUBACKGROUND = BackgroundStyle(
-        colour='dark', colour_opacity=0.6, ambient_glow=AmbientGlowPresets.VUGLOW)
+        colour='dark', colour_opacity=0.4, ambient_glow=AmbientGlowPresets.VUGLOW)
+
+    ARCHBACKGROUND = BackgroundStyle(
+            colour='background', 
+            colour_opacity=0.1, 
+            cloud = CloudStyle(opacity=0.5),
+            edge_light=EdgeLightPresets.DEFAULT,
+            ambient_glow=AmbientGlowPresets.BIGGLOW
+    )
+
+    BALTROBACKGROUND = BackgroundStyle(
+            colour='background', 
+            colour_opacity=0.1, 
+            shader='balatro',
+            edge_light=EdgeLightPresets.DEFAULT,
+            ambient_glow=AmbientGlowPresets.BIGGLOW
+    )
 
     # Aliases
     OLED = OLED_PURE_BLACK
@@ -133,7 +152,7 @@ class BackgroundPresets:
     STARDRIVE = STARDRIVE_WARP
     CLOUD = VAPOR_CLOUD
     STAGE = REACTIVE_STAGE
-    DEFAULT = OLED_PURE_BLACK
+    DEFAULT = ARCHBACKGROUND
 
 
 seen: set[int] = set()
@@ -144,3 +163,19 @@ for obj in vars(BackgroundPresets).values():
         seen.add(id(obj))
         BackgroundPresetList.append(obj)
 
+# class BackgroundStyle:
+#     colour: str = 'background'
+#     colour_opacity: float = 1.0
+#     texture_path: Optional[str] = None
+#     texture_style: ImageStyle = field(default_factory=lambda: ImageStyle(opacity=0.5))
+#     vignette: Union[VignetteStyle, bool] = False
+#     noise: Union[NoiseStyle, bool] = False
+#     ambient_glow: Union[AmbientGlowStyle, bool] = False
+#     reactive_glow: Union[ReactiveGlowStyle, bool] = False
+#     peak_accent: Union[PeakAccentStyle, bool] = False
+#     starfield: Optional[StarfieldStyle] = None
+#     stardrive: Optional[StardriveStyle] = None
+#     cloud: Union[CloudStyle, bool] = False
+#     edge_light: Union[EdgeLightStyle, bool] = False
+#     shader: Union[str, bool] = False
+#     shadow: Optional[ShadowStyle] = None

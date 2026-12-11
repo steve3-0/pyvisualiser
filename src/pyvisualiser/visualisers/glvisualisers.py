@@ -19,7 +19,9 @@ class ShaderFrame(GLSLFrame):
         shader: str | ShaderStyle = "liquidorb",
         config: Optional[FrameConfig] = None,
         visuals: Optional[ShaderStyle] = None,
-        **kwargs
+        *,
+        patch_config:Optional[FrameConfig] = None,
+        patch_visuals: Optional[ShaderStyle] = None,
     ):
         if isinstance(shader, ShaderStyle):
             self.shader_style = shader
@@ -30,7 +32,8 @@ class ShaderFrame(GLSLFrame):
         else:
             self.shader_style = ShaderStyle()
 
-        super().__init__(parent, shader=self.shader_style.shader_name, config=config, **kwargs)
+        super().__init__(parent, shader=self.shader_style.shader_name, config=config, visuals=visuals, patch_config=patch_config, patch_visuals=patch_visuals)
+        # print("Shader ", self.style)
         self.colour = self.shader_style.colour
 
     def update_uniforms(self):
@@ -58,9 +61,16 @@ class ShaderFrame(GLSLFrame):
                         self.prog[key].value = int(value)
                     else:
                         self.prog[key].value = float(value)
-
+ 
+        # if 'u_progress' in self.prog:
+        #     self.prog['u_progress'].value = float(self.platform.elapsedpc)
         if 'u_progress' in self.prog:
-            self.prog['u_progress'].value = float(self.platform.elapsedpc)
+                    # Fall back to 0.45 if idle/testing so the bar is visibly rendered
+                    val = float(getattr(self.platform, 'elapsedpc', 0.0) or 0.0)
+                    if val <= 0.0 and getattr(self.platform, 'is_test_mode', False):
+                        val = 0.45
+                    self.prog['u_progress'].value = val
+
 
         if 'u_colour' in self.prog:
             rgb_colour = self.colours.get_rgb_normalised(self.shader_style.colour)

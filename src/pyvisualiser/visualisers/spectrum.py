@@ -191,14 +191,12 @@ class SpectrumFrame(Frame, Spectrum):
         channel: Channel | str = Channel.MONO,
         config: Optional[FrameConfig] = None,
         visuals: Optional[SpectrumStyle] = None,
-    ) -> None:
-        resolved_config, self.spectrum_style = self.resolve_frame_envelope(
-            parent=parent,
-            config=config,
-            visuals=visuals
-        )
+        *,
+        patch_config:Optional[FrameConfig] = None,
+        patch_visuals: Optional[SpectrumStyle] = None,
+    ):
 
-        super().__init__(parent=parent, config=resolved_config)
+        super().__init__(parent=parent, config=config, visuals=visuals, patch_config=patch_config, patch_visuals=patch_visuals)
         self.channel = channel
         self.configure()
 
@@ -207,19 +205,19 @@ class SpectrumFrame(Frame, Spectrum):
         Spectrum.__init__(
             self,
             spectrum_w,
-            barsize_pc=self.spectrum_style.barsize_pc,
-            barw_min=self.spectrum_style.barw_min,
-            barw_max=self.spectrum_style.barw_max,
-            ballistics=self.spectrum_style.ballistics
+            barsize_pc=self.style.barsize_pc,
+            barw_min=self.style.barw_min,
+            barw_max=self.style.barw_max,
+            ballistics=self.style.ballistics
         )
-        self.bar = Bar(self, box_size=(self.width, spectrum_h), bar_style=self.spectrum_style.bar_style)
+        self.bar = Bar(self, box_size=(self.width, spectrum_h), bar_style=self.style.bar_style)
 
     def update_screen(self, audio=None, media=None):
         self.read(self.channel, audio_snapshot=audio)
 
-        is_flipped = getattr(self.spectrum_style, 'flip', False)
-        col_mode = getattr(self.spectrum_style, 'colour_mode', 'vert')
-        right_offset = getattr(self.spectrum_style.bar_style, 'right_offset', 0)
+        is_flipped = getattr(self.style, 'flip', False)
+        col_mode = getattr(self.style, 'colour_mode', 'vert')
+        right_offset = getattr(self.style.bar_style, 'right_offset', 0)
         total_w = max(1, self.width)
         num_cols = self.bar.colours.num_colours
 
@@ -269,16 +267,13 @@ class Diamondiser(Frame, Spectrum):
         parent,
         channel: Channel | str = Channel.MONO,
         config: Optional[FrameConfig] = None,
-        visuals: Optional[SpectrumStyle] = None
+        visuals: Optional[SpectrumStyle] = None,
+        *,
+        patch_config:Optional[FrameConfig] = None,
+        patch_visuals: Optional[SpectrumStyle] = None,
     ):
 
-        resolved_config, self.spectrum_style = self.resolve_frame_envelope(
-            parent=parent,
-            config=config,
-            visuals=visuals,
-        )
-
-        super().__init__(parent=parent, config=resolved_config)
+        super().__init__(parent=parent, config=config, visuals=visuals, patch_config=patch_config, patch_visuals=patch_visuals)
         self.channel = channel
 
         self.configure()
@@ -287,9 +282,9 @@ class Diamondiser(Frame, Spectrum):
         Spectrum.__init__(
             self,
             self.w,
-            barsize_pc=self.spectrum_style.barsize_pc,
+            barsize_pc=self.style.barsize_pc,
             bandwidth=8000,
-            ballistics=self.spectrum_style.ballistics,
+            ballistics=self.style.ballistics,
             # platform=self.platform
         )
         self.max_radius = self.h / 2
@@ -302,7 +297,7 @@ class Diamondiser(Frame, Spectrum):
             Line(
                 self,
                 endstops=(np.pi / 2, 5 * np.pi / 2),
-                width=int(self.spectrum_style.barsize_pc * 2),
+                width=int(self.style.barsize_pc * 2),
                 tick_pc=self.centre_pc,
                 centre_offset=0,
                 radius=self.max_radius,
@@ -330,18 +325,14 @@ class Octaviser(Frame, Spectrum):
         parent,
         channel: Channel | str = Channel.MONO,
         config: Optional[FrameConfig] = None,
-        visuals: Optional[SpectrumStyle] = None
+        visuals: Optional[SpectrumStyle] = None,
+        *,
+        patch_config:Optional[FrameConfig] = None,
+        patch_visuals: Optional[SpectrumStyle] = None,
     ):
 
-        resolved_config, self.spectrum_style = self.resolve_frame_envelope(
-            parent=parent,
-            config=config,
-            visuals=visuals,
-        )
+        super().__init__(parent=parent, config=config, visuals=visuals, patch_config=patch_config, patch_visuals=patch_visuals)
         self.channel = Channel.from_str(str(channel))
-
-        self.ballistics = self.spectrum_style.ballistics
-        super().__init__(parent, config=resolved_config)
 
         self.configure()
 
@@ -350,8 +341,7 @@ class Octaviser(Frame, Spectrum):
             self,
             self.w,
             barsize_pc=5,
-            ballistics=self.ballistics,
-            # platform=self.platform
+            ballistics=self.style.ballistics,
         )
         self.num_octaves = len(self.octaves)
         self.arcs = ArcsOctaves(self, config=self.config, NumOcts=self.num_octaves)

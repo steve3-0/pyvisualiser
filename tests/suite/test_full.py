@@ -18,7 +18,8 @@ from pyvisualiser.styles.styles import (
 )
 from suite.test_spectrum import *
 from pyvisualiser.modules import *
-
+from pyvisualiser.modules.vud_modules import *
+from pyvisualiser.modules.vua_modules import *
 PI = 3.14159265358979323846
 
 
@@ -48,7 +49,7 @@ class Screen2(Frame):
     def type(self): return 'Visualiser and metadata'
 
     def __init__(self, platform):
-        super().__init__(platform, config=FrameConfig(theme='std', background=BackgroundStyle(colour='background')))
+        super().__init__(platform, config=FrameConfig(theme='std', background=BackgroundStyle(colour='background', colour_opacity=0.0)))
         
         bg_art = BackgroundStyle(texture_path='artist', texture_style=ImageStyle(opacity=1.0))
         colframe = self.add_cols(config=FrameConfig(background=bg_art))
@@ -347,7 +348,7 @@ class Trackvumeterscreen(Frame):
 
     def __init__(self, platform):
         super().__init__(platform, config=FrameConfig(theme='blue'))
-        self += VUDialMeterImageFrame(self, type='blueVU', config=FrameConfig(scalers=(0.5, 0.5), align=('centre', 'middle'), outline=OutlineStyle(colour='light', width=1)))
+        self += VUImageFrame(self, meter_ref='blueVU', config=FrameConfig(scalers=(0.5, 0.5), align=('centre', 'middle'), outline=OutlineStyle(colour='light', width=1)))
 
 
 class Trackvumeterscreen21(Frame):

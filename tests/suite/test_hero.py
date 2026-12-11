@@ -147,7 +147,7 @@ class H3(Frame):
         vu_frame = RowFramer(colframe)
         vu_frame += VUBar(vu_frame, 'left', visuals=VUBarStyle(bar_style=BarStyle(orient='vert', flip=False, tip=True, led_h=10)))
         vu_frame += VUBar(vu_frame, 'right', visuals=VUBarStyle(bar_style=BarStyle(orient='vert', flip=True, tip=True, led_h=10)))
-        colframe += ShaderFrame(colframe, shader='liquidorb', colour='mid')
+        colframe += ShaderFrame(colframe, shader='liquidorb', visuals=ShaderStyle(colour='mid'))
         colframe += Frame(colframe)
         self += VolumeSource(self)
 
@@ -296,6 +296,6 @@ class H9(Frame):
         metadata += MetaText(metadata, key=MetadataKey.TRACK, visuals=TextStyle(justify='left', colour='foreground'))
         metadata += MetaText(metadata, key=MetadataKey.ARTIST, visuals=TextStyle(justify='left', colour='light'))
         metadata += Frame(metadata)
-        cols += ShaderFrame(cols, shader='pinkball', colour='light')
+        cols += ShaderFrame(cols, shader='pinkball', visuals=ShaderStyle(colour='light'))
         cols += Frame(cols)
         self += VolumeSource(self)

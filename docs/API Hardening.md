@@ -629,7 +629,7 @@ You are acting as an Elite Principal Software Architect and Lead Systems Enginee
    * **Layout Frames (`Frame`, `ColFramer`, `RowFramer`):** Pure spatial topology constructed via declarative framers. Layout code contains zero hardcoded colors or local ballistics.
 2. **Atomic vs. Composite Frames:**
    * **Atomic Frames** (`VUDialMeter`, `VUBar`, `SpectrumFrame`, `TextFrame`, `MetaImages`) render direct visual primitives.
-   * **Composite Frames** (`PlayProgressFrame`, `MetaDataFrame`, `SamplesFrame`) encapsulate inner multi-frame structures (like `ColFramer`/`RowFramer` and `ShaderFrame`) using clean, independent inner `FrameConfig` envelopes to prevent double-shrinking or padding corruption.
+   * **Composite Frames** (`PlayProgressFrame`, `MetaDataFrame`, `StereoOscillogrammeFrame`) encapsulate inner multi-frame structures (like `ColFramer`/`RowFramer` and `ShaderFrame`) using clean, independent inner `FrameConfig` envelopes to prevent double-shrinking or padding corruption.
 3. **The Uniform Component Constructor Standard:**
    Every visualizer adheres strictly to the 4-parameter uniform signature:
    ```python

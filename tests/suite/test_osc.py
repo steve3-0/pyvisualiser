@@ -7,7 +7,9 @@ from pyvisualiser.visualisers.metadata import *
 from pyvisualiser.visualisers.spectrum import *
 from pyvisualiser.visualisers.oscillogramme import *
 
-from pyvisualiser.modules import *
+from pyvisualiser.modules.oscillogramme_modules import StereoOscillogrammeFrame
+from pyvisualiser.modules.metadata_modules import MetaDataFrame
+from pyvisualiser.modules.vud_modules import *
 '\nHybrid Screens - these are top level frames comprising frames of frames at full display size\n'
 
 
@@ -60,7 +62,7 @@ class TrackVisScreen3(Frame):
         super().__init__(platform, config=FrameConfig(theme='std'))
 
         subframe = self.add_rows(ratios=(3,1,1,1))
-        subframe += SamplesFrame(subframe)
+        subframe += StereoOscillogrammeFrame(subframe)
         subframe += MetaText(subframe, key=MetadataKey.TRACK, config=FrameConfig(scalers=(1.0, 0.7)), visuals=TextStyle(colour='foreground'))
         subframe += MetaText(subframe, key=MetadataKey.ARTIST, config=FrameConfig(scalers=(1.0, 0.5)), visuals=TextStyle(colour='mid'))
         subframe += PlayProgressFrame(subframe, config=FrameConfig(scalers=(1.0, 0.3)))

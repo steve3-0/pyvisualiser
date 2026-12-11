@@ -45,19 +45,15 @@ class TextFrame(Frame):
         text: str = "Default Text",
         config: Optional[FrameConfig] = None,
         visuals: Optional[TextStyle] = None,
-        update_fn: Optional[Callable[..., str]] = None
+        update_fn: Optional[Callable[..., str]] = None,
+        *,
+        patch_config:Optional[FrameConfig] = None,
+        patch_visuals: Optional[ImageStyle] = None,
     ):
-        resolved_config, resolved_visuals = self.resolve_frame_envelope(
-            parent=parent,
-            config=config,
-            visuals=visuals,
-        )
-
-        self.style: TextStyle = resolved_visuals        
         self.text = text
         self.update_fn = update_fn
 
-        super().__init__(parent=parent, config=resolved_config)
+        super().__init__(parent=parent, config=config, visuals=visuals, patch_config=patch_config, patch_visuals=patch_visuals)
         self.configure()
 
     def configure(self):

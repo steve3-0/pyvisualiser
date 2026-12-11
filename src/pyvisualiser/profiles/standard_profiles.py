@@ -175,7 +175,7 @@ class Test1Profile(VisualiserProfile):
     def __init__(self) -> None:
         super().__init__(
             name="Test1Profile",
-            target_resolution=(1280, 800),
+            target_resolution=(1280, 400),
             fullscreen=True,
             fps_limit=60,
             clear_color=(0.015, 0.015, 0.02, 1.0),
@@ -197,6 +197,34 @@ class Test1Profile(VisualiserProfile):
             },
         )
 
+# -----------------------------------------------------------------------------
+# 1. Archetypes Test Profile (1280x400 Ultrawide Panel)
+# -----------------------------------------------------------------------------
+class ArchetypesProfile(VisualiserProfile):
+    def __init__(self) -> None:
+        super().__init__(
+            name="ArchetypesProfile",
+            target_resolution=(1280, 400),
+            fullscreen=True,
+            fps_limit=60,
+            clear_color=(0.015, 0.015, 0.02, 1.0),
+            active_theme_name="hifi",   # Resolves via ThemeRegistry.get("MCINTOSH") in colour_palette.py
+            defaults={
+                "VUBar": VUDigitalPresets.DEFAULT,
+                "VUDialMeter": VUAnalogPresets.DEFAULT,
+                # "BarFrame": BarPresets.SEGMENTED_LED,
+                "SpectrumFrame": SpectrumPresets.REFLECTIVE_HORIZON,
+                "BackgroundFrame" : BackgroundPresets.ARCHBACKGROUND,
+                "PlayProgressFrame" : PlayProgressPresets.AUTO,
+                "ImageFrame" : ImagePresets.ALBUM_REFLECTIVE,
+                "OscillogrammeFrame" : OscillogrammePresets.SMOOTH_TRACE,
+                "ShaderFrame": ShaderPresets.MILKDROP,
+                "TextFrame" : TextPresets.HEADER_LARGE,
+                "OutlineFrame" : OutlinePresets.SUBTLE_GLOW,
+                "Diamondiser" : SpectrumPresets.REFLECTIVE_HORIZON,
+
+            },
+        )
 
 def register_standard_profiles() -> None:
     """Populates ProfileManager with the standard profiles catalogue."""

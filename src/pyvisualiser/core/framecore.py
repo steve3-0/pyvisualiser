@@ -1045,8 +1045,9 @@ This is dynamic and can rescale Frames dynamically using the col_ratios attribut
     Generic axis-based framer.  
     Handles layout along a single axis (x for columns, y for rows)."""
 class AxisFramer(Frame):
-    def __init__(self, parent, ratios=None, axis='x', padpc=0, config: Optional[FrameConfig] = None):
-        super().__init__(parent, config=config)
+    def __init__(self, parent, ratios=None, axis='x', padpc=0, 
+                 config: Optional[FrameConfig] = None, visuals=None, patch_config=None, patch_visuals=None):
+        super().__init__(parent, config=config, visuals=visuals, patch_config=patch_config, patch_visuals=patch_visuals)
         self.axis = axis
         self.padpc = 1 - padpc
         self.ratios = ratios
@@ -1156,7 +1157,8 @@ class ColFramer(AxisFramer):
         col_ratios=None,
         padpc=0,
         config: Optional[FrameConfig] = None,
-        ratios=None
+        ratios=None,
+        visuals=None, patch_config=None, patch_visuals=None
     ):
         effective_ratios = ratios if ratios is not None else col_ratios
         super().__init__(
@@ -1164,7 +1166,8 @@ class ColFramer(AxisFramer):
             ratios=effective_ratios,
             axis='x',
             padpc=padpc,
-            config=config
+            config=config,
+            visuals=visuals, patch_config=patch_config, patch_visuals=patch_visuals
         )
 
 
@@ -1175,7 +1178,8 @@ class RowFramer(AxisFramer):
         row_ratios=None,
         padpc=0,
         config: Optional[FrameConfig] = None,
-        ratios=None
+        ratios=None,
+        visuals=None, patch_config=None, patch_visuals=None
     ):
         effective_ratios = ratios if ratios is not None else row_ratios
         super().__init__(
@@ -1183,7 +1187,7 @@ class RowFramer(AxisFramer):
             ratios=effective_ratios,
             axis='y',
             padpc=padpc,
-            config=config
+            config=config,visuals=visuals, patch_config=patch_config, patch_visuals=patch_visuals
         )
 
 

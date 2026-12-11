@@ -18,14 +18,24 @@ class GLSLRenderPass(RenderPass):
         self.viewport = None
         self.start_time = time.time()
 
-    def render(self, **kwargs):
+    def render(self, target = None, **kwargs):
         if not self.frame.initialized:
             return
 
         # 1. Viewport setup
+        # original_viewport = self.ctx.viewport
+        # if self.viewport:
+        #     self.ctx.viewport = self.viewport
+        if target:
+            target.use()  # <--- Re-bind target FBO explicitly!
         original_viewport = self.ctx.viewport
+        original_scissor = self.ctx.scissor
+
         if self.viewport:
             self.ctx.viewport = self.viewport
+            self.ctx.scissor = self.viewport  # <--- Match scissor box to viewport!
+        else:
+            self.ctx.scissor = None
             
         prog = self.frame.prog
         
@@ -72,6 +82,7 @@ class GLSLRenderPass(RenderPass):
         
         # Restore viewport
         self.ctx.viewport = original_viewport
+        self.ctx.scissor = original_scissor
 
 class GLSLFrame(Frame):
     """
@@ -247,7 +258,7 @@ vec4 run_pattern(vec2 screenSize, vec2 screen_coords) {{
             x, y, w, h = self.abs_rect()
             gl_y = self.platform.H - (y + h)
             self.render_pass.viewport = (int(x), int(gl_y), int(w), int(h))
-            
+            # print(f"[SHADER VIEWPORT] {self.shader_name}: x={x}, gl_y={gl_y}, w={w}, h={h}")
             # Register with compositor (using pre-pass so it draws behind UI)
             self.platform.gfx_driver.compositor.add_pre_pass(self.render_pass)
             

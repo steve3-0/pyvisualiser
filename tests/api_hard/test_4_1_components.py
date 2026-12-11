@@ -40,7 +40,7 @@ from pyvisualiser.styles.styles import (
 )
 from pyvisualiser.visualisers.metadata import CircularProgress
 from pyvisualiser.visualisers.oscillogramme import (
-    Oscilogramme, OscilogrammeBar, SamplesFrame
+    Oscilogramme, OscilogrammeBar, StereoOscillogrammeFrame
 )
 from pyvisualiser.visualisers.spectrum import (
     Diamondiser, Octaviser
@@ -181,11 +181,11 @@ def test_component_harmonisation():
     osc_bar.update_screen(audio=audio_snap, media=media_snap)
     print("[+] Oscilogramme & OscilogrammeBar verified.")
 
-    # 3. SamplesFrame
-    print("\n[*] 3. Testing SamplesFrame...")
-    samples_f = SamplesFrame(root, config=FrameConfig(), visuals=OscillogrammeStyle())
+    # 3. StereoOscillogrammeFrame
+    print("\n[*] 3. Testing StereoOscillogrammeFrame...")
+    samples_f = StereoOscillogrammeFrame(root, config=FrameConfig(), visuals=OscillogrammeStyle())
     samples_f.update_screen(audio=audio_snap, media=media_snap)
-    print("[+] SamplesFrame verified.")
+    print("[+] StereoOscillogrammeFrame verified.")
 
     # 4. Diamondiser & Octaviser
     print("\n[*] 4. Testing Diamondiser & Octaviser...")

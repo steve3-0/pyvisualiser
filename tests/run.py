@@ -160,9 +160,11 @@ from suite.test_osc import (
     # TrackOscScreen1
 )
 
+from suite.test_archetypes import *
+
 from pyvisualiser import ScreenController
 from pyvisualiser.core.profile import ProfileManager
-from pyvisualiser.profiles.standard_profiles import EmbeddedHiFiProfile, DesktopWidgetProfile, HeadlessTestProfile, Test1Profile
+from pyvisualiser.profiles.standard_profiles import EmbeddedHiFiProfile, DesktopWidgetProfile, HeadlessTestProfile, Test1Profile, ArchetypesProfile
 
 warnings.filterwarnings("ignore", category=UserWarning, module="pygame.pkgdata")
 warnings.filterwarnings("ignore", category=UserWarning, message=".*pkg_resources is deprecated.*")
@@ -325,6 +327,15 @@ MAIN_SCREENS = (
     BigDialsScreen2,
 )
 
+ARCHSCREENS = (
+    Arch1,
+    Arch2,
+    Arch3,
+    Arch4,
+    Arch5,
+    Arch6,
+)
+
 FULL_SCREENS = (
     Screen1,
     Screen2,
@@ -374,6 +385,7 @@ SCREEN_GROUPS = {
     "art": (ART_SCREENS, "Art & image metadata screens"),
     "full": (FULL_SCREENS, "Full display layout screens"),
     "main": (MAIN_SCREENS, "Main production composite screens"),
+    "arch": (ARCHSCREENS, "Production archetypes"),
     "osc": (OSC_SCREENS, "Oscillogramme & waveform screens"),
     "shader": (SHADER_SCREENS, "GLSL Shader visualizer screens"),
     "quick": (QUICK, "Quick single-screen smoke test"),
@@ -443,7 +455,9 @@ if __name__ == "__main__":
     #     print("[*] Active Profile: Embedded HiFi Profile")
 
     # else:
-    ProfileManager.register(Test1Profile(), set_active=True)
+
+    ProfileManager.register(ArchetypesProfile(), set_active=True)    
+    ProfileManager.register(Test1Profile(), set_active=False)
     ProfileManager.register(EmbeddedHiFiProfile(), set_active=False)
     ProfileManager.register(DesktopWidgetProfile(), set_active=False)
     ProfileManager.register(HeadlessTestProfile(), set_active=False)

@@ -787,6 +787,12 @@ class BackgroundBase:
     def draw(self, audio=None, media=None):
         self.update(audio=audio, media=media)
 
+        x, y, w, h = self.frame.abs_background()
+        screen_w = self.frame.platform.W
+        screen_h = self.frame.platform.H
+        dpi_scale = getattr(self.engine.render_context, 'dpi_scale', 1.0)
+
+        is_fullscreen = (x <= 0 and y <= 0 and w >= screen_w and h >= screen_h)
         # -----------------------------------------------------------------
         # 1. ALWAYS render Drop Shadow / Additive Glow first (if configured)
         # -----------------------------------------------------------------
@@ -839,7 +845,9 @@ class BackgroundBase:
         # -----------------------------------------------------------------
         # 2. Render Card Surface (Simple Solid Color vs. GPU Shader Pass)
         # -----------------------------------------------------------------
-        if self.is_simple_card and hasattr(self.engine, 'geometry_pass'):
+        # Only render via geometry_pass if it's a localized sub-frame card AND opacity > 0:
+        if self.is_simple_card and not is_fullscreen and hasattr(self.engine, 'geometry_pass') and self.style.colour_opacity > 0:
+        # if self.is_simple_card and hasattr(self.engine, 'geometry_pass'):
             # Simple solid/translucent panel surface
             rect_coords = self.frame.abs_background()
             radius = 0
@@ -862,12 +870,6 @@ class BackgroundBase:
         # 3. Procedural Shader Pass (Ambient glow, vignette, noise, clouds)
         # -----------------------------------------------------------------
         if hasattr(self.engine, 'compositor'):
-            x, y, w, h = self.frame.abs_background()
-            screen_w = self.frame.platform.W
-            screen_h = self.frame.platform.H
-            dpi_scale = getattr(self.engine.render_context, 'dpi_scale', 1.0)
-
-            is_fullscreen = (x <= 0 and y <= 0 and w >= screen_w and h >= screen_h)
 
             if is_fullscreen:
                 self.render_pass.viewport = None

@@ -29,24 +29,22 @@ class OscilogrammeBar(Frame):
         parent: Any,
         channel: Channel | str = Channel.MONO,
         config: Optional[FrameConfig] = None,
-        visuals: Optional[OscillogrammeStyle] = None
+        visuals: Optional[OscillogrammeStyle] = None,
+        *,
+        patch_config:Optional[FrameConfig] = None,
+        patch_visuals: Optional[OscillogrammeStyle] = None,
     ) -> None:
-        resolved_config, self.oscillograme = self.resolve_frame_envelope(
-            parent=parent,
-            config=config,
-            visuals=visuals
-        )
 
-        super().__init__(parent, config=resolved_config)
+        super().__init__(parent=parent, config=config, visuals=visuals, patch_config=patch_config, patch_visuals=patch_visuals )
         self.channel = channel if isinstance(channel, Channel) else Channel.from_str(str(channel))
-        self.bar_style = self.oscillograme.bar_style
+        self.bar_style = self.style.bar_style
         self.configure()
 
     def configure(self) -> None:
-        for barw in range(self.oscillograme.barw_min, self.oscillograme.barw_max):
-            self.bar_gap = int(barw * self.oscillograme.barsize_pc)
+        for barw in range(self.style.barw_min, self.style.barw_max):
+            self.bar_gap = int(barw * self.style.barsize_pc)
             self.bars = int(self.w / max(1, (self.bar_gap + barw)))
-            if self.bars <= self.oscillograme.resolution:
+            if self.bars <= self.style.resolution:
                 break
 
         self.barw = barw
@@ -94,10 +92,10 @@ class OscilogrammeBar(Frame):
 
             if target_height >= smoothed_val:
                 self.current[i].add(target_height)
-            elif smoothed_val < (self.oscillograme.ballistics.decay_rate / 100.0):
+            elif smoothed_val < (self.style.ballistics.decay_rate / 100.0):
                 self.current[i].add(0.0)
             else:
-                self.current[i].add(smoothed_val * (1.0 - self.oscillograme.ballistics.decay_rate))
+                self.current[i].add(smoothed_val * (1.0 - self.style.ballistics.decay_rate))
 
             x = i * (self.barw + self.bar_gap)
             colour_index = x if col_mode == 'horz' else None
@@ -120,21 +118,19 @@ class Oscilogramme(Frame):
         parent: Any,
         channel: Channel | str = Channel.MONO,
         config: Optional[FrameConfig] = None,
-        visuals: Optional[OscillogrammeStyle] = None
+        visuals: Optional[OscillogrammeStyle] = None,
+        *,
+        patch_config:Optional[FrameConfig] = None,
+        patch_visuals: Optional[OscillogrammeStyle] = None,
     ) -> None:
-        resolved_config,  self.oscillograme = self.resolve_frame_envelope(
-            parent=parent,
-            config=config,
-            visuals=visuals
-        )
 
-        super().__init__(parent, config=resolved_config)
+        super().__init__(parent=parent, config=config, visuals=visuals, patch_config=patch_config, patch_visuals=patch_visuals )
         self.channel = channel if isinstance(channel, Channel) else Channel.from_str(str(channel))
         self.configure()
 
     def configure(self) -> None:
-        self.lines = Line(self, circle=self.oscillograme.circle, amp_scale=self.oscillograme.amp_scale)
-        self.resolution = getattr(self.oscillograme, 'resolution', 512) or 512
+        self.lines = Line(self, circle=self.style.circle, amp_scale=self.style.amp_scale)
+        self.resolution = getattr(self.style, 'resolution', 512) or 512
         # Use an interpolation target matching the pixel width of the frame for gapless drawing
         self.draw_points = min(max(64, int(self.w)), 1024)
 
@@ -166,7 +162,7 @@ class Oscilogramme(Frame):
             sliced = normalised[trigger_idx : trigger_idx + window_len]
 
             # 4. Apply Gain (boost so peaks fill frame vertically without clipping)
-            gain = (self.oscillograme.amp_scale if hasattr(self.oscillograme, 'amp_scale') else 1.0) * 3.5
+            gain = (self.style.amp_scale if hasattr(self.style, 'amp_scale') else 1.0) * 3.5
             sliced = np.clip(sliced * gain, -1.0, 1.0)
 
             # 5. Continuous Resampling across exact display points (No gaps or missed pixels)
@@ -187,6 +183,6 @@ class Oscilogramme(Frame):
             samples = [0.0] * self.draw_points
 
         # Draw the continuous waveform
-        self.lines.draw_mod_line(samples, colour=self.oscillograme.colour)
+        self.lines.draw_mod_line(samples, colour=self.style.colour)
         return True
 

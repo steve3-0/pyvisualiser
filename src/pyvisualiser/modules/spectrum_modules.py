@@ -21,6 +21,7 @@ from pyvisualiser.styles.snapshots import AudioSnapshot
 from pyvisualiser.styles.base_defs import Channel, Orientation
 from pyvisualiser.styles.styles import *
 from pyvisualiser.presets.spectrum_presets import SpectrumPresets
+from pyvisualiser.presets.bar_presets import BarPresets, ReflectionPresets, BarEffectsPresets
 from pyvisualiser.visualisers.spectrum import SpectrumFrame, Diamondiser, Octaviser
 
 from dataclasses import replace
@@ -181,7 +182,7 @@ class SpectrumStereoOffsetFrame(Frame):
         self += SpectrumFrame(self, 'right', config=FrameConfig(outline=False,theme='meter1'),  visuals=visuals)
         self += SpectrumFrame(self, 'left', config=FrameConfig(outline=False,theme='ocean'))
 
-class MonoSpectrumLEDScreen(Frame):
+class MonoSpectrumLEDFrame(Frame):
     """ Volume/Source on left - Stereo Spectrum overlaid """
     STYLE_TYPE = SpectrumStyle
     DEFAULT_PRESET = SpectrumPresets.DEFAULT
@@ -194,12 +195,13 @@ class MonoSpectrumLEDScreen(Frame):
     ):
         super().__init__(parent, config=config, visuals=visuals, patch_config=FrameConfig(outline=False))
 
-        self += SpectrumFrame(self, 'mono', 
+        self += SpectrumFrame(self, 'mono', patch_config=FrameConfig(outline=False, margin=40),
                               visuals=SpectrumStyle(barw_min=6, barsize_pc=0.2, 
-                                                    bar_style=BarStyle(peak_h=2, led_gap=3, led_h=4),
+                                                    bar_style=BarStyle(peak_h=2, led_gap=3, led_h=4, 
+                                                                       effects=BarEffectsPresets.LOW_REFLECT),
                              ballistics=BarBallistics(attack_rate=0.9, decay_rate=0.05, peak_decay_rate=0.005, smoothing_factor=0.5)))
 
-class MonoSpectrumScreen(Frame):
+class MonoSpectrumFrame(Frame):
     """ Volume/Source on left - Stereo Spectrum overlaid """
     STYLE_TYPE = SpectrumStyle
     DEFAULT_PRESET = SpectrumPresets.DEFAULT

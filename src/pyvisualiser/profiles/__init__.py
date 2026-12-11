@@ -13,7 +13,7 @@ def register_standard_profiles() -> None:
 
 
 # Auto-register on import
-register_standard_profiles()
+# register_standard_profiles()
 
 __all__ = [
     "EmbeddedHiFiProfile",

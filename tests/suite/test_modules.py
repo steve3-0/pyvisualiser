@@ -162,13 +162,7 @@ class SpectrumModuleTestScreen(ModuleTestFrame):
                          modules=spectrum_classes
                          )
 
-# class TextModuleTestScreen(ModuleTestFrame):
-#     def __init__(self, platform, config: Optional[FrameConfig] = None):
-#         super().__init__(platform, 
-#                          config=None, 
-#                          modules=TextModuleList, 
-#                          visualisercls=TextFrame
-#                          )
+
 
 class MetaModuleTestScreen(ModuleTestFrame):
     def __init__(self, platform, config: Optional[FrameConfig] = None):
@@ -183,6 +177,17 @@ class OscModuleTestScreen(ModuleTestFrame):
                          config=None, 
                          modules=osc_classes
                          )
+
+
+""" Ready for when more modules are built """
+
+# class TextModuleTestScreen(ModuleTestFrame):
+#     def __init__(self, platform, config: Optional[FrameConfig] = None):
+#         super().__init__(platform, 
+#                          config=None, 
+#                          modules=TextModuleList, 
+#                          visualisercls=TextFrame
+#                          )
 
 
 # class BackgroundT(Frame):

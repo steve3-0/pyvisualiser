@@ -101,16 +101,16 @@ class VUMeter(Frame):
         channel: Channel | str = Channel.MONO,
         config: Optional[FrameConfig] = None,
         visuals: Optional[VUMeterStyle] = None,
-        aspect = None
+        aspect = None,
+        *,
+        patch_config:Optional[FrameConfig] = None,
+        patch_visuals: Optional[OscillogrammeStyle] = None,
     ) -> None:
+
+        super().__init__(parent=parent, config=config, visuals=visuals, patch_config=patch_config, 
+                         patch_visuals=FrameConfig(lock_aspect=aspect) if aspect else None )
         self.channel = channel
 
-        super().__init__(
-            parent=parent,
-            config=config,
-            visuals=visuals,
-            patch_config=FrameConfig(lock_aspect=aspect) if aspect else None
-        )
 
         self.ballistics = self.style.ballistics
         self.path = get_asset_path('VU Images', self.style.texture_path) if self.style.texture_path else None
@@ -406,16 +406,16 @@ class VUDialMeter(VUMeter):
         parent: Any,
         channel: Channel | str = Channel.MONO,
         config: Optional[FrameConfig] = None,
-        visuals: Optional[VUMeterStyle] = None
+        visuals: Optional[VUMeterStyle] = None,
+        *,
+        patch_config:Optional[FrameConfig] = None,
+        patch_visuals: Optional[OscillogrammeStyle] = None,
     ) -> None:
 
         aspect = self._calculate_natural_aspect(visuals)
-        super().__init__(
-            parent=parent,
-            channel=channel,
-            config=config,
-            visuals=visuals,
-            aspect=aspect)
+        super().__init__(parent=parent, channel=channel, config=config, visuals=visuals, patch_config=patch_config, 
+                         patch_visuals=FrameConfig(lock_aspect=aspect) if aspect else None )
+
         self.configure()
 
 
@@ -435,16 +435,16 @@ class VUImageMeter(VUMeter):
         parent: Any,
         channel: Channel | str = Channel.MONO,
         config: Optional[FrameConfig] = None,
-        visuals: Optional[VUMeterStyle] = None
+        visuals: Optional[VUMeterStyle] = None,
+        *,
+        patch_config:Optional[FrameConfig] = None,
+        patch_visuals: Optional[OscillogrammeStyle] = None,
     ) -> None:
 
         aspect = self._calculate_image_aspect(visuals)
-        super().__init__(
-            parent=parent,
-            channel=channel,
-            config=config,
-            visuals=visuals,
-            aspect=aspect)
+        super().__init__(parent=parent, channel=channel, config=config, visuals=visuals, patch_config=patch_config, 
+                         patch_visuals=FrameConfig(lock_aspect=aspect) if aspect else None )
+
         self.configure()
 
     def configure(self):

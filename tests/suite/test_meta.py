@@ -78,7 +78,7 @@ class ProgressScreenTest(Frame):
         cols = ColFramer(rows, ratios=(3,1), padpc=0.1)
 
         col1 = RowFramer(cols, ratios=(3,2,1))
-        col1 += PlayProgressFrame(col1, visuals=PlayProgressStyle(radius=30, format="auto"),config=config)
+        col1 += PlayProgressFrame(col1, visuals=PlayProgressStyle(radius=30, format="linear_above"),config=config)
         col1 += PlayProgressFrame(col1, visuals=PlayProgressStyle(radius=30, format="auto"),config=config)
         col1 += PlayProgressFrame(col1, visuals=PlayProgressStyle(radius=30, format="auto"),config=config)
 

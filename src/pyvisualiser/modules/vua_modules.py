@@ -209,13 +209,13 @@ class VUDialMeterFrame1(Frame):
 
     def __init__(self, parent, config=None, visuals=None):
 
-        super().__init__(parent, config=config, visuals=visuals)
+        super().__init__(parent, config=config, visuals=visuals, patch_config=FrameConfig(outline=False))
         style = VUMeterStyle(
             endstops=(3 * PI / 4 - 0.2, 5 * PI / 4 + 0.2), 
             needle=VUNeedleStyle(width=4, colour='foreground', length=0.8, radius_pc=1.0),
             scale=VUMeterScale(arcs={})
         )
-        self += VUDialMeter(self, channel=Channel.LEFT, visuals=style,)
+        self += VUDialMeter(self, channel=Channel.LEFT, visuals=style)
         # self += VUDialMeter(self, channel=Channel.RIGHT, config=FrameConfig(scalers=(0.5, 1.0), align=('right', 'bottom')), visuals=style)
 
 
@@ -224,9 +224,9 @@ class VUDialMeterFrame2(Frame):
     DEFAULT_PRESET = VUAnalogPresets.DIAL2    
     def __init__(self, parent, config=None, visuals=None):
 
-        super().__init__(parent, config=config, visuals=visuals)
+        super().__init__(parent, config=config, visuals=visuals, patch_config=FrameConfig(outline=False))
         
-        self += VUDialMeter(self, channel=Channel.LEFT, visuals=self.style,)
+        self += VUDialMeter(self, channel=Channel.LEFT, visuals=self.style)
         # self += VUDialMeter(self, channel=Channel.RIGHT, config=FrameConfig(scalers=(0.5, 1.0), align=('right', 'bottom')), visuals=style)
 
 
@@ -237,7 +237,8 @@ class VUDialMeterFrame3(Frame):
 
         super().__init__(parent, config=config, visuals=visuals, patch_config=FrameConfig(outline=False, background=False))
         
-        self += VUDialMeter(self, channel=Channel.LEFT, visuals=self.style, config=FrameConfig(background=BackgroundPresets.VU_BACKLIGHT))
+        self += VUDialMeter(self, channel=Channel.LEFT, visuals=self.style, 
+                            patch_config=FrameConfig(background=BackgroundPresets.VU_BACKLIGHT))
         # self += VUDialMeter(self, channel=Channel.RIGHT, config=FrameConfig(scalers=(0.5, 1.0), align=('right', 'bottom')), visuals=style)
 
 
@@ -249,11 +250,11 @@ class VUDialMeterFrame4(Frame):
 
     def __init__(self, parent, config=FrameConfig(theme='meter1'), channel=Channel.MONO, visuals=None):
 
-        super().__init__(parent, config=config, visuals=visuals)
+        super().__init__(parent, config=config, visuals=visuals, patch_config=FrameConfig(outline=False))
         self.channel = channel
         self.configure()
 
     def configure(self):
 
-        cfg = FrameConfig(background=BackgroundPresets.VUBACKGROUND, outline=OutlinePresets.VUOUTLINE, margin=30 ) 
-        self += VUDialMeter(self, channel=self.channel, visuals=self.style, config=cfg)
+        cfg = FrameConfig(background=BackgroundPresets.VUBACKGROUND, outline=OutlinePresets.VUOUTLINE, margin=0 ) 
+        self += VUDialMeter(self, channel=self.channel, visuals=self.style, patch_config=cfg)
