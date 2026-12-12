@@ -612,179 +612,73 @@ class Geometry():
         else:
             raise ValueError('Frame.align: expected vertical anchor (top, middle, bottom) found->', self.alignment[1])
 
-        if self.alignment[0]   == 'left':
+        # Horizontal Alignment Resolution --> making sure that objects woth lock_aspect are justifed accordingly
+        avail_w = self.boundswh[0]
+        extra_w = max(0, avail_w - self.w)
+
+        if self.alignment[0] == 'left':
             self.go_left()
-            # move so that self.a = self.bounds.a
+            
         elif self.alignment[0] == 'centre':
-            self.move_centre( int((1+self.right)/2))
-            # move so that centre(self) = centre(self.bounds)
+            # Center locally within its own space
+            self.move_ab((extra_w // 2, self.b))
+            
         elif self.alignment[0] == 'right':
-            self.move_cd( (self.right, self.d) )
-            # move so that self.c = self.bounds.c
+            self.go_right()
+            
         elif self.alignment[0] == 'col':
-            self.go_left(int(self.boundswh[0]*self.align_offset))
-            # move so its packs from the top - the offset ie downwards    
+            # AxisFramer col packing: respect offset strictly, do NOT re-center
+            base_x = int(avail_w * self.align_offset)
+            self.move_ab((base_x, self.b))
+            
+        elif self.alignment[0] == 'row':
+            self.go_left(int(avail_w * self.align_offset))
+            
         else:
-            raise ValueError('Frame.align: expected horz anchor (left, centre, right) found->', self.alignment[0])
+            raise ValueError(f'Frame.align: expected horz anchor (left, centre, right, col, row) found-> {self.alignment[0]}')
+        # avail_w = self.boundswh[0]
+        # extra_w = getattr(self, '_aspect_extra_w', max(0, avail_w - self.w))
+
+        # if self.alignment[0] == 'left':
+        #     self.go_left()
+            
+        # elif self.alignment[0] == 'centre' or self.target_aspect is not None:
+        #     # INTRINSIC BEHAVIOR: Any aspect-locked frame automatically centers horizontally by default!
+        #     base_x = int(avail_w * self.align_offset) if self.alignment[0] == 'col' else 0
+        #     self.move_ab((base_x + (extra_w // 2), self.b))
+            
+        # elif self.alignment[0] == 'right':
+        #     self.go_right()
+            
+        # elif self.alignment[0] == 'col':
+        #     base_x = int(avail_w * self.align_offset)
+        #     self.move_ab((base_x + (extra_w // 2), self.b))
+            
+        # elif self.alignment[0] == 'row':
+        #     self.go_left(int(avail_w * self.align_offset))
+            
+        # else:
+        #     raise ValueError(f'Frame.align: expected horz anchor found-> {self.alignment[0]}')
+
+        # if self.alignment[0]   == 'left':
+        #     self.go_left()
+        #     # move so that self.a = self.bounds.a
+        # elif self.alignment[0] == 'centre':
+        #     self.move_centre( int((1+self.right)/2))
+        #     # move so that centre(self) = centre(self.bounds)
+        # elif self.alignment[0] == 'right':
+        #     self.move_cd( (self.right, self.d) )
+        #     # move so that self.c = self.bounds.c
+        # elif self.alignment[0] == 'col':
+        #     self.go_left(int(self.boundswh[0]*self.align_offset))
+        #     # move so its packs from the top - the offset ie downwards    
+        # else:
+        #     raise ValueError('Frame.align: expected horz anchor (left, centre, right) found->', self.alignment[0])
         # print("Geometry.align end > to", self.alignment, self.geostr())
 
 # end Geometry class
 
 
-# class Frame(Geometry):
-#     """
-#         - manages the alignment of a Frame within a Screen
-#         - a Screen is defined at the top most Frame
-#         - Frames can be nested within frames
-#         - the base coordinate system has (0,0) as bottom, left -> hence requires normalisation to actual screen coord system
-#         - Each Frame is a rectangle of given size (w,h)
-#         - each frame uses Geometry to resize within the bounds of the parent Frame
-#         - the geometry of a Frame is always relative to the parent
-#         - a Frame itself can contain other frames that can be positioned with the frame
-#         - checks are performed to see the coordinates given do not take the Frame outside the bounds
-
-#         bounds      is the physical coordinates of the Frame (bottom left), (top right)
-#         platform    is the set of objects that enable access to data sets, screen drivers and graphics
-#         scalers     is how the frame is scaled vs the boundary
-#         square      is to force the shape to have w=h
-#         padding     is a % additional scaling added to the absolute size is a smaller than the scaled size
-        
-#     """
-#     STYLE_TYPE = None
-#     DEFAULT_PRESET = None
-
-#     def __init__(
-#         self,
-#         parent: Any,
-#         config: Optional[FrameConfig] = None,
-#         visuals: Optional[Any] = None,
-#         *,
-#         patch_config: Optional[FrameConfig] = None,
-#         patch_visuals: Optional[Any] = None,
-#     ) -> None:
-
-#         """
-#         Initialise a Frame container strictly via a FrameConfig specification.
-#         Child frames automatically inherit theme and context from the parent container.
-#         Top-level screens adopt ambient theme and atmosphere from the active Profile.
-#         """
-#         # 1. Resolve configuration or fall back to default
-#         #    Automatically run class-driven state-machine envelope resolution
-#         self.config, self.style = self.resolve_frame_envelope(
-#             parent=parent,
-#             config=config,
-#             visuals=visuals,
-#             patch_config=patch_config,
-#             patch_visuals=patch_visuals,
-#         )
-
-#         self.scalers = self.config.scalers
-#         self.alignment = self.config.align
-#         self.square = self.config.square
-#         self.z_order = self.config.z_order
-
-#         self.padding = int(self.config.padding) if self.config.padding is not None else 0
-#         self.margin  = int(self.config.margin)  if self.config.margin is not None else 0
-
-#         # Resolve target aspect ratio from config (handles float, True, False, None)
-#         # Note: Checks component class for INTRINSIC_ASPECT_RATIO if config.lock_aspect is True
-#         default_intrinsic = getattr(self, 'INTRINSIC_ASPECT_RATIO', None)
-#         self.target_aspect = self.config.resolve_aspect_ratio(default_intrinsic)
-#         # print(self.target_aspect, self.__class__)
-
-#         # 2. Hierarchy & Context Inheritance
-#         if isinstance(parent, Frame):
-#             # -------------------------------------------------------------
-#             # Sub-frame: scale to parent's inner canvas
-#             # - Layout framers (ColFramer, RowFramer) have config.outline=None -> no outline.
-#             # - Visualizers (VUDialMeter, etc.) have config.outline from resolve_frame_envelope() -> profile outline!
-#             # -------------------------------------------------------------
-#             bounds = parent.canvas_coords()
-#             self.platform = parent.platform
-
-#             # INHERITANCE: If theme is omitted in child config, inherit from parent container
-#             if self.config.theme is not None:
-#                 self.theme = self.config.theme.lower()
-#             else:
-#                 self.theme = parent.theme.lower()
-
-#             # Sub-frames default to no background unless explicitly styled in config
-#             resolved_background = self.config.background
-#             resolved_outline = self.config.outline
-
-#         else:
-#             # -------------------------------------------------------------
-#             # Screen (top-level Frame): parent is Platform
-#             # - Gets Profile Background atmosphere
-#             # - Never gets an outline (it is the monitor edge)
-#             # -------------------------------------------------------------
-#             bounds = parent.boundary
-#             self.platform = parent
-
-#             active_profile = ProfileManager.get_active()
-
-#             # TOP-LEVEL SCREEN THEME: Config theme overrides profile; otherwise use active profile
-#             if self.config.theme is not None:
-#                 self.theme = self.config.theme.lower()
-#             else:
-#                 self.theme = active_profile.theme.name.lower()
-
-#             # TOP-LEVEL SCREEN ATMOSPHERE: Config background overrides profile atmosphere
-#             # Precedence: Explicit config.background 
-#             #          -> Profile.background 
-#             #          -> Profile.defaults lookup for "Background" / "BackgroundFrame" / BackgroundStyle
-#             #          -> Profile class/component default via get_default_visuals(cls)
-#             #          -> Global Fallback (BackgroundDefault)
-#             if self.config.background is not None:
-#                 resolved_background = self.config.background
-#             elif active_profile.background is not None:
-#                 resolved_background = active_profile.background
-#             else:
-#                 # 1. Try looking up semantic background keys from the active profile defaults
-#                 profile_bg_default = (
-#                     active_profile.get_default_visuals("Background") or
-#                     active_profile.get_default_visuals("BackgroundFrame") or
-#                     active_profile.get_default_visuals(BackgroundStyle)
-#                 )
-                
-#                 # 2. If profile doesn't specify one, ask the class itself via get_default_visuals(cls)
-#                 if profile_bg_default:
-#                     profile_bg_default = active_profile.get_default_visuals(self.__class__)
-#                     print("FrameCore.__init__> DEBUG : picking up default background")
-
-#                 # 3. Ultimate fallback sentinel
-#                 resolved_background = profile_bg_default if profile_bg_default is not None else BackgroundPresets.DEFAULT
-
-#             # TOP-LEVEL SCREEN OUTLINE ATMOSPHERE:
-#             # Precedence: Explicit config.outline -> Profile.outline -> Profile.defaults["Outline"] -> OutlineDefault
-#             resolved_outline = self.config.outline
-
-#         # Keep self.config in sync with the resolved theme
-#         if self.config.theme != self.theme:
-#             self.config = replace(self.config, theme=self.theme)
-
-#         self.frames = []
-#         self.outline_frame = self.platform.create_outline(self, resolved_outline)
-
-#         # print("Frame>", resolved_background, resolved_outline)
-
-#         # 3. Initialise Geometry base
-#         Geometry.__init__(
-#             self,
-#             bounds,
-#             self.platform.wh,
-#             self.scalers,
-#             self.alignment,
-#             self.square,
-#             self.outline_frame.w,
-#             self.padding,
-#             self.margin,
-#             lock_aspect=self.target_aspect
-#         )
-
-#         # 4. Bind theme palette and construct background surface
-#         self.colours = Colour(self.theme, self.w)
-#         self.background_frame = self.platform.create_background(self, resolved_background)
 def _first_valid(*candidates):
     """Returns the first non-None, non-False candidate value."""
     for c in candidates:
@@ -1081,13 +975,6 @@ class Frame(Geometry):
     Resolve the effective FrameConfig and visuals for a frame, given its parent, optional config, and optional visuals. This method implements the profile inheritance and blacklist logic.
     """
 
-
-    # Non-instrument primitives that never get automatic card bezels
-    NON_CARD_TYPES = {
-        "TextFrame", "MetaText",
-        "TimecodeFrame", "ColFramer", "RowFramer",
-    }
-
     @classmethod
     def resolve_frame_envelope(
         cls,
@@ -1120,18 +1007,54 @@ class Frame(Geometry):
         )
 
 
+        # # -------------------------------------------------------------
+        # # 2. OUTLINE PIPELINE
+        # # -------------------------------------------------------------
+        # if is_no_profile or (config and config.outline is False) or (patch_config and patch_config.outline is False):
+        #     resolved_outline = None
+        # else:
+        #     resolved_outline = _first_valid(
+        #         getattr(config, "outline", None),
+        #         getattr(patch_config, "outline", None)
+        #     )
         # -------------------------------------------------------------
         # 2. OUTLINE PIPELINE
+        # Rule: 
+        #   - False / NOPROFILE / Blacklisted -> None
+        #   - True -> Find Profile default (if None, that's it)
+        #   - Explicit OutlineStyle / object -> Use directly
+        #   - None / Omitted -> None (since outlines no longer cascade automatically)
         # -------------------------------------------------------------
-        if is_no_profile or (config and config.outline is False) or (patch_config and patch_config.outline is False):
-            resolved_outline = None
-        else:
-            resolved_outline = _first_valid(
-                getattr(config, "outline", None),
-                getattr(patch_config, "outline", None),
-                # None if cls.__name__ in cls.NON_CARD_TYPES else active_profile.get_default_visuals("Outline"),
-            )
+        raw_outline = _first_valid(
+            getattr(config, "outline", None),
+            getattr(patch_config, "outline", None),
+        )
 
+        if is_no_profile or raw_outline is False:
+            resolved_outline = None
+        elif raw_outline is True: # or raw_outline is None:
+            # If explicitly True OR omitted (None), go fetch the profile default!
+            # (If you only want it on True, keep raw_outline is True here and make None return None).
+            resolved_outline = active_profile.get_default_visuals("Outline")
+        else:
+            # Custom OutlineStyle object
+            resolved_outline = raw_outline
+
+        # raw_outline = _first_valid(
+        #     getattr(config, "outline", None),
+        #     getattr(patch_config, "outline", None),
+        # )
+
+        # if is_no_profile or raw_outline is False:
+        #     resolved_outline = None
+        # elif raw_outline is True:
+        #     # Simple conversion: True means "go get the profile default"
+        #     resolved_outline = active_profile.get_default_visuals("Outline")
+        # else:
+        #     # Either a custom OutlineStyle object or None
+        #     resolved_outline = raw_outline
+
+        # print("end pipe", resolved_outline)
         # -------------------------------------------------------------
         # 3. CONFIG MERGE (Non-destructive)
         # -------------------------------------------------------------

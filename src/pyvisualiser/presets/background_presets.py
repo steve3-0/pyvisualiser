@@ -29,7 +29,7 @@ class AmbientGlowPresets:
     VUGLOW =AmbientGlowStyle(
         colour="foreground",
         radius=0.2, 
-        softness=0.2)
+        softness=0.5)
 
     BIGGLOW =AmbientGlowStyle(
         colour="foreground",
@@ -40,8 +40,8 @@ class EdgeLightPresets:
     DEFAULT = EdgeLightStyle(
             enabled=True,
             intensity=0.6,
-            width=0.5,
-            softness=1.8,
+            width=0.3,
+            softness=1.0,
             audio_reactivity=0
     )
 
@@ -70,10 +70,10 @@ class BackgroundPresets:
         )
     )
     VU_BACKLIGHT = BackgroundStyle(
-        colour="light",
+        colour="background",
         ambient_glow=AmbientGlowPresets.VUGLOW,
-        colour_opacity=1.0,
-        shadow=ShadowStyle(colour="background", opacity=0.3, softness=0.5, offset=(0.0, 0.0)),
+        colour_opacity=0.7,
+        # shadow=ShadowPresets.IMAGE_GLOW
 
     )
     VU_GLOW = VU_BACKLIGHT

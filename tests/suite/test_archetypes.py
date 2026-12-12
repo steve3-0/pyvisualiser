@@ -57,7 +57,8 @@ class Arch1(Frame):
         colframe = ColFramer(self, padpc=0.0, col_ratios=(3, 8, 1), patch_config=FrameConfig(padding=10))
 
         colframe += MetaImages(colframe, key=MetadataKey.ALBUM, 
-                            config=FrameConfig(margin=30,background=BackgroundStyle(shadow=ShadowPresets.BACK_GLOW, colour_opacity=1.0)), 
+                            config=FrameConfig(margin=30,background=BackgroundStyle(shadow=ShadowPresets.BACK_GLOW, colour_opacity=0.8),
+                                               outline=OutlinePresets.VU_BEZEL), 
                             visuals=ImageStyle(reflection=True))
         colframe += MetaDataFrame(colframe, config=FrameConfig(margin=20))
         colframe += VU2chFrame(colframe, config=FrameConfig(margin=20))
@@ -78,7 +79,7 @@ class Arch2(Frame):
     def __init__(self, platform):
         super().__init__(platform)
 
-        rows = RowFramer(self, padpc=0.0, row_ratios=(6, 1, 1), patch_config=FrameConfig(padding=10))
+        rows = RowFramer(self, padpc=0.0, row_ratios=(6, 1, 1), config=FrameConfig(padding=10))
 
         rows += StereoOscillogrammeFrame(rows, patch_config=FrameConfig(outline=False),
                                          visuals=OscillogrammePresets.SMOOTH_TRACE)
@@ -100,18 +101,22 @@ class Arch3(Frame):
     def __init__(self, platform):
         super().__init__(platform)    
 
-        rows = RowFramer(self, padpc=0.0, row_ratios=(6, 1, 1), patch_config=FrameConfig(padding=10))
+        rows = RowFramer(self, padpc=0.05, row_ratios=(6, 1, 1),config=FrameConfig(padding=5))
 
-        cols = ColFramer(rows, padpc=0.0, col_ratios=(3,2,3), patch_config=FrameConfig(padding=10))
+        cols = ColFramer(rows, padpc=0.1, col_ratios=(3,1.5,3), config=FrameConfig(padding=10))
 
-        cols += VUDialMeterFrame1(cols, channel='left')
+        cols += VUDialMeterFrame4(cols, channel='left')
 
         # centre = RowFramer(cols, ratios=(2,1))
-        cols += MetaImages(cols, key=MetadataKey.ALBUM, 
-                    patch_config=FrameConfig(margin=5,align=CENTRED, background=BackgroundStyle(shadow=ShadowPresets.BACK_GLOW, colour_opacity=1.0)))
+        art_container = Frame(cols, config=FrameConfig(align=('centre', 'middle'), outline=True))
+        cols += art_container
+        # art_container += MetaImages(art_container, key=MetadataKey.ALBUM, visuals=ImageStyle(reflection=True))
+        art_container += BackGlowImageFrame(art_container, key=MetadataKey.ALBUM)
+        # cols += MetaImages(cols, key=MetadataKey.ALBUM, config=FrameConfig(margin=15,align=CENTRED, 
+        #                                                                    background=BackgroundStyle(shadow=ShadowPresets.BACK_GLOW, colour_opacity=1.0)))
         # centre += MetaText(centre, key=MetadataKey.TRACK, patch_visuals=TextStyle(colour='foreground'))   
 
-        cols += VUDialMeterFrame1(cols, channel='right')
+        cols += VUDialMeterFrame4(cols, channel='right')
 
         rows += MetaTrackArtistFrame(rows)
         rows += MetaSourceFrame(rows)
@@ -129,7 +134,7 @@ class Arch4(Frame):
     def __init__(self, platform):
         super().__init__(platform)    
 
-        rows = RowFramer(self, padpc=0.0, row_ratios=(6,1, 1), patch_config=FrameConfig(padding=10))
+        rows = RowFramer(self, padpc=0.0, row_ratios=(6,1, 1), config=FrameConfig(padding=10))
         rows += SpectrumStereoFrame(rows, config=FrameConfig(margin=10, theme='std'))
 
         rows += MetaTrackArtistFrame(rows)

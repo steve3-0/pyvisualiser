@@ -266,11 +266,11 @@ ARCLEN = TICKLEN
 TICK_PC = 0.1
 TICK_W = 3
 MARKS = {
-    0.12: {'text': '-20', 'width': TICK_W, 'colour': 'light'},
-    0.3: {'text': '-10', 'width': TICK_W, 'colour': 'light'},
-    0.5: {'text': '-3', 'width': TICK_W, 'colour': 'light'},
-    0.6: {'text': '-1', 'width': TICK_W, 'colour': 'light'},
-    0.7: {'text': '+0', 'width': TICK_W, 'colour': 'light'},
+    0.12: {'text': '-20', 'width': TICK_W, 'colour': 'foreground'},
+    0.3: {'text': '-10', 'width': TICK_W, 'colour': 'foreground'},
+    0.5: {'text': '-3', 'width': TICK_W, 'colour': 'foreground'},
+    0.6: {'text': '-1', 'width': TICK_W, 'colour': 'foreground'},
+    0.7: {'text': '+0', 'width': TICK_W, 'colour': 'foreground'},
     0.8: {'text': '+1', 'width': TICK_W * 2, 'colour': 'alert'},
     0.9: {'text': '+3', 'width': TICK_W * 2, 'colour': 'alert'}
 }

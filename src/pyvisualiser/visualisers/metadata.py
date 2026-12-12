@@ -98,7 +98,9 @@ class ArtFrame(Frame):
         # if style_margin > 0 and resolved_config.padding is None and resolved_config.margin is None:
         #     resolved_config = replace(resolved_config, margin=style_margin)
 
-        super().__init__(parent, config=config, visuals=visuals, patch_config=patch_config, patch_visuals=patch_visuals)
+        super().__init__(parent, config=config, visuals=visuals,             patch_config=patch_config, 
+            patch_visuals=patch_visuals)
+        # print("artFrame ", self.config, self.style)
         self.configure()
 
     def configure(self):
@@ -141,13 +143,10 @@ class MetaImages(ArtFrame):
         parent,
         key: MetadataKey | str = MetadataKey.ALBUM,
         config: Optional[FrameConfig] = None,
-        visuals: Optional[ImageStyle] = None,
-        *,
-        patch_config:Optional[FrameConfig] = None,
-        patch_visuals: Optional[ImageStyle] = None,
+        visuals: Optional[ImageStyle] = None
     ) -> None:
 
-        super().__init__(parent=parent, config=config, visuals=visuals, patch_config=patch_config, patch_visuals=patch_visuals )
+        # super().__init__(parent=parent, config=config, visuals=visuals, patch_config=patch_config, patch_visuals=patch_visuals )
 
         art_key = str(key).lower()
         attr_name = f"{'album' if 'album' in art_key else 'artist'}_art"
@@ -160,10 +159,14 @@ class MetaImages(ArtFrame):
                     return val
             return getattr(parent.platform, attr_name, None)
 
+        # patch_config = replace(config,lock_aspect=aspect, align=CENTRED)
+        base_config = config if config is not None else FrameConfig()
+        patch_config = replace(base_config, lock_aspect=aspect, align=CENTRED)
+
         super().__init__(
             parent,
             update_fn=_art_resolver,
             visuals=visuals,
-            config=config,
-            patch_config=FrameConfig(lock_aspect=aspect)
+            config=None,
+            patch_config=patch_config
         )

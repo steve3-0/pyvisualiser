@@ -22,16 +22,19 @@ class VUNeedlePresets:
         colour='foreground', 
         length=0.8, 
         radius_pc=0.7, 
-        glow_intensity=0.3, 
+        glow_intensity=0.2, 
         glow_colour='foreground', 
         tip_glow=True, 
-        shadow=True)
+        shadow=False)
 
     DEFAULT = VUNeedleStyle(
         width=4, colour='foreground', length=0.8, radius_pc=1.0
 
     )
-
+    FUNKY_NEEDLE = VUNeedleStyle(
+            colour='foreground', width=2, length=0.8, radius_pc=1.0, 
+            glow_intensity=0.5, glow_colour='dark', tip_glow=True, shadow=True
+        )
 
 
 class MeterBallisticsPresets:
@@ -288,17 +291,17 @@ class VUAnalogPresets:
     DIAL4 = VUMeterStyle(
         pivot=-0.7,
         endstops=(3 * PI / 4, 5 * PI / 4),
-        pivotcovercolour='foreground',
+        pivotcovercolour='dark',
         pivotcoverpc=0.28,
-        needle=VUNeedlePresets.DEFAULT,
+        needle=VUNeedlePresets.SHADOW_GLOW_TIP,
         scale=VUMeterScale(marks={
-            0.0: {'text': '-20', 'width': 3, 'colour': 'mid'},
-            0.1: {'text': '-15', 'width': 3, 'colour': 'mid'},
-            0.2: {'text': '-10', 'width': 3, 'colour': 'mid'},
-            0.3: {'text': '-7', 'width': 3, 'colour': 'mid'},
-            0.4: {'text': '-5', 'width': 3, 'colour': 'mid'},
-            0.5: {'text': '-3', 'width': 3, 'colour': 'mid'},
-            0.6: {'text': '-1', 'width': 3, 'colour': 'mid'},
+            0.0: {'text': '-20', 'width': 3, 'colour': 'foreground'},
+            # 0.1: {'text': '-15', 'width': 3, 'colour': 'foreground'},
+            0.2: {'text': '-10', 'width': 3, 'colour': 'foreground'},
+            0.3: {'text': '-7', 'width': 3, 'colour': 'foreground'},
+            0.4: {'text': '-5', 'width': 3, 'colour': 'foreground'},
+            0.5: {'text': '-3', 'width': 3, 'colour': 'foreground'},
+            0.6: {'text': '-1', 'width': 3, 'colour': 'foreground'},
             0.7: {'text': '0', 'width': 3 * 2, 'colour': 'alert'},
             0.8: {'text': '+1', 'width': 3 * 2, 'colour': 'alert'},
             0.9: {'text': '+2', 'width': 3 * 2, 'colour': 'alert'},

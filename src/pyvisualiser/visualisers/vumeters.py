@@ -409,7 +409,7 @@ class VUDialMeter(VUMeter):
         visuals: Optional[VUMeterStyle] = None,
         *,
         patch_config:Optional[FrameConfig] = None,
-        patch_visuals: Optional[OscillogrammeStyle] = None,
+        patch_visuals: Optional[VUMeterStyle] = None,
     ) -> None:
 
         aspect = self._calculate_natural_aspect(visuals)

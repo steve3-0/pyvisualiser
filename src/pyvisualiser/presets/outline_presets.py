@@ -23,8 +23,8 @@ class OutlinePresets:
     )
 
     # 2. Heavy Chassis Bezel (Clean industrial metallic look)
-    CHASSIS_BEZEL = OutlineStyle(
-        width=2,
+    VU_BEZEL = OutlineStyle(
+        width=1,
         radius=12,
         colour='mid',
         opacity=1.0,
@@ -36,7 +36,7 @@ class OutlinePresets:
     GLASS_CARD = OutlineStyle(
         width=1,
         radius=16,
-        colour='light',
+        colour='mid',
         opacity=0.5,
         glow_intensity=0.6,
         softness=1.0
@@ -61,7 +61,7 @@ class OutlinePresets:
 
     # Aliases
     SUBTLE = SUBTLE_GLOW
-    CHASSIS = CHASSIS_BEZEL
+    VU = VU_BEZEL
     GLASS = GLASS_CARD
     SHARP = SHARP_BOX
     DEFAULT = SUBTLE_GLOW

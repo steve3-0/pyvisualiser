@@ -62,7 +62,7 @@ void main() {
 
     float progress = clamp(u_progress, 0.0, 1.0);
 
-    float thickness = 0.95;
+    float thickness = 0.6;
     float halfThick = thickness * 0.5;
     float margin    = 0.04;
     float halfLen   = max(0.0, aspect - halfThick - margin);
