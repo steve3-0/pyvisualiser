@@ -33,65 +33,59 @@ import math
 Spectrum Analyser Frames
 """
 class Spectrum:
-    """Calculates octave-band frequency distribution, temporal smoothing, and peak hold strictly from AudioSnapshot."""
+    """Calculates octave-band frequency distribution, temporal smoothing, and peak hold."""
 
     def __init__(
         self,
-        width: int,
-        barsize_pc: float = 0.5,
-        barw_min: int = 1,
-        barw_max: int = 20,
-        bandwidth: Optional[float] = None,
+        width,
+        barsize_pc=0.5,
+        barw_min=1,
+        barw_max=20,
+        bandwidth=None,
         ballistics: Optional[BarBallistics] = None,
+        platform=None
     ):
         self.barsize_pc = barsize_pc
-        self.barw_min = max(1, int(barw_min))
-        self.barw_max = max(self.barw_min, int(barw_max))
+        self.barw_min = barw_min
+        self.barw_max = barw_max
+        if platform is not None:
+            self.platform = platform
 
-        self.ballistics = ballistics if ballistics is not None else BarBallistics()
-
-        # 1. Generate octave bands
-        flast = bandwidth if bandwidth is not None else 13500.0
-        self.bar_freqs = self._create_octave_bands(spacing=3.0, fcentre=31.25, flast=flast)
-        self.bars = len(self.bar_freqs)
-
-        # 2. STRICT GEOMETRIC PROTECTION & CLAMPING
-        available_w = max(1, int(width))
-        
-        # Guard: If barw_min * bars already exceeds available width, force barw down immediately
-        if (self.barw_min * self.bars) > available_w:
-            # Force fit all bars into available width with minimal gap
-            self.barw = max(1, available_w // self.bars)
-            self.bar_gap = 0
+        # 1. Resolve ballistics
+        if ballistics is not None:
+            self.ballistics = ballistics
         else:
-            # Try to fit using barw_max down to barw_min
-            barw = self.barw_min
-            for barw in range(self.barw_max, self.barw_min - 1, -1):
-                self.bar_gap = int(barw * self.barsize_pc)
-                item_total = self.bar_gap + barw
-                total_req_w = self.bars * item_total
-                if total_req_w <= available_w:
-                    break
-            
-            self.barw = barw
-            
-            # Final Safety Clamp: Calculate exact gap to fill or shrink to bounds
-            spectrum_width = self.bars * (self.barw + self.bar_gap)
-            if spectrum_width > available_w:
-                # Overflow protection: Shrink gap to 0 and reduce barw to fit exactly
-                self.bar_gap = 0
-                self.barw = max(1, available_w // self.bars)
-            elif spectrum_width < available_w:
-                # Fill remaining gap space cleanly
-                gaptofill = available_w - spectrum_width
-                self.bar_gap += gaptofill // self.bars
+            self.ballistics = BarBallistics()
 
-        # 3. Initialize dynamics arrays
+        # 2. Original Algorithm: Calculate how many bars can be drawn in width available
+        barw = self.barw_min
+        for self.spacing in (48, 24, 12, 6, 3, 2, 1):
+            if hasattr(self, 'platform') and self.platform is not None and hasattr(self.platform, 'createBands'):
+                self.bar_freqs = self.platform.createBands(self.spacing, flast=bandwidth)
+            else:
+                self.bar_freqs = [100.0 * (i + 1) for i in range(24)]
+
+            self.bars = len(self.bar_freqs)
+            for barw in range(self.barw_max, self.barw_min, -1):
+                self.bar_gap = int(barw * self.barsize_pc)
+                self.max_bars = int(width / (self.bar_gap + barw))
+                if self.bars <= self.max_bars:
+                    break
+            if self.bars <= self.max_bars:
+                break
+
+        self.barw = barw
+        spectrum_width = self.bars * (self.bar_gap + self.barw)
+        if spectrum_width < width and self.bars > 0:
+            gaptofill = width - spectrum_width
+            self.bar_gap = self.bar_gap + int(gaptofill / self.bars)
+
+        # 3. Always initialize dynamics arrays
         self.peaks = [0.0] * self.bars
         self.peak_hold_counters = [0] * self.bars
         self.current = [Smoother(1.0, 5) for _ in range(self.bars)]
 
-        # 4. Octave tracking
+        # 4. Count octaves
         self.octaves = [0]
         for freq_bin in range(1, len(self.bar_freqs)):
             if self.bar_freqs[freq_bin] >= 2 * self.bar_freqs[self.octaves[-1]]:
@@ -100,48 +94,17 @@ class Spectrum:
                 else:
                     self.octaves.append(freq_bin)
 
-
-    @staticmethod
-    def _create_octave_bands(spacing: float = 3.0, fcentre: float = 31.25, flast: float = 13500.0) -> list[float]:
-        """Pure mathematical generator for octave band upper frequency bounds."""
-        interval_upper_f = []
-        startbin = 1
-        ffactor = math.pow(2.0, 1.0 / float(2.0 * spacing))
-        interval_upper = fcentre * ffactor
-
-        # Standard bin bandwidth assumption for fallback geometry calculation (~43.066 Hz)
-        bin_bandwidth = 43.066
-
-        while interval_upper < flast:
-            bincount = startbin
-            fcentre = fcentre * math.pow(2.0, float(1.0 / spacing))
-            interval_upper = fcentre * ffactor
-
-            if bincount * bin_bandwidth > interval_upper:
-                continue
-            else:
-                while (bincount + 1) * bin_bandwidth <= interval_upper:
-                    bincount += 1
-                interval_upper_f.append(interval_upper)
-
-            startbin = bincount + 1
-
-        if not interval_upper_f:
-            # Safe fallback if bounds are too tight
-            interval_upper_f = [100.0 * (i + 1) for i in range(24)]
-
-        return interval_upper_f
-
-    def read(self, channel: Union[Channel, str] = Channel.MONO, audio_snapshot: Optional[AudioSnapshot] = None) -> float:
+    def read(self, channel: Union[Channel, str] = 'left', audio_snapshot: Optional[AudioSnapshot] = None):
         """
-        Updates frequency bins and peaks with temporal ballistics strictly from AudioSnapshot.
+        Updates frequency bins and peaks with temporal ballistics.
         """
         chan_key = channel.value if hasattr(channel, 'value') else str(channel).lower()
 
-        if audio_snapshot is not None and hasattr(audio_snapshot, 'pack_fft') and audio_snapshot.bins:
-            # Consume snapshot telemetry cleanly (No hardware snooping)
+        # Original DSP delegation to AudioProcessor
+        if hasattr(self, 'platform') and self.platform is not None and hasattr(self.platform, 'packFFT'):
+            fft = self.platform.packFFT(self.bar_freqs, chan_key)
+        elif audio_snapshot is not None and hasattr(audio_snapshot, 'pack_fft') and audio_snapshot.bins:
             fft = audio_snapshot.pack_fft(self.bar_freqs, chan_key)
-            # print(f"DEBUG FFT MAX: {max(fft) if fft else 'EMPTY'}")  # <-- Add this
         else:
             fft = [0.0] * self.bars
 
@@ -179,6 +142,8 @@ class Spectrum:
                 self.peaks[i] = 0.0
 
         return smoothed_peak
+
+
 
 class SpectrumFrame(Frame, Spectrum):
 

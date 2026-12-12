@@ -41,16 +41,12 @@ class StereoSpectrumFrame(Frame):
         self.configure()
 
     def configure(self):
-        # if self.style is None: raise ValueError("no visuals")
-        style_r = SpectrumStyle(
-            barsize_pc=self.style.barsize_pc,
-            barw_min=self.style.barw_min,
-            bar_style=BarStyle(led_gap=5, peak_h=3, radius=0)
-        )
-        style_l = SpectrumStyle(
-            barsize_pc=self.style.barsize_pc,
-            barw_min=self.style.barw_min,
-            bar_style=BarStyle(led_gap=5, peak_h=3, radius=0, flip=True)
+        if self.style is None: raise ValueError("no visuals")
+
+        style_r = self.style
+        style_l = replace(
+            self.style, 
+            bar_style=replace(self.style.bar_style, flip=True)
         )
         self += SpectrumFrame(
             self,
@@ -114,8 +110,8 @@ class SpectrumStereoFrame(Frame):
     def configure(self):
         bar = BarStyle(flip=False, led_gap=2, peak_h=2, led_h=2,radius=2, colour_mode='vert')
         col = ColFramer(self)
-        col += SpectrumFrame(col, 'left', config=FrameConfig(outline=False), visuals=SpectrumStyle(colour_mode='horz',barw_min=1, barsize_pc=0.4, flip=True, bar_style=bar))
-        col += SpectrumFrame(col, 'right', config=FrameConfig(outline=False), visuals=SpectrumStyle(colour_mode='horz',barw_min=1, barsize_pc=0.4, bar_style=bar))
+        col += SpectrumFrame(col, 'left', config=FrameConfig(outline=False), visuals=SpectrumStyle(colour_mode='horz',barw_min=12, barsize_pc=0.5, flip=True, bar_style=bar))
+        col += SpectrumFrame(col, 'right', config=FrameConfig(outline=False), visuals=SpectrumStyle(colour_mode='horz',barw_min=12, barsize_pc=0.5, bar_style=bar))
 
 class SpectrumStereoLRFrame(Frame):
     STYLE_TYPE = SpectrumStyle
@@ -132,7 +128,7 @@ class SpectrumStereoLRFrame(Frame):
 
     def configure(self):
         bar = BarStyle(flip=False, led_gap=1, peak_h=1, radius=2)
-        spect=SpectrumStyle(barsize_pc=0.1,barw_min=5, bar_style=bar)
+        spect=SpectrumPresets.HIRES_LAB_ANALYZER_SPECTRUM
         row = self.add_rows()
         row += SpectrumFrame(row, 'right', config=FrameConfig(), visuals=spect)
         row += SpectrumFrame(row, 'left', config=FrameConfig(), visuals=spect)
@@ -195,11 +191,8 @@ class MonoSpectrumLEDFrame(Frame):
     ):
         super().__init__(parent, config=config, visuals=visuals, patch_config=FrameConfig(outline=False))
 
-        self += SpectrumFrame(self, 'mono', patch_config=FrameConfig(outline=False, margin=40),
-                              visuals=SpectrumStyle(barw_min=6, barsize_pc=0.2, 
-                                                    bar_style=BarStyle(peak_h=2, led_gap=3, led_h=4, 
-                                                                       effects=BarEffectsPresets.LOW_REFLECT),
-                             ballistics=BarBallistics(attack_rate=0.9, decay_rate=0.05, peak_decay_rate=0.005, smoothing_factor=0.5)))
+        self += SpectrumFrame(self, 'mono', patch_config=FrameConfig(outline=False, margin=0),
+                              visuals=SpectrumPresets.REFLECTIVE_HORIZON_SPECTRUM)
 
 class MonoSpectrumFrame(Frame):
     """ Volume/Source on left - Stereo Spectrum overlaid """
@@ -214,4 +207,5 @@ class MonoSpectrumFrame(Frame):
     ):
         super().__init__(parent, config=config, visuals=visuals, patch_config=FrameConfig(outline=False))
 
-        self += SpectrumFrame(self, channel='mono', visuals=SpectrumStyle(barsize_pc=1, bar_style=BarStyle(led_gap=0)))
+        # self += SpectrumFrame(self, channel='mono', visuals=SpectrumStyle(barsize_pc=1, bar_style=BarStyle(led_gap=0)))
+        self += SpectrumFrame(self, channel='mono') 

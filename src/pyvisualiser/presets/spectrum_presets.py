@@ -23,12 +23,13 @@ from ..styles.styles import BarEffects, BarStyle, ReflectionStyle, SpectrumStyle
 # 1. Studio Equalizer Spectrum (Clean standard frequency distribution)
 OCTAVE_31_STUDIO_SPECTRUM =SpectrumStyle(
     barsize_pc=0.5,
-    barw_min=1,
-    barw_max=30,
+    barw_min=5,
+    barw_max=60,
     bar_style=BarStyle(
         orient='vert',
-        led_h=3,
-        led_gap=0,
+        led_h=6,
+        led_gap=2,
+        peak_h=2,
         radius=3,
         tip=True,
         effects=BarEffects(
@@ -40,7 +41,7 @@ OCTAVE_31_STUDIO_SPECTRUM =SpectrumStyle(
     ),
     ballistics=BarBallistics(
         attack_rate=0.85,
-        decay_rate=0.25,
+        decay_rate=0.1,
         peak_decay_rate=0.02,
         smoothing_factor=0.5
     ),
@@ -67,7 +68,7 @@ REFLECTIVE_HORIZON_SPECTRUM = SpectrumStyle(
     ),
     ballistics=BarBallistics(
         attack_rate=0.90,
-        decay_rate=0.20,
+        decay_rate=0.05,
         peak_decay_rate=0.015,
         smoothing_factor=0.4
     ),

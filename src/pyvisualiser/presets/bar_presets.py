@@ -59,6 +59,21 @@ class BarPresets:
         effects=BarEffects(threshold=0.9, scale=1.0, blur=0.2, alpha=100)
     )
 
+    THIN_GAP=BarStyle(
+        orient='vert',
+        led_h=8,
+        led_gap=1,
+        radius=0,
+        tip=True,
+        colour_mode='vert',
+        effects=BarEffects(
+            threshold=0.75,
+            scale=2.0,
+            blur=1.0,
+            alpha=180,
+        ),
+    )
+
     DEFAULT = SEGMENTED_LED
 
 seen: set[int] = set()

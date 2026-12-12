@@ -9,7 +9,7 @@ v1.1 baloothebear4 Feb 2024     refactored as part of pyvisualiseer
 v2.0 baloothebear4 Feb 2026     Major upgrade to port to OpenGL for speed and visual complexity
 v2.1 baloothebear4 Nov 2026     Static font cache manager & rendered surface cache optimization
 """
-from  pyvisualiser.core.framecore import Frame, Cache, Colour, get_asset_path
+from  pyvisualiser.core.framecore import Frame, Geometry, Cache, Colour, get_asset_path
 from  pyvisualiser.styles.styles import *
 from  pyvisualiser.core.profile import ProfileManager
 from  pyvisualiser.core.render import OutlineBlurPass
@@ -53,7 +53,7 @@ class FontCacheManager:
         cls._cache.clear()
 
 
-class Bar(Frame):
+class Bar(Geometry):
     """
     Bars have parameters:
         - colour modes:
@@ -72,25 +72,31 @@ class Bar(Frame):
     def __init__(self, parent, config:Optional[FrameConfig] = None, 
                  box_size=(100, 100), bar_style=None):
 
-        resolved_config, self.vubar_style = self.resolve_frame_envelope(
-            parent=parent,
-            config=config,
-            visuals=bar_style
-        )
+        # resolved_config, self.vubar_style = self.resolve_frame_envelope(
+        #     parent=parent,
+        #     config=config,
+        #     visuals=bar_style
+        # )
 
-        super().__init__(parent=parent, config=resolved_config)
+        # super().__init__(parent=parent, config=config)
+
+        bounds = parent.canvas_coords() if hasattr(parent, "canvas_coords") else parent.bounds
+        Geometry.__init__(self, bounds=bounds, screen_wh=parent.screen_wh)
+        self.parent = parent
 
         self.resize(box_size)
 
         profile = ProfileManager.get_active()
-        self.bar_style = bar_style if bar_style is not None else profile.get_style('bar')
+
+        self.bar_style = bar_style if bar_style is not None else profile.get_style('Bar')
         if self.bar_style is None:
+            print("Bar > WARNING no Bar profile using default")
             self.bar_style = BarStyle()
         
         self.effects = bar_style.effects if bar_style.effects is not None else BarEffects()
         
         colour_range = self.h if self.bar_style.colour_mode == 'vert' else self.w
-        self.colours = Colour(self.theme, colour_range)
+        self.colours = Colour(self.parent.theme, colour_range)
         self.brightness = getattr(self.bar_style, 'brightness', getattr(self.bar_style, 'brightness', 1.0))
         
         self.gradient_surface = self._create_gradient_surface()
@@ -151,7 +157,7 @@ class Bar(Frame):
             if peak_h > 0.0:
                 idx = colour_index if colour_index is not None else peak_h
                 colour = self.colours.get(colour_index=idx, flip=flip)
-                self.platform.renderer.draw_rect(colour, peak_coords, softness=self.bar_style.edge_softness)
+                self.parent.platform.renderer.draw_rect(colour, peak_coords, softness=self.bar_style.edge_softness)
 
     def _get_smoothed_bloom(self, key, target):
         current = self.bloom_states.get(key, 0.0)
@@ -204,7 +210,7 @@ class Bar(Frame):
                 inner_scale = 1.0 + (self.effects.scale - 1.0) * self.effects.inner_glow_scale
                 b_w_inner = coords[2] * (inner_scale - 1.0)
                 b_rect_inner = (coords[0] - b_w_inner / 2, bloom_y - b_w_inner / 2, coords[2] + b_w_inner, bloom_h + b_w_inner)
-                self.platform.renderer.draw_rect(c_thresh, b_rect_inner, softness=self.effects.blur, gradient=(c_thresh, c_tip), axis=1.0, level=10.0, additive=True)
+                self.parent.platform.renderer.draw_rect(c_thresh, b_rect_inner, softness=self.effects.blur, gradient=(c_thresh, c_tip), axis=1.0, level=10.0, additive=True)
 
                 outer_scale_mult = self.effects.outer_glow_scale_min + self.effects.outer_glow_scale_max * smoothed_ratio
                 outer_scale = 1.0 + (self.effects.scale - 1.0) * outer_scale_mult
@@ -212,11 +218,11 @@ class Bar(Frame):
                 b_rect_outer = (coords[0] - b_w_outer / 2, bloom_y - b_w_outer / 2, coords[2] + b_w_outer, bloom_h + b_w_outer)
                 c_outer_tip = c_tip[:3] + [current_alpha * self.effects.outer_glow_alpha_mult]
                 c_outer_thresh = c_thresh[:3] + [current_alpha * 0.6]
-                self.platform.renderer.draw_rect(c_outer_thresh, b_rect_outer, softness=self.effects.blur * self.effects.outer_glow_blur_mult, gradient=(c_outer_thresh, c_outer_tip), axis=1.0, level=10.0, additive=True)
+                self.parent.platform.renderer.draw_rect(c_outer_thresh, b_rect_outer, softness=self.effects.blur * self.effects.outer_glow_blur_mult, gradient=(c_outer_thresh, c_outer_tip), axis=1.0, level=10.0, additive=True)
 
             grad_img = None if colour_index is not None else self.gradient_surface
 
-            self.platform.renderer.draw_rect(
+            self.parent.platform.renderer.draw_rect(
                 c_top,
                 coords,
                 border_radius=self.bar_style.corner_radius,
@@ -265,7 +271,7 @@ class Bar(Frame):
                 inner_scale = 1.0 + (self.effects.scale - 1.0) * 0.2
                 b_w_inner = coords[2] * (inner_scale - 1.0)
                 b_rect_inner = (coords[0] - b_w_inner / 2, bloom_y - b_w_inner / 2, coords[2] + b_w_inner, bloom_h + b_w_inner)
-                self.platform.renderer.draw_rect(c_tip, b_rect_inner, softness=self.effects.blur, gradient=(c_tip, c_thresh), axis=1.0, level=10.0, additive=True)
+                self.parent.platform.renderer.draw_rect(c_tip, b_rect_inner, softness=self.effects.blur, gradient=(c_tip, c_thresh), axis=1.0, level=10.0, additive=True)
 
                 outer_scale = 1.0 + (self.effects.scale - 1.0) * (0.5 + 0.5 * smoothed_ratio)
                 b_w_outer = coords[2] * (outer_scale - 1.0)
@@ -274,11 +280,11 @@ class Bar(Frame):
                 c_outer_tip = c_tip[:3] + [current_alpha * 0.6]
                 c_outer_thresh = c_thresh[:3] + [current_alpha * 0.6]
                 
-                self.platform.renderer.draw_rect(c_outer_tip, b_rect_outer, softness=self.effects.blur * 2.5, gradient=(c_outer_tip, c_outer_thresh), axis=1.0, level=10.0, additive=True)
+                self.parent.platform.renderer.draw_rect(c_outer_tip, b_rect_outer, softness=self.effects.blur * 2.5, gradient=(c_outer_tip, c_outer_thresh), axis=1.0, level=10.0, additive=True)
 
             grad_img = None if colour_index is not None else self.gradient_surface
 
-            self.platform.renderer.draw_rect(
+            self.parent.platform.renderer.draw_rect(
                 c_top,
                 coords,
                 border_radius=self.bar_style.corner_radius,
@@ -307,7 +313,7 @@ class Bar(Frame):
 
                 c_top_ref, c_bot_ref = fade_c(c_top), fade_c(c_bot)
 
-                self.platform.renderer.draw_rect(c_bot_ref, ref_coords, 
+                self.parent.platform.renderer.draw_rect(c_bot_ref, ref_coords, 
                                                  border_radius=self.bar_style.corner_radius, 
                                                  softness=self.bar_style.edge_softness,
                                                  segments=(self.bar_style.segment_size, self.bar_style.segment_gap),
@@ -321,7 +327,7 @@ class Bar(Frame):
                     p_offset_ref = self.abs_h + (peak * self.abs_h * ref_size)
                     pcoords_ref = self.float_abs_rect(offset=(offset, p_offset_ref), wh=[w, self.bar_style.peak_h])
                     c_peak_ref = fade_c(self.colours.get(self.colours.num_colours * peak, False))
-                    self.platform.renderer.draw_rect(c_peak_ref, pcoords_ref, softness=self.bar_style.edge_softness)
+                    self.parent.platform.renderer.draw_rect(c_peak_ref, pcoords_ref, softness=self.bar_style.edge_softness)
 
             pcoords = self.float_abs_rect(offset=(offset, self.abs_h * (1 - peak)), wh=[w, self.bar_style.peak_h])
             # self.draw_peak(peak * self.h, False, pcoords)
@@ -359,7 +365,7 @@ class Bar(Frame):
                 inner_scale = 1.0 + (self.effects.scale - 1.0) * 0.2
                 b_h_inner = coords[3] * (inner_scale - 1.0)
                 b_rect_inner = (bloom_x - b_h_inner / 2, coords[1] - b_h_inner / 2, bloom_w + b_h_inner, coords[3] + b_h_inner)
-                self.platform.renderer.draw_rect(c_tip, b_rect_inner, softness=self.effects.blur, gradient=(c_tip, c_thresh), axis=2.0, level=10.0, additive=True)
+                self.parent.platform.renderer.draw_rect(c_tip, b_rect_inner, softness=self.effects.blur, gradient=(c_tip, c_thresh), axis=2.0, level=10.0, additive=True)
 
                 outer_scale = 1.0 + (self.effects.scale - 1.0) * (0.5 + 0.5 * smoothed_ratio)
                 b_h_outer = coords[3] * (outer_scale - 1.0)
@@ -367,9 +373,9 @@ class Bar(Frame):
                 
                 c_outer_tip = c_tip[:3] + [current_alpha * 0.6]
                 c_outer_thresh = c_thresh[:3] + [current_alpha * 0.6]
-                self.platform.renderer.draw_rect(c_outer_tip, b_rect_outer, softness=self.effects.blur * 2.5, gradient=(c_outer_tip, c_outer_thresh), axis=2.0, level=10.0, additive=True)
+                self.parent.platform.renderer.draw_rect(c_outer_tip, b_rect_outer, softness=self.effects.blur * 2.5, gradient=(c_outer_tip, c_outer_thresh), axis=2.0, level=10.0, additive=True)
 
-            self.platform.renderer.draw_rect(c_left, coords, 
+            self.parent.platform.renderer.draw_rect(c_left, coords, 
                                              border_radius=self.bar_style.corner_radius, 
                                              softness=self.bar_style.edge_softness,
                                              segments=(self.bar_style.segment_size, self.bar_style.segment_gap),
@@ -412,7 +418,7 @@ class Bar(Frame):
                 inner_scale = 1.0 + (self.effects.scale - 1.0) * 0.2
                 b_h_inner = coords[3] * (inner_scale - 1.0)
                 b_rect_inner = (bloom_x - b_h_inner / 2, coords[1] - b_h_inner / 2, bloom_w + b_h_inner, coords[3] + b_h_inner)
-                self.platform.renderer.draw_rect(c_thresh, b_rect_inner, softness=self.effects.blur, gradient=(c_thresh, c_tip), axis=2.0, level=10.0, additive=True)
+                self.parent.platform.renderer.draw_rect(c_thresh, b_rect_inner, softness=self.effects.blur, gradient=(c_thresh, c_tip), axis=2.0, level=10.0, additive=True)
 
                 outer_scale = 1.0 + (self.effects.scale - 1.0) * (0.5 + 0.5 * smoothed_ratio)
                 b_h_outer = coords[3] * (outer_scale - 1.0)
@@ -420,9 +426,9 @@ class Bar(Frame):
                 
                 c_outer_tip = c_tip[:3] + [current_alpha * 0.6]
                 c_outer_thresh = c_thresh[:3] + [current_alpha * 0.6]
-                self.platform.renderer.draw_rect(c_outer_thresh, b_rect_outer, softness=self.effects.blur * 2.5, gradient=(c_outer_tip, c_outer_thresh), axis=2.0, level=10.0, additive=True)
+                self.parent.platform.renderer.draw_rect(c_outer_thresh, b_rect_outer, softness=self.effects.blur * 2.5, gradient=(c_outer_tip, c_outer_thresh), axis=2.0, level=10.0, additive=True)
 
-            self.platform.renderer.draw_rect(c_left, coords, 
+            self.parent.platform.renderer.draw_rect(c_left, coords, 
                                              border_radius=self.bar_style.corner_radius, 
                                              softness=self.bar_style.edge_softness,
                                              segments=(self.bar_style.segment_size, self.bar_style.segment_gap),
@@ -622,17 +628,19 @@ class Image:
                 self.old_image_data = image_data
 
 
-class ArcsOctaves(Frame):
+class ArcsOctaves(Geometry):
     """ Lines are for drawing meter needles, oscilogrammes etc """
-    def __init__(self, parent, config:Optional[FrameConfig] = None, wh=None, colour=None,  NumOcts=5):
+    def __init__(self, parent, wh=None, colour=None,  NumOcts=5):
         self.NumOcts = NumOcts
 
-        resolved_config = config if config is not None else parent.config
-        Frame.__init__(self, parent, config=resolved_config)
+        self.parent    = parent
+
+        bounds = parent.canvas_coords() if hasattr(parent, "canvas_coords") else parent.bounds
+        Geometry.__init__(self, bounds=bounds, screen_wh=parent.screen_wh)
         if wh is not None: self.resize(wh)
 
         self.scalar  = self.h / (NumOcts) / 2
-        self.colours = Colour(self.theme, 12)
+        self.colours = Colour(self.parent.theme, 12)
 
     def draw(self, octave, notes):
         Oct1    = self.h / self.NumOcts
@@ -643,7 +651,7 @@ class ArcsOctaves(Frame):
             if np.isinf(notes[i]): break
             amp = int(self.bounds((notes[i] * self.scalar), 0, 100))
             colour = self.colours.get(i)
-            pygame.draw.arc(self.platform.screen, colour, [self.centre[0] - box // 2, self.centre[1] - box // 2, box, box], arc * i + top, arc * i + (0.9 * arc) + top, amp)
+            pygame.draw.arc(self.parent.platform.screen, colour, [self.centre[0] - box // 2, self.centre[1] - box // 2, box, box], arc * i + top, arc * i + (0.9 * arc) + top, amp)
 
     def bounds(self, v, a=0, b=255):
         if v > b:
@@ -654,16 +662,19 @@ class ArcsOctaves(Frame):
             return v
 
 
-class Box(Frame):
-    def __init__(self, parent, config:Optional[FrameConfig] = None, colour_index=0, box=None, width=None, radius=5):
+class Box(Geometry):
+    def __init__(self, parent, colour_index=0, box=None, width=None, radius=5):
         self.width    = box[1] if width is None else width
         self.radius   = radius
 
-        Frame.__init__(self, parent, config=config)
+        self.parent    = parent
+
+        bounds = parent.canvas_coords() if hasattr(parent, "canvas_coords") else parent.bounds
+        Geometry.__init__(self, bounds=bounds, screen_wh=parent.screen_wh)
         if box is not None:  self.resize(box)
 
         self.colour_index = colour_index
-        self.colours      = Colour(self.theme, self.w)
+        self.colours      = Colour(self.parent.theme, self.w)
 
     def draw(self, offset=(0, 0), colour_index=0, wh=None, pc=None):
         if colour_index is None: colour_index = self.colour_index
@@ -671,7 +682,7 @@ class Box(Frame):
         if pc is not None: wh = [self.wh[0] * pc, self.wh[1]]
         coords = self.abs_rect(offset=offset, wh=wh)
         colour = self.colours.get(colour_index)
-        self.platform.renderer.draw_rect(colour, coords, width=self.width)
+        self.parent.platform.renderer.draw_rect(colour, coords, width=self.width)
 
     def drawH(self, pc, flip=False, colour_index=None, offset=(0, 0)):
         if flip:
@@ -680,13 +691,13 @@ class Box(Frame):
             coords = self.abs_rect(offset=offset, wh=[self.w * pc, self.width])
 
         colour = self.colours.get(self.w * pc, False) if colour_index is None else self.colours.get(colour_index)
-        self.platform.renderer.draw_rect(colour, coords, border_radius=self.radius)
+        self.parent.platform.renderer.draw_rect(colour, coords, border_radius=self.radius)
 
 
-class Line(Frame):
+class Line(Geometry):
 
     
-    def __init__(self, parent, config:Optional[FrameConfig] = None, colour=None, width=1, 
+    def __init__(self, parent, colour=None, width=1, 
                   circle=True, endstops=(PI / 2, 3 * PI / 2), radius=100, centre_offset=0, tick_pc=1.0, amp_scale=0.9):
 
         self.width     = width
@@ -695,18 +706,20 @@ class Line(Frame):
         self.tick_pc   = tick_pc
         self.linespace = []
         self.amp_scale = amp_scale
+        self.parent    = parent
 
-        Frame.__init__(self, parent, config=config)
+        bounds = parent.canvas_coords() if hasattr(parent, "canvas_coords") else parent.bounds
+        Geometry.__init__(self, bounds=bounds, screen_wh=parent.screen_wh)
         self.anglescale(radius, endstops, centre_offset)
 
         self.colour    = colour
-        self.colours   = Colour(self.theme, self.radius)
+        self.colours   = Colour(parent.theme, self.radius)
 
     def draw(self, offset, colour=None):
         if colour is None: colour = self.colour
         coords = self.abs_rect()
         colour_index = self.colours.get(colour)
-        self.platform.renderer.draw_line(colour_index, coords[:2], coords[2:], self.width)
+        self.parent.platform.renderer.draw_line(colour_index, coords[:2], coords[2:], self.width)
 
     def drawFrameCentredVector(self, val, colour=None, width=0, amplitude=1.0, gain=0, tick_pc=None, opacity=255, **kwargs):
         if colour is None: colour = self.colour
@@ -733,7 +746,7 @@ class Line(Frame):
                     ab = (ab[0] + t * (xy[0] - ab[0]), limit_y)
 
         colour_index = self.colours.get(colour, opacity=opacity)
-        self.platform.renderer.draw_line(colour_index, ab, xy, width, **kwargs)
+        self.parent.platform.renderer.draw_line(colour_index, ab, xy, width, **kwargs)
 
 
     def draw_mod_line(self, points, colour=None, amplitude=1.0, gain=1.0):
@@ -786,7 +799,7 @@ class Line(Frame):
         # 4. Use a solid width (min 2px) so the trace doesn't drop alpha on Retina displays
         line_width = max(2, getattr(self, 'width', 2))
 
-        self.platform.renderer.draw_lines(colour_index, self.circle, line, width=line_width)
+        self.parent.platform.renderer.draw_lines(colour_index, self.circle, line, width=line_width)
 
     def make_ripple(self, size):
         wh = (self.xyscale[0] * size, self.xyscale[1] * size)
@@ -797,7 +810,7 @@ class Line(Frame):
         xc, yc       = self.centre[0], self.centre[1]
         aspect_ratio = self.w / self.h
         xyscale      = (aspect_ratio, 1.0) if self.w > self.h else (1.0, aspect_ratio)
-        frame        = pygame.Rect(self.abs_rect(screen_h=self.platform.h))
+        frame        = pygame.Rect(self.abs_rect(screen_h=self.parent.platform.h))
         gain         = 1.01
         col          = 'light'
 
@@ -820,7 +833,7 @@ class Line(Frame):
             self.linespace.append((ripple, colour_index))
 
         for ripple in self.linespace:
-            pygame.draw.ellipse(self.platform.screen, ripple[1], ripple[0], width=1)
+            pygame.draw.ellipse(self.parent.platform.screen, ripple[1], ripple[0], width=1)
 
     def drawFrameCentredArc(self, val, colour=None):
         if colour is None: colour = self.colour
@@ -832,17 +845,9 @@ class Line(Frame):
             points.append(self.anglexy(pc, self.radius))
             
         colour_index = self.colours.get(colour)
-        self.platform.renderer.draw_lines(colour_index, False, points, width=self.width)
+        self.parent.platform.renderer.draw_lines(colour_index, False, points, width=self.width)
 
 
-# class Text:
-#     """
-#     Text is all about creating words & numbers that are scaled to fit within
-#     rectangles.
-
-#     Fonts are scaled to fit and cached via FontCacheManager.
-#     Rendered line surfaces are cached across frames to eliminate FreeType rasterization.
-#     """
 
 from dataclasses import replace
 from typing import Optional, Tuple

@@ -44,35 +44,35 @@ class VU2chFrame(Frame):
         visuals: Optional[VUBarStyle] = None
     ):
 
-        self.vubar_style = super().__init__(parent, config=config, visuals=visuals, patch_config=FrameConfig(outline=False))
+        super().__init__(parent, config=config, visuals=visuals)
         self.configure()
 
     def configure(self):
-        if self.vubar_style.bar_style.orient == 'horz':
+        if self.style.bar_style.orient == 'horz':
             self += VUBar(
                 self,
                 channel=Channel.LEFT,
                 config=FrameConfig(scalers=(1.0, 0.5), align=('centre', 'top')),
-                visuals=self.vubar_style
+                visuals=self.style
             )
             self += VUBar(
                 self,
                 channel=Channel.RIGHT,
                 config=FrameConfig(scalers=(1.0, 0.5), align=('left', 'bottom')),
-                visuals=self.vubar_style
+                visuals=self.style
             )
         else:
             self += VUBar(
                 self,
                 channel=Channel.LEFT,
                 config=FrameConfig(scalers=(0.5, 1.0), align=('left', 'middle')),
-                visuals=self.vubar_style
+                visuals=self.style
             )
             self += VUBar(
                 self,
                 channel=Channel.RIGHT,
                 config=FrameConfig(scalers=(0.5, 1.0), align=('right', 'bottom')),
-                visuals=self.vubar_style
+                visuals=self.style
             )
 
 
@@ -94,16 +94,16 @@ class VU2chFlipFrame(Frame):
 
         self.flip_l, self.flip_r = flip, not flip
         self.orient = orient
-        self.vubar_style = super().__init__(parent, config=config, visuals=visuals, patch_config=FrameConfig(outline=False))
+        self.style = super().__init__(parent, config=config, visuals=visuals)
         self.configure()
 
     def configure(self):
 
-        style_l = replace(self.vubar_style, bar_style=replace(self.vubar_style.bar_style, flip=self.flip_l,orient=self.orient))
-        style_r = replace(self.vubar_style, bar_style=replace(self.vubar_style.bar_style,flip=self.flip_r, orient=self.orient))
+        style_l = replace(self.style, bar_style=replace(self.style.bar_style, flip=self.flip_l,orient=self.orient))
+        style_r = replace(self.style, bar_style=replace(self.style.bar_style,flip=self.flip_r, orient=self.orient))
         config = replace(self.config, outline=False)
 
-        if self.vubar_style.bar_style.orient == 'horz' or self.orient == 'horz':
+        if self.style.bar_style.orient == 'horz' or self.orient == 'horz':
             cols = ColFramer(self, col_ratios=(1, 1))
             cols += VUBar(cols, channel=Channel.LEFT, config=config, visuals=style_l)
             cols += VUBar(cols, channel=Channel.RIGHT, config=config, visuals=style_r)
@@ -124,7 +124,7 @@ class VU2chFlipInFrame(Frame):
         config: Optional[FrameConfig] = None,
         visuals: Optional[VUBarStyle] = None,
     ):
-        self.vubar_style = super().__init__(parent, config=config, visuals=visuals, patch_config=FrameConfig(outline=False))
+        self.style = super().__init__(parent, config=config, visuals=visuals)
         self.configure()
 
     def configure(self):
@@ -142,7 +142,7 @@ class VU2chHorzFlipFrame(Frame):
         config: Optional[FrameConfig] = None,
         visuals: Optional[VUBarStyle] = None,
     ):
-        self.vubar_style = super().__init__(parent, config=config, visuals=visuals, patch_config=FrameConfig(outline=False))
+        self.style = super().__init__(parent, config=config, visuals=visuals)
         self.configure()
 
     def configure(self):
@@ -160,7 +160,7 @@ class VU2chHorzFlipInFrame(Frame):
         config: Optional[FrameConfig] = None,
         visuals: Optional[VUBarStyle] = None,
     ):
-        self.vubar_style = super().__init__(parent, config=config, visuals=visuals, patch_config=FrameConfig(outline=False))
+        self.style = super().__init__(parent, config=config, visuals=visuals)
         self.configure()
 
     def configure(self):
@@ -179,14 +179,14 @@ class VUHorzFrame(Frame):
         visuals: Optional[VUBarStyle] = None
     ):
         self.channel = channel
-        super().__init__(parent, config=config, visuals=visuals, patch_config=FrameConfig(outline=False))
+        super().__init__(parent, config=config, visuals=visuals)
         self.configure()
 
     def configure(self):
         cols = self.add_cols(ratios=(1, 3))
 
         channel_text = ' L' if self.channel == Channel.LEFT else ' R'
-        self.vubar_style = replace(self.style, bar_style=replace(self.style.bar_style, orient='horz'))
+        self.style = replace(self.style, bar_style=replace(self.style.bar_style, orient='horz'))
         
         # Add channel text label
         cols += TextFrame(
@@ -195,7 +195,7 @@ class VUHorzFrame(Frame):
             config=FrameConfig(align=(HorizontalAlign.CENTRE, VerticalAlign.MIDDLE)),
             visuals=TextStyle(colour='light')
         )
-        cols += VUBar(cols, channel=self.channel, visuals=self.vubar_style)
+        cols += VUBar(cols, channel=self.channel, visuals=self.style)
 
 class VU2chHorzFrame(Frame):
     STYLE_TYPE = SpectrumStyle
@@ -208,7 +208,7 @@ class VU2chHorzFrame(Frame):
         visuals: Optional[VUBarStyle] = None
     ):
 
-        self.vubar_style = super().__init__(parent, config=config, visuals=visuals, patch_config=FrameConfig(outline=False))
+        self.style = super().__init__(parent, config=config, visuals=visuals, patch_config=FrameConfig(outline=False))
         self.configure()
 
     def configure(self):

@@ -39,14 +39,16 @@ class AmbientGlowPresets:
 class EdgeLightPresets:
     DEFAULT = EdgeLightStyle(
             enabled=True,
-            intensity=0.8,
-            width=0.3,
+            intensity=0.6,
+            width=0.5,
             softness=1.8,
             audio_reactivity=0
     )
 
 class ShadowPresets:
     BACK_GLOW = ShadowStyle(colour="background", opacity=0.3, softness=0.5, offset=(0.0, 0.0))
+
+    IMAGE_GLOW = ShadowStyle(colour='foreground', softness=0.2, opacity=0.8, offset=(0.0, 0.0))
 
 #-----------------------------------
 class BackgroundPresets:
@@ -75,6 +77,7 @@ class BackgroundPresets:
 
     )
     VU_GLOW = VU_BACKLIGHT
+    
 
     # 2. Cinematic Warm Vignette with Film Grain Noise
     CINEMATIC_VIGNETTE = BackgroundStyle(
@@ -127,14 +130,19 @@ class BackgroundPresets:
     )
 
     VUBACKGROUND = BackgroundStyle(
-        colour='dark', colour_opacity=0.4, ambient_glow=AmbientGlowPresets.VUGLOW)
+        colour='background', colour_opacity=0.1, 
+        ambient_glow=AmbientGlowPresets.VUGLOW,
+        texture_style=ImageStyle(opacity=0.5), 
+        texture_path='particles.jpg')
 
     ARCHBACKGROUND = BackgroundStyle(
-            colour='background', 
-            colour_opacity=0.1, 
-            cloud = CloudStyle(opacity=0.5),
-            edge_light=EdgeLightPresets.DEFAULT,
-            ambient_glow=AmbientGlowPresets.BIGGLOW
+        texture_path='particles.jpg',
+        texture_style=ImageStyle(opacity=0.3),
+        # colour='background', 
+        # colour_opacity=0.9, 
+        cloud = CloudStyle(opacity=0.6),
+        edge_light=EdgeLightPresets.DEFAULT,
+        ambient_glow=AmbientGlowPresets.BIGGLOW
     )
 
     BALTROBACKGROUND = BackgroundStyle(

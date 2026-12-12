@@ -13,8 +13,8 @@ class OscillogrammePresets:
     """Standardized material presets for Oscilogramme and OscilogrammeBar."""
 
     SMOOTH_TRACE = OscillogrammeStyle(
-        barsize_pc=0.5,
-        barw_min=2,
+        barsize_pc=0.8,
+        barw_min=4,
         barw_max=20,
         circle = False,
         amp_scale = 0.6,
@@ -22,9 +22,9 @@ class OscillogrammePresets:
         colour = 'alert',
         bar_style=BarStyle(
             orient='vert',
-            led_h=5,
-            led_gap=2,
-            radius=1,
+            led_h=1,
+            led_gap=0,
+            radius=0,
             tip=False,
             effects=BarEffects(
                 threshold=0.7,
@@ -72,7 +72,7 @@ class OscillogrammePresets:
 
     SEGMENTED_LEDS = OscillogrammeStyle(
         barsize_pc = 0.8,
-        barw_min = 2,
+        barw_min = 7,
         barw_max = 50,
         circle = False,
         amp_scale = 0.6,

@@ -164,7 +164,49 @@ class AudioSnapshot:
 
         return spectrumBands
 
+    # def pack_fft(
+    #         self,
+    #         intervalUpperF: List[float],
+    #         channel: Union[Channel, str] = Channel.MONO
+    #     ) -> List[float]:
+    #         """
+    #         Original packFFT algorithm from AudioProcessor matching calibrated DSP scaling.
+    #         """
+    #         raw_bins = self.get_bins(channel)
+    #         if len(raw_bins) <= 1:
+    #             return [0.0] * len(intervalUpperF)
 
+    #         startbin = 1  # Do not use bin 0 (DC offset)
+    #         spectrumBands = []
+    #         num_raw_bins = len(raw_bins)
+    #         bandwidth = self.bin_bandwidth
+
+    #         floor_val = float(self.floor_db)
+    #         dyn_scale = float(self.dyn_scale)
+
+    #         for band in intervalUpperF:
+    #             bincount = startbin
+
+    #             while bincount * bandwidth <= band and bincount < num_raw_bins:
+    #                 bincount += 1
+
+    #             band_slice = raw_bins[startbin:bincount]
+    #             if len(band_slice) > 0:
+    #                 mean_val = float(np.mean(band_slice))
+    #             else:
+    #                 mean_val = float(raw_bins[min(startbin, num_raw_bins - 1)])
+
+    #             # Original calibrated decibel calculation
+    #             level = 20.0 * np.log10(mean_val + 1e-7)
+
+    #             # Original normalisation formula: pc = (floor + level) / scale
+    #             pc = (floor_val + level) / dyn_scale
+    #             spectrumBands.append(max(0.0, min(1.0, pc)))
+
+    #             # Original bin pointer advancement: startbin = bincount
+    #             startbin = bincount
+
+    #         return spectrumBands
 @dataclass(frozen=True)
 class MediaSnapshot:
     """Immutable track and transport metadata payload pumped once per render tick."""

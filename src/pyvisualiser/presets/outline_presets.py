@@ -16,10 +16,10 @@ class OutlinePresets:
     SUBTLE_GLOW = OutlineStyle(
         width=1,
         radius=10,
-        colour='foreground',
-        opacity=0.8,
-        glow_intensity=0.2,
-        softness=0.5
+        colour='mid',
+        opacity=0.3,
+        glow_intensity=0.5,
+        softness=0.9
     )
 
     # 2. Heavy Chassis Bezel (Clean industrial metallic look)
@@ -54,10 +54,10 @@ class OutlinePresets:
 
     VUOUTLINE = OutlineStyle(
         colour='mid', 
-        width=4, opacity=1.0, 
+        width=1, opacity=0.3, 
         radius=25, 
-        glow_intensity=0.1, 
-        softness=0.5)
+        glow_intensity=0.4, 
+        softness=1.5)
 
     # Aliases
     SUBTLE = SUBTLE_GLOW

@@ -202,7 +202,7 @@ class BarEffects:
 @dataclass(frozen=True)
 class BarStyle:
     led_h: int = 10
-    led_gap: int = 4
+    led_gap: int = 10
     peak_h: int = 1
     right_offset: int = 0
     flip: bool = False
@@ -228,7 +228,7 @@ class BarStyle:
 
 @dataclass(frozen=True)
 class SpectrumStyle:
-    barsize_pc: float = Float(default=0.8)
+    barsize_pc: float = Float(default=0.8, min=0.0, max=10.0)
     barw_min: int = 2
     barw_max: int = 50
     flip: bool = False

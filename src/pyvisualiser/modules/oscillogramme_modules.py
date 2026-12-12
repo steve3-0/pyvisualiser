@@ -42,7 +42,7 @@ class StereoOscillogrammeFrame(Frame):
         visuals: Optional[OscillogrammeStyle] = None,
         *,
         patch_config:Optional[FrameConfig] = None,
-        patch_visuals: Optional[PlayProgressStyle] = None,
+        patch_visuals: Optional[OscillogrammeStyle] = None,
     ) -> None:
 
         super().__init__(parent=parent, config=config, visuals=visuals, patch_config=patch_config, patch_visuals=patch_visuals )
