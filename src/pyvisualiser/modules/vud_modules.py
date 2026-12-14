@@ -94,7 +94,7 @@ class VU2chFlipFrame(Frame):
 
         self.flip_l, self.flip_r = flip, not flip
         self.orient = orient
-        self.style = super().__init__(parent, config=config, visuals=visuals)
+        super().__init__(parent, config=config, visuals=visuals)
         self.configure()
 
     def configure(self):

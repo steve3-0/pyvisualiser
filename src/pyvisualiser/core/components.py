@@ -72,14 +72,6 @@ class Bar(Geometry):
     def __init__(self, parent, config:Optional[FrameConfig] = None, 
                  box_size=(100, 100), bar_style=None):
 
-        # resolved_config, self.vubar_style = self.resolve_frame_envelope(
-        #     parent=parent,
-        #     config=config,
-        #     visuals=bar_style
-        # )
-
-        # super().__init__(parent=parent, config=config)
-
         bounds = parent.canvas_coords() if hasattr(parent, "canvas_coords") else parent.bounds
         Geometry.__init__(self, bounds=bounds, screen_wh=parent.screen_wh)
         self.parent = parent
@@ -153,11 +145,26 @@ class Bar(Geometry):
         c_bot = _apply_scale(colour, 1.0)
         return c_top, c_bot
 
-    def draw_peak(self, peak_h, flip, peak_coords, colour_index=None):
-            if peak_h > 0.0:
-                idx = colour_index if colour_index is not None else peak_h
-                colour = self.colours.get(colour_index=idx, flip=flip)
-                self.parent.platform.renderer.draw_rect(colour, peak_coords, softness=self.bar_style.edge_softness)
+    def draw_peak(self, peak_val: float, flip: bool, peak_coords: tuple, colour_index: Optional[int] = None):
+        """
+        Renders a peak indicator line. 
+        `peak_val` is expected to be normalized [0.0, 1.0].
+        """
+        if peak_val > 0.0:
+            if colour_index is not None:
+                colour = self.colours.get(colour_index=colour_index, flip=flip)
+            else:
+                # Map normalized peak [0.0, 1.0] to the palette's num_colours index range
+                palette_idx = int(peak_val * self.colours.num_colours)
+                colour = self.colours.get(colour_index=palette_idx, flip=flip)
+                
+            self.parent.platform.renderer.draw_rect(colour, peak_coords, softness=self.bar_style.edge_softness)
+
+    # def draw_peak(self, peak_h, flip, peak_coords, colour_index=None):
+    #         if peak_h > 0.0:
+    #             idx = colour_index if colour_index is not None else peak_h
+    #             colour = self.colours.get(colour_index=idx, flip=flip)
+    #             self.parent.platform.renderer.draw_rect(colour, peak_coords, softness=self.bar_style.edge_softness)
 
     def _get_smoothed_bloom(self, key, target):
         current = self.bloom_states.get(key, 0.0)
@@ -236,8 +243,7 @@ class Bar(Geometry):
             )
 
             pcoords = self.float_abs_rect(offset=(offset, peak * self.abs_h), wh=[w, self.bar_style.peak_h])
-            # self.draw_peak(peak * self.h, False, pcoords)
-            self.draw_peak(peak * self.h, False, pcoords, colour_index=colour_index)  # or peak_w in drawH
+            self.draw_peak(peak, False, pcoords, colour_index=colour_index)
 
         else:
             coords = self.float_abs_rect(offset=(offset, 0), wh=[w, self.abs_h])
@@ -329,9 +335,8 @@ class Bar(Geometry):
                     c_peak_ref = fade_c(self.colours.get(self.colours.num_colours * peak, False))
                     self.parent.platform.renderer.draw_rect(c_peak_ref, pcoords_ref, softness=self.bar_style.edge_softness)
 
-            pcoords = self.float_abs_rect(offset=(offset, self.abs_h * (1 - peak)), wh=[w, self.bar_style.peak_h])
-            # self.draw_peak(peak * self.h, False, pcoords)
-            self.draw_peak(peak * self.h, False, pcoords, colour_index=colour_index)  # or peak_w in drawH
+            pcoords = self.float_abs_rect(offset=(offset, self.abs_h * (1.0 - peak)), wh=[w, self.bar_style.peak_h])
+            self.draw_peak(peak, False, pcoords, colour_index=colour_index)
 
     def drawH(self, offset, ypc, w, peak=0, colour_index=None):
         """ Draw a horizontal bar """
@@ -385,9 +390,9 @@ class Bar(Geometry):
                                              gradient_image=self.gradient_surface,
                                              texture_holder=self)
 
-            peak_w = width * peak
-            pcoords = self.float_abs_rect(offset=(width * (1 - peak), offset), wh=[self.bar_style.peak_h, w])
-            self.draw_peak(peak_w, False, pcoords)
+            # Flipped horizontal peak position: offset from right side
+            pcoords = self.float_abs_rect(offset=(width * (1.0 - peak), offset), wh=[self.bar_style.peak_h, w])
+            self.draw_peak(peak, False, pcoords, colour_index=colour_index)
 
         else:
             coords = self.float_abs_rect(offset=(0, offset), wh=[width, w])
@@ -438,9 +443,119 @@ class Bar(Geometry):
                                              gradient_image=self.gradient_surface,
                                              texture_holder=self)
 
-            peak_w = peak * width
-            pcoords = self.float_abs_rect(offset=(peak_w, offset), wh=[self.bar_style.peak_h, w])
-            self.draw_peak(peak_w, False, pcoords)
+            # Standard horizontal peak position: offset from left side
+            pcoords = self.float_abs_rect(offset=(width * peak, offset), wh=[self.bar_style.peak_h, w])
+            self.draw_peak(peak, False, pcoords, colour_index=colour_index)
+
+    # def drawH(self, offset, ypc, w, peak=0, colour_index=None):
+    #     """ Draw a horizontal bar """
+    #     width = self.abs_w
+    #     if self.bar_style.flip:
+    #         coords = self.float_abs_rect(offset=(0, offset), wh=[width, w])
+            
+    #         c_left = self.colours.get(self.colours.num_colours, False)
+    #         c_right = self.colours.get(0, False)
+            
+    #         if colour_index is not None:
+    #             c_left = c_right = self.colours.get(colour_index)
+
+    #         bloom_start = self.effects.threshold - 0.05
+    #         alpha_ratio = 0.0
+    #         if ypc > bloom_start:
+    #             excess = (ypc - bloom_start) / max(0.001, 1.0 - bloom_start)
+    #             alpha_ratio = max(0.0, min(1.0, excess)) ** self.effects.power
+
+    #         smoothed_ratio = self._get_smoothed_bloom(offset, alpha_ratio)
+
+    #         if smoothed_ratio > 0.01:
+    #             current_alpha = self.effects.alpha * smoothed_ratio
+    #             y_val = max(ypc, self.effects.threshold)
+    #             bloom_w = (y_val - self.effects.threshold) * self.abs_w
+    #             bloom_x = coords[0] + (1.0 - y_val) * self.abs_w
+                
+    #             c_tip = list(self.colours.get(ypc * self.colours.num_colours)[:3]) + [current_alpha]
+    #             c_thresh = list(self.colours.get(self.effects.threshold * self.colours.num_colours)[:3]) + [current_alpha]
+
+    #             inner_scale = 1.0 + (self.effects.scale - 1.0) * 0.2
+    #             b_h_inner = coords[3] * (inner_scale - 1.0)
+    #             b_rect_inner = (bloom_x - b_h_inner / 2, coords[1] - b_h_inner / 2, bloom_w + b_h_inner, coords[3] + b_h_inner)
+    #             self.parent.platform.renderer.draw_rect(c_tip, b_rect_inner, softness=self.effects.blur, gradient=(c_tip, c_thresh), axis=2.0, level=10.0, additive=True)
+
+    #             outer_scale = 1.0 + (self.effects.scale - 1.0) * (0.5 + 0.5 * smoothed_ratio)
+    #             b_h_outer = coords[3] * (outer_scale - 1.0)
+    #             b_rect_outer = (bloom_x - b_h_outer / 2, coords[1] - b_h_outer / 2, bloom_w + b_h_outer, coords[3] + b_h_outer)
+                
+    #             c_outer_tip = c_tip[:3] + [current_alpha * 0.6]
+    #             c_outer_thresh = c_thresh[:3] + [current_alpha * 0.6]
+    #             self.parent.platform.renderer.draw_rect(c_outer_tip, b_rect_outer, softness=self.effects.blur * 2.5, gradient=(c_outer_tip, c_outer_thresh), axis=2.0, level=10.0, additive=True)
+
+    #         self.parent.platform.renderer.draw_rect(c_left, coords, 
+    #                                          border_radius=self.bar_style.corner_radius, 
+    #                                          softness=self.bar_style.edge_softness,
+    #                                          segments=(self.bar_style.segment_size, self.bar_style.segment_gap),
+    #                                          gradient=(c_left, c_right),
+    #                                          axis=-2.0,
+    #                                          level=ypc,
+    #                                          gradient_image=self.gradient_surface,
+    #                                          texture_holder=self)
+
+    #         peak_w = width * peak
+    #         pcoords = self.float_abs_rect(offset=(width * (1 - peak), offset), wh=[self.bar_style.peak_h, w])
+    #         self.draw_peak(peak, False, pcoords, colour_index=colour_index)
+    #         self.draw_peak(peak_w, False, pcoords)
+
+    #     else:
+    #         coords = self.float_abs_rect(offset=(0, offset), wh=[width, w])
+            
+    #         c_left = self.colours.get(0, False)
+    #         c_right = self.colours.get(self.colours.num_colours, False)
+            
+    #         if colour_index is not None:
+    #             c_left = c_right = self.colours.get(colour_index)
+
+    #         bloom_start = self.effects.threshold - 0.05
+    #         alpha_ratio = 0.0
+    #         if ypc > bloom_start:
+    #             excess = (ypc - bloom_start) / max(0.001, 1.0 - bloom_start)
+    #             alpha_ratio = max(0.0, min(1.0, excess)) ** self.effects.power
+
+    #         smoothed_ratio = self._get_smoothed_bloom(offset, alpha_ratio)
+
+    #         if smoothed_ratio > 0.01:
+    #             current_alpha = self.effects.alpha * smoothed_ratio
+    #             y_val = max(ypc, self.effects.threshold)
+    #             bloom_w = (y_val - self.effects.threshold) * self.abs_w
+    #             bloom_x = coords[0] + self.effects.threshold * self.abs_w
+                
+    #             c_tip = list(self.colours.get(ypc * self.colours.num_colours)[:3]) + [current_alpha]
+    #             c_thresh = list(self.colours.get(self.effects.threshold * self.colours.num_colours)[:3]) + [current_alpha]
+
+    #             inner_scale = 1.0 + (self.effects.scale - 1.0) * 0.2
+    #             b_h_inner = coords[3] * (inner_scale - 1.0)
+    #             b_rect_inner = (bloom_x - b_h_inner / 2, coords[1] - b_h_inner / 2, bloom_w + b_h_inner, coords[3] + b_h_inner)
+    #             self.parent.platform.renderer.draw_rect(c_thresh, b_rect_inner, softness=self.effects.blur, gradient=(c_thresh, c_tip), axis=2.0, level=10.0, additive=True)
+
+    #             outer_scale = 1.0 + (self.effects.scale - 1.0) * (0.5 + 0.5 * smoothed_ratio)
+    #             b_h_outer = coords[3] * (outer_scale - 1.0)
+    #             b_rect_outer = (bloom_x - b_h_outer / 2, coords[1] - b_h_outer / 2, bloom_w + b_h_outer, coords[3] + b_h_outer)
+                
+    #             c_outer_tip = c_tip[:3] + [current_alpha * 0.6]
+    #             c_outer_thresh = c_thresh[:3] + [current_alpha * 0.6]
+    #             self.parent.platform.renderer.draw_rect(c_outer_thresh, b_rect_outer, softness=self.effects.blur * 2.5, gradient=(c_outer_tip, c_outer_thresh), axis=2.0, level=10.0, additive=True)
+
+    #         self.parent.platform.renderer.draw_rect(c_left, coords, 
+    #                                          border_radius=self.bar_style.corner_radius, 
+    #                                          softness=self.bar_style.edge_softness,
+    #                                          segments=(self.bar_style.segment_size, self.bar_style.segment_gap),
+    #                                          gradient=(c_left, c_right),
+    #                                          axis=2.0,
+    #                                          level=ypc,
+    #                                          gradient_image=self.gradient_surface,
+    #                                          texture_holder=self)
+
+    #         peak_w = peak * width
+    #         pcoords = self.float_abs_rect(offset=(peak_w, offset), wh=[self.bar_style.peak_h, w])
+    #         self.draw_peak(peak_w, False, pcoords)
 
     def __del__(self):
         if hasattr(self, '_gl_texture') and self._gl_texture is not None:
@@ -463,7 +578,8 @@ class Image:
         target_wh=None,
         reflection=None,
         default_image='blank_art.png',
-        blur: float = 0.0,                  # <--- NEW: blur parameter
+        blur: float = 0.0,
+        border_radius: int = 0.  # Used to shape an image when a radius Outline is used
     ):
         self.image_cache = Cache(Image.DEFAULT_CACHE)
         self.path        = path
@@ -474,7 +590,8 @@ class Image:
         self._gl_texture = None
         self.reflection  = reflection
         self.default_path= default_image
-        self.blur        = float(blur) if blur is not None else 0.0  # <--- Store blur
+        self.blur        = float(blur) if blur is not None else 0.0
+        self.border_radius = int(border_radius) if border_radius is not None else 0
 
         # Track raw unscaled surface metrics for aspect classification
         self._native_surface_size = (0, 0)
@@ -518,7 +635,7 @@ class Image:
         if target_wh is None: target_wh = self.target_wh
 
         # Cache key includes blur radius to prevent collision with unblurred art
-        cache_key = f"{image_ref}#b{self.blur}" if image_ref else f"_BLANK_ART_SENTINEL#b{self.blur}"
+        cache_key = f"{image_ref}#b{self.blur}#r{self.border_radius}" if image_ref else f"_BLANK_ART_SENTINEL#b{self.blur}#r{self.border_radius}"
 
         cached_image = self.image_cache.find(cache_key)
         if cached_image is not None:
@@ -559,6 +676,22 @@ class Image:
         # 2. Apply Gaussian Blur if configured
         if self.blur > 0.0:
             image = self.apply_blur(image, self.blur)
+
+        # 3. Apply Rounded Corners Mask if configured
+        if self.border_radius > 0:
+            iw, ih = image.get_size()
+            mask = pygame.Surface((iw, ih), pygame.SRCALPHA)
+            effective_radius = min(self.border_radius, iw // 2, ih // 2)
+            pygame.draw.rect(
+                mask,
+                (255, 255, 255, 255),
+                (0, 0, iw, ih),
+                border_radius=effective_radius,
+            )
+            rounded = image.copy()
+            rounded.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
+            image = rounded
+
 
         self.image_cache.add(cache_key, image)
         return image
@@ -1133,10 +1266,7 @@ class Outline:
         self.frame = frame
         self.blur_pass = None 
 
-        if isinstance(outline, dict):
-            self.style = OutlineStyle(**outline)
-            print("WARNING>Outline style using deprecated dict")
-        elif isinstance(outline, OutlineStyle):
+        if isinstance(outline, OutlineStyle):
             self.style = outline
         else:
             self.style = None
@@ -1144,6 +1274,8 @@ class Outline:
     def draw(self, coords=None):
         if self.style is None:
             return [0, 0, 0, 0]
+
+        # print("Outline.draw", self.frame.theme)
 
         if self.style.glow_intensity > 0 and self.style.softness > 0:
             gfx = getattr(self.frame.platform, 'gfx_driver', None)

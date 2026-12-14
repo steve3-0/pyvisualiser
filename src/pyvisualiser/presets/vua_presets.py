@@ -15,7 +15,6 @@ from ..styles.styles import (
 )
 from ..styles.ballistics import MeterBallistics
 
-
 class VUNeedlePresets:
     SHADOW_GLOW_TIP = VUNeedleStyle(
         width=2, 
@@ -28,14 +27,18 @@ class VUNeedlePresets:
         shadow=False)
 
     DEFAULT = VUNeedleStyle(
-        width=4, colour='foreground', length=0.8, radius_pc=1.0
+        width=4, colour='foreground', length=0.8, radius_pc=1.0, glow_intensity=0.0
 
     )
     FUNKY_NEEDLE = VUNeedleStyle(
             colour='foreground', width=2, length=0.8, radius_pc=1.0, 
             glow_intensity=0.5, glow_colour='dark', tip_glow=True, shadow=True
         )
+    STANDARD_HIFI = VUNeedleStyle(colour='foreground', width=3, length=0.85, radius_pc=1.0, glow_intensity=0.0)
 
+    LASER_NEEDLE = VUNeedleStyle(colour='alert', width=4, length=1.0, radius_pc=0.9, glow_intensity=0.2, glow_colour='alert', tip_glow=True)
+
+    FLOATING_NEEDLE = VUNeedleStyle(colour='light', width=5, length=0.95, radius_pc=0.15)
 
 class MeterBallisticsPresets:
     DEFAULT = MeterBallistics (
@@ -268,7 +271,7 @@ class VUAnalogPresets:
     DIAL3 = VUMeterStyle(
         pivot=0,
         endstops=(PI / 4, 7 * PI / 4),
-        needle=VUNeedlePresets.SHADOW_GLOW_TIP,
+        needle=VUNeedlePresets.LASER_NEEDLE,
         scale=VUMeterScale(
             marks={
                 0.0: {'text': '0', 'width': 3, 'colour': 'mid'},

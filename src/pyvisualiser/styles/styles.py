@@ -286,7 +286,7 @@ class VUNeedleStyle:
     glow_intensity: float = 0.0
     glow_colour: str = 'alert'
     tip_glow: bool = False
-    shadow: bool = True
+    shadow: bool = False
 
 
 @dataclass(frozen=True)

@@ -208,7 +208,7 @@ class ArchetypesProfile(VisualiserProfile):
             fullscreen=True,
             fps_limit=60,
             clear_color=(0.015, 0.015, 0.02, 1.0),
-            active_theme_name="hifi",   # Resolves via ThemeRegistry.get("MCINTOSH") in colour_palette.py
+            active_theme_name="HiFi",   # Resolves via ThemeRegistry.get("MCINTOSH") in colour_palette.py
             defaults={
                 "VUBar": VUDigitalPresets.DEFAULT,
                 "VUDialMeter": VUAnalogPresets.DEFAULT,

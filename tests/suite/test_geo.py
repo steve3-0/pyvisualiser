@@ -13,7 +13,8 @@ from pyvisualiser.visualisers.metadata import MetaImages, TextFrame, MetaText, A
 from pyvisualiser.visualisers.spectrum import SpectrumFrame
 from pyvisualiser.visualisers.oscillogramme import OscilogrammeBar
 
-from pyvisualiser.modules import *
+from pyvisualiser.modules.vud_modules import *
+from pyvisualiser.modules.metadata_modules import *
 
 
 class MixedLEDScreen(Frame):

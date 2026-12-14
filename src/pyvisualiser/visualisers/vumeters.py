@@ -93,7 +93,7 @@ Mixin in Class for Analogue VU Meter frames ie swinging needles
 class VUMeter(Frame):
     STYLE_TYPE = VUMeterStyle
     DEFAULT_PRESET = VUAnalogPresets.DEFAULT
-    INTRINSIC_ASPECT_RATIO = 1/1
+    INTRINSIC_ASPECT_RATIO = 4/3
 
     def __init__(
         self,
@@ -104,7 +104,7 @@ class VUMeter(Frame):
         aspect = None,
         *,
         patch_config:Optional[FrameConfig] = None,
-        patch_visuals: Optional[OscillogrammeStyle] = None,
+        patch_visuals: Optional[Any] = None,
     ) -> None:
 
         super().__init__(parent=parent, config=config, visuals=visuals, patch_config=patch_config, 
@@ -409,12 +409,17 @@ class VUDialMeter(VUMeter):
         visuals: Optional[VUMeterStyle] = None,
         *,
         patch_config:Optional[FrameConfig] = None,
-        patch_visuals: Optional[VUMeterStyle] = None,
+        patch_visuals: Optional[Any] = None,
     ) -> None:
 
         aspect = self._calculate_natural_aspect(visuals)
-        super().__init__(parent=parent, channel=channel, config=config, visuals=visuals, patch_config=patch_config, 
-                         patch_visuals=FrameConfig(lock_aspect=aspect) if aspect else None )
+        base_patch_cfg = patch_config if patch_config is not None else FrameConfig()
+        if aspect:
+            base_patch_cfg = replace(base_patch_cfg, lock_aspect=aspect)
+
+        super().__init__(parent=parent, channel=channel, config=config, visuals=visuals, 
+                         patch_config=base_patch_cfg,
+                         patch_visuals=patch_visuals )
 
         self.configure()
 
@@ -438,12 +443,17 @@ class VUImageMeter(VUMeter):
         visuals: Optional[VUMeterStyle] = None,
         *,
         patch_config:Optional[FrameConfig] = None,
-        patch_visuals: Optional[OscillogrammeStyle] = None,
+        patch_visuals: Optional[Any] = None,
     ) -> None:
 
         aspect = self._calculate_image_aspect(visuals)
-        super().__init__(parent=parent, channel=channel, config=config, visuals=visuals, patch_config=patch_config, 
-                         patch_visuals=FrameConfig(lock_aspect=aspect) if aspect else None )
+        base_patch_cfg = patch_config if patch_config is not None else FrameConfig()
+        if aspect:
+            base_patch_cfg = replace(base_patch_cfg, lock_aspect=aspect)
+
+        super().__init__(parent=parent, channel=channel, config=config, visuals=visuals, 
+                         patch_config=base_patch_cfg,
+                         patch_visuals=patch_visuals )
 
         self.configure()
 
@@ -472,26 +482,24 @@ class VUBar(Frame):
         channel: Optional[str] = Channel.MONO,
         config: Optional[FrameConfig] = None,
         visuals: Optional[VUBarStyle] = None,
-    ) -> None:
+        *,
+        patch_config:Optional[FrameConfig] = None,
+        patch_visuals: Optional[OscillogrammeStyle] = None
+        ) -> None:
         
-        self.vubar_style = super().__init__(parent=parent, config=config,visuals=visuals)
+        super().__init__(parent=parent, config=config,visuals=visuals, patch_config=patch_config, patch_visuals=patch_visuals)
         self.channel = channel
         self.configure()
 
     def configure(self):
-        # Clamp barsize not to exceed the frame width
-        #
-        # if self.vubar_style.barsize_pc > 1.0:
-        #     barsize_pc = min(self.vubar_style.barsize_pc, 1.0) 
-        #     logging.error(f"{type(self).__name__} > barsize_pc > 1.0 : {self.vubar_style.barsize_pc}")
-        # else 
-        barsize_pc = min(self.vubar_style.barsize_pc, 1.0) 
 
-        box = (self.abs_w * barsize_pc, self.abs_h) if self.vubar_style.bar_style.orient == 'vert' else (self.abs_w, self.abs_h * barsize_pc)
-        self.barw   = self.abs_w * barsize_pc if self.vubar_style.bar_style.orient == 'vert' else self.abs_h * barsize_pc 
+        barsize_pc = min(self.style.barsize_pc, 1.0) 
+
+        box = (self.abs_w * barsize_pc, self.abs_h) if self.style.bar_style.orient == 'vert' else (self.abs_w, self.abs_h * barsize_pc)
+        self.barw   = self.abs_w * barsize_pc if self.style.bar_style.orient == 'vert' else self.abs_h * barsize_pc 
    
-        self.bar = Bar(self, config=FrameConfig(align=('centre', 'middle')), box_size=box, bar_style=self.vubar_style.bar_style)
-        self.VU = VU(self.platform, self.channel, ballistics=self.vubar_style.ballistics)
+        self.bar = Bar(self, config=FrameConfig(align=('centre', 'middle')), box_size=box, bar_style=self.style.bar_style)
+        self.VU = VU(self.platform, self.channel, ballistics=self.style.ballistics)
 
     def update_screen(self, audio=None, media=None):
         height, peaks = self.VU.read(audio_snapshot=audio)

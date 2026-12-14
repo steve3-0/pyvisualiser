@@ -1,0 +1,194 @@
+# Master Architectural Roadmap: `pyvisualiser` (v2.2+)
+
+---
+
+## 1. High-Level Phase Overview
+
+```
+[Phase 1 to 6: Foundations, Presets, Profiles & Snapshots] ─────────────► COMPLETED
+                                      │
+                                      ▼
+[PHASE 7: ARCHITECTURE HARDENING & PRE-PORT CLOSING GATE]       <═══════ CURRENT GATE
+  ├── 7.1 Compound Frame Migration to `/modules` Library        ────────► COMPLETED
+  ├── 7.2 Core Aspect & Geometry Hardening (`lock_aspect`)      ────────► COMPLETED
+  ├── 7.3 Rule-Driven State Machine for `resolve_frame_envelope()`──────► COMPLETED
+  ├── 7.4 Pre-Port Codebase Punch List (6 Critical Bug Fixes)   <═══════ ACTIVE SPRINT
+  └── 7.5 Strict Typed Constructor Audit (Zero `**kwargs`)      ────────► COMPLETED
+                                      │
+                                      ▼
+[PHASE 8: EMBEDDED HARDWARE PORT (RASPBERRY PI 5 / VIDEOCORE VII)] <═══════ INSERTED PHASE
+  ├── 8.1 VideoCore VII DRM/KMS Driver & Context Fallback (GLES 3.1 / GL 3.3 Core)
+  ├── 8.2 ALSA Hardware Capture & Real-Time Ring Buffer Underflow Resiliency
+  ├── 8.3 Native 1280x400 Ultrawide Panel KMS Scanout & DisplayMetrics Calibration
+  ├── 8.4 GPIO / Rotary Encoder / Physical Control Plane Binding (`HWInterface`)
+  └── 8.5 Embedded Performance & Thermal Benchmarking (60 FPS Lock on BCM2712)
+                                      │
+                                      ▼
+[PHASE 9: GLSL SHADER PIPELINE & BACKGROUND RATIONALISATION]
+  ├── 9.1 Uniform Bridge & Multi-Pass Shader Decoupling (`backgrounds.py`)
+  ├── 9.2 Extract Monolithic Fragment Shaders to `assets/shaders/*.frag`
+  ├── 9.3 Parameterize `PlayProgress` Shaders (`width`, `radius`, `margin`)
+  └── 9.4 Embedded Dual Kawase Bloom FBO Pyramid (Tuned for VideoCore VII Fill-rate)
+                                      │
+                                      ▼
+[PHASE 10: PRODUCTION QA SUITE, SYSTEM INTEGRATION & THREE-TIER DOCUMENTATION]
+  ├── 10.1 Master Unified Test Runner (`run_tests.py` / Headless Pytest Harness)
+  ├── 10.2 Headless Integration Test (Mock Stream + Snapshot Pump + FBO Readback)
+  ├── 10.3 Three-Tier `docs/API_REFERENCE.md` (Tutorial -> Advanced -> Reference)
+  └── 10.4 Baseline Freeze, Production Tagging & Hardware Validation Sign-Off
+                                      │
+                                      ▼
+[PHASE 11: REAL-TIME INTERACTIVE DESIGN TOOL (HUD & SERIALIZER)]
+  ├── 11.1 Zero-Leak Persistent Texture HUD Overlay Pass
+  ├── 11.2 Live Dynamic Parameter Propagation Engine
+  └── 11.3 Single-Key Python Preset Code Serializer ('S' Key)
+```
+
+---
+
+## 2. Phase 7 Closing Gate: Pre-Port Codebase Prerequisites
+
+Before touching embedded Raspberry Pi hardware, the following 6 software-level defects and styling bugs must be sealed on the development platform:
+
+### Task 7.4.1: Outline Pipeline Resolution (`outline=True`)
+* **Problem:** Passing `config=FrameConfig(outline=True)` fails to materialize into the active Profile's `OutlineStyle`. In `resolve_frame_envelope()`, `merge_dataclass()` merges the boolean literal `True` over the resolved dataclass, causing the outline renderer to receive a boolean instead of an `OutlineStyle` object.
+* **Fix:** Convert boolean `True` into the concrete `OutlineStyle` object from `active_profile.get_default_visuals("Outline")` immediately before the config merge, ensuring only dataclass instances or `None` reach `Frame.config.outline`.
+
+### Task 7.4.2: Media Asset Alignment & Centering (`ArtFrame` / `Image`)
+* **Problem:** Aspect-locked elements (`lock_aspect=1.0` or image aspect ratios) inside multi-column/multi-row layouts (`ColFramer`, `RowFramer`) hug the left or top edges instead of dead-centering within their assigned layout slot.
+* **Fix:** Enforce explicit centering (`align=('centre', 'middle')`) within the intermediate aspect-framing container, ensuring square album covers and circular progress scrubbers float centered between flanking visualizers.
+
+### Task 7.4.3: Bar Peak Colors Repair
+* **Problem:** Spectrum bars and digital VU level meters (`Bar.draw()`, `Bar.draw_peak()`) drop peak hold tick lines or display them in black/invisible colors due to an unmapped color token lookup when using non-standard themes (`tea`, `meter2`).
+* **Fix:** Ensure peak indicators resolve dynamically through `self.colours.get()` using `self.style.peak_color` tokens.
+
+### Task 7.4.4: Complete Profile Isolation for Leaf Component Defaults
+* **Problem:** Leaf components risk crashing or mis-resolving styles if an external profile omits their specific class key.
+* **Fix:** Ensure every leaf component (`Bar`, `Line`, `Box`, `Text`, `VUMeter`, `VUBar`, `SpectrumFrame`, `Oscillogramme`) defines a self-contained `DEFAULT_PRESET` and `STYLE_TYPE` that operates cleanly under `NOPROFILE` without requiring an active `ProfileManager` context.
+
+### Task 7.4.5: VU Meter Outline & Background Inheritance Audit
+* **Problem:** Analogue VU meters (`VUMeter`, `VUDialMeter`) do not consistently inherit profile-level outlines and card backgrounds, or they render double outlines when placed inside compound modules.
+* **Fix:** Enforce the rule: Module containers (`VUDialMeterFrame4`) own the outer card bezel and background; inner visualizers (`VUDialMeter`) strictly inherit `parent.theme` and receive `outline=False` unless explicitly overridden.
+
+### Task 7.4.6: PlayProgress Module Responsive Variations (Square & Narrow)
+* **Problem:** `PlayProgressFrame` format auto-selection (`_auto_select_format`) miscalculates aspect ratios when nested inside multi-row framers (`RowFramer`), collapsing vertical height and hiding progress elements.
+* **Fix:** Stabilize aspect ratio thresholds in `_auto_select_format`, enforce a minimum height ceiling, and ensure timecode text fonts scale down proportionately on compact cards.
+
+---
+
+## 3. Phase 8: Embedded Hardware Port (Raspberry Pi 5 / Broadcom VideoCore VII)
+
+**Target Hardware:** Raspberry Pi 5 (Broadcom BCM2712 Quad-core Cortex-A76 @ 2.4 GHz, Broadcom VideoCore VII GPU), running Raspberry Pi OS (Bookworm 64-bit), driving an ultrawide 1280x400 panel over HDMI/DSI.
+
+### Task 8.1: VideoCore VII Display Driver & ModernGL Context Pipeline
+* **KMS/DRM Direct Scanout:** Verify SDL2 driver initialization (`os.environ["SDL_VIDEODRIVER"] = "kmsdrm"`). Validate automatic DRM card detection (`/dev/dri/card1` vs `/dev/dri/card0`) in console mode.
+* **Wayland Compositor Support:** Verify flawless execution under the default Raspberry Pi OS Wayland compositor (`wayfire` / `labwc`).
+* **OpenGL ES 3.1 Fallback:** The VideoCore VII driver natively supports OpenGL ES 3.1 and OpenGL 3.1 Core. Ensure `GraphicsDriverGL` handles `moderngl.create_context(require=310)` gracefully if desktop GL 3.3 Core is unavailable.
+* **Double Buffering & VSync Regulation:** Ensure `pygame.display.flip()` and `clock.tick(60)` lock tightly to hardware refresh without tearing or frame jitter on 60 Hz panels.
+
+### Task 8.2: Real-Time Audio Capture & Ring Buffer Hardening
+* **ALSA Low-Latency Hardware Capture:** Bind `AudioProcessor` to the physical hardware input card (e.g., I2S ADC or USB Audio Class 2.0 loopback device).
+* **SPSC Ring Buffer Underflow Resiliency:** Validate that `AudioRingBuffer` executes lock-free under heavy core contention without stalling the audio capture thread.
+* **Zero-Copy Slice Validation:** Confirm contiguous memory reads from `AudioRingBuffer._buffer` across the mirrored wrap boundary under 44.1 kHz, 96 kHz, and 192 kHz streams.
+
+### Task 8.3: DisplayMetrics & Physical Panel Calibration
+* **Native Pixel Mapping:** Calibrate `DisplayMetrics` for physical 1280x400 panels. Ensure DPI scaling is explicitly set to 1.0 (no desktop coordinate scaling) and panel rotation flags (`PYVISUALISER_ROTATION=0/90/180/270`) correctly adjust NDC vertex outputs.
+* **Pixel Aspect Calibration:** Prevent circles and dials from deforming into ellipses on displays with non-square pixel pitches.
+
+### Task 8.4: Physical Control Plane & Hardware Interface (`HWInterface`)
+* **Rotary Encoders / Push-Buttons:** Bind physical volume, source selection, and screen cycling events from Linux input devices (`/dev/input/event*` or GPIO callbacks) to `EventHandler`.
+* **Hardware Volume Telemetry:** Link hardware ALSA mixer feedback directly into `MediaSnapshot.volume_db`.
+
+### Task 8.5: Performance, Memory Leak & Thermal Profiling
+* **Thermal Stress Test:** Profile continuous 60 FPS execution on the BCM2712 over a 4-hour soak test. Verify throttling flags via `vcgencmd get_throttled`.
+* **Zero-Leak Texture Audit:** Validate that texture holders (`FontCacheManager`, `Image._surface_cache`, `GeometryPass._gl_texture`) maintain zero allocation growth during rapid screen cycling (`next_profile`, `next_screen`).
+
+---
+
+## 4. Phase 9: GLSL Shader Pipeline & Background Rationalisation
+
+### Task 9.1: Uniform Bridge Standardisation
+* Replace dictionary unpacks in `GLSLFrame` and `BackgroundRenderPass` with a unified `UniformBridge` that binds resolution, time, audio metrics (`u_vu`, `u_bass`, `u_treble`, `u_beat`), and coordinate mapping uniforms consistently.
+
+### Task 9.2: Shader Asset Extraction
+* Strip the ~400-line monolithic `FRAGMENT_TEMPLATE` out of `src/pyvisualiser/core/backgrounds.py`.
+* Organize discrete `.frag` files in `assets/shaders/`:
+  * `starfield.frag`
+  * `stardrive.frag`
+  * `vapor_cloud.frag`
+  * `ambient_glow.frag`
+  * `edge_lighting.frag`
+  * `linprogress.frag`
+  * `progressdial.frag`
+
+### Task 9.3: Parameterise PlayProgress Shaders
+* Update `linprogress.frag` and `progressdial.frag` to accept:
+  * `u_thickness`: Normalized bar thickness.
+  * `u_corner_radius`: Corner radius factor (0.0 for square profile, 0.5+ for rounded capsule profile).
+  * `u_progress`: Clean percentage `[0.0, 1.0]`.
+
+### Task 9.4: Full-Screen Multi-Pass Bloom (Dual Kawase FBO Pyramid)
+* Replace the multi-iteration separable Gaussian blur pass in `render.py` with an optimized Dual Kawase downsample/upsample FBO pyramid to minimize VideoCore VII memory bandwidth and fragment fill-rate.
+
+### Task 9.5: Hardware Optical Passes
+* Implement optional procedural overlays:
+  * Dial glass reflection sheen.
+  * Card-edge drop shadows.
+  * Phosphor persistence / CRT decay simulation.
+
+---
+
+## 5. Phase 10: Production QA Suite, Full Integration & Documentation
+
+### Task 10.1: Master Unified Test Runner (`run_tests.py`)
+* Consolidate test harnesses (`tests/run.py`, `tests/suite/`) into a single pytest-compatible test runner.
+* CLI support for specific subsystem smoke testing:
+  ```bash
+  python run_tests.py --unit         # Unit tests (geometry, math, snapshots)
+  python run_tests.py --headless     # Off-screen ModernGL rendering tests
+  python run_tests.py --hardware     # Raspberry Pi KMS/DRM & ALSA checks
+  python run_tests.py --archetypes   # Visual test of all 6 hero archetypes
+  ```
+
+### Task 10.2: Headless Full-System Integration Test
+* Implement an automated headless integration test using `moderngl.create_standalone_context()` that feeds a synthetic audio waveform, runs 300 render loops, and validates framebuffers against golden-master SHA-256 hashes without opening a window.
+
+### Task 10.3: Three-Tier Production Documentation
+* **Tier 1 (Getting Started):** Hardware assembly, Raspberry Pi OS configuration, ALSA loopback setup, and Quickstart screen builder.
+* **Tier 2 (Developer Guide):** Building custom modules, creating style presets, composing multi-column layouts, and binding audio telemetry.
+* **Tier 3 (API Reference):** Comprehensive, typed API documentation for `Frame`, `Geometry`, `FrameConfig`, `ColFramer`, `RowFramer`, `AudioSnapshot`, and all style dataclasses.
+
+### Task 10.4: Production Freeze & Baseline Tagging
+* Audit all licenses and asset paths.
+* Codebase baseline freeze and formal GitHub Release tagging (`v2.2.0-stable`).
+
+---
+
+## 6. Phase 11: Real-Time Interactive Design Tool (HUD)
+
+### Task 11.1: Zero-Leak Persistent Texture HUD Overlay
+* Implement a persistent, zero-allocation diagnostic HUD overlay toggled via `K_l`.
+* Real-time keyboard tuning of bloom threshold, softness, energy, warmth, saturation, and vignette.
+
+### Task 11.2: Dynamic Parameter Propagation Engine
+* Live parameter changes on the HUD propagate immediately across all active frames, compositor stages, and shaders without requiring screen reloads.
+
+### Task 11.3: Single-Key Python Preset Code Serializer
+* Pressing the `'S'` key on the HUD inspects active live parameters and prints or writes out a copy-pasteable, formatted Python dataclass definition (e.g., `BackgroundStyle(...)` or `BarStyle(...)`) directly to `stdout` or a preset file.
+
+---
+
+## 7. Master Backlog Register (Consolidated)
+
+```
+ID        Category          Description                                                  Target Phase
+──────────────────────────────────────────────────────────────────────────────────────────────────────────
+B7.4-A    Primitives        Re-base Bar, Line, and Box from Frame to pure Geometry       Post-Port (Phase 9)
+B7.4-B    Primitives        Decouple Image from Frame (pure loading/scaling cache)       Post-Port (Phase 9)
+B7.6-A    Compositor        Sub-frame ambient glow / card surface scissor alignment      Phase 9 (Shaders)
+B7.6-B    Color Engine      Theme awareness in BackgroundBase color token resolution     Phase 9 (Shaders)
+B7.6-C    Artwork           Automatic corner-radius masking for album art images         Phase 7 Closing Gate
+B7.2-A    Analogue Dials    Dynamic font padding / small-cell headroom in VUDialMeter    Phase 7 Closing Gate
+B7.2-B    Geometry          Intrinsic aspect-locked centering for ColFramer slots        Phase 7 Closing Gate
+B7.6-D    Preamp Legacy     Integrate & refactor legacy preamp_frames.py mockups         Phase 10 (QA/Docs)
+```

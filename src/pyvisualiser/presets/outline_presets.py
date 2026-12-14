@@ -14,19 +14,19 @@ class OutlinePresets:
 
     # 1. Subtle Glow Border
     SUBTLE_GLOW = OutlineStyle(
-        width=1,
-        radius=10,
-        colour='mid',
-        opacity=0.3,
-        glow_intensity=0.5,
-        softness=0.9
+        width=2,
+        radius=20,
+        colour="mid",
+        opacity=0.5,
+        glow_intensity=0.8,
+        softness=0.3
     )
 
     # 2. Heavy Chassis Bezel (Clean industrial metallic look)
     VU_BEZEL = OutlineStyle(
         width=1,
         radius=12,
-        colour='mid',
+        colour='dark',
         opacity=1.0,
         glow_intensity=0.4,
         softness=0.8
@@ -36,7 +36,7 @@ class OutlinePresets:
     GLASS_CARD = OutlineStyle(
         width=1,
         radius=16,
-        colour='mid',
+        colour='light',
         opacity=0.5,
         glow_intensity=0.6,
         softness=1.0

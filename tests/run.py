@@ -35,6 +35,7 @@ from suite.test_desktop_profile import (
     AuraCanvasScreen,
     StellarPulseScreen,
 )
+from suite.test_7_4_tasks import *
 from suite.test_presets import *
 from suite.test_modules import *
 from suite.test_hero import (
@@ -348,6 +349,13 @@ FULL_SCREENS = (
     LEDtestScreen,
 ) + MAIN_SCREENS
 
+TASK7_4 = (    VerifyScreen741_OutlinePipeline,
+    VerifyScreen742_AssetCentering,
+    VerifyScreen743_BarPeakColors,
+    VerifyScreen744_ProfileIsolation,
+    VerifyScreen745_VUMeterIsolation,
+    VerifyScreen746_PlayProgressResponsive)
+
 ALLSCREENS = tuple(dict.fromkeys(
     HERO_SCREENS
     + DESKTOP_HERO_SCREENS
@@ -389,6 +397,7 @@ SCREEN_GROUPS = {
     "osc": (OSC_SCREENS, "Oscillogramme & waveform screens"),
     "shader": (SHADER_SCREENS, "GLSL Shader visualizer screens"),
     "quick": (QUICK, "Quick single-screen smoke test"),
+    "task7": (TASK7_4, "Task 7.4 6 task tests"),
     "all": (ALLSCREENS, "All registered test screens across the entire suite"),
 }
 

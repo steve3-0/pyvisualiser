@@ -309,8 +309,8 @@ class Octaviser(Frame, Spectrum):
             ballistics=self.style.ballistics,
         )
         self.num_octaves = len(self.octaves)
-        self.arcs = ArcsOctaves(self, config=self.config, NumOcts=self.num_octaves)
-
+        self.arcs = ArcsOctaves(self, NumOcts=self.num_octaves)
+    # def __init__(self, parent, wh=None, colour=None,  NumOcts=5):
 
     def update_screen(self, audio=None, media=None):
         self.read(self.channel, audio_snapshot=audio)

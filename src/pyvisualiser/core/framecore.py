@@ -784,23 +784,13 @@ class Frame(Geometry):
             bounds = parent.canvas_coords()
             self.platform = parent.platform
 
-            if self.config.theme is not None:
-                self.theme = self.config.theme.lower()
-            else:
-                self.theme = parent.theme.lower()
-
-            resolved_outline = self.config.outline
         else:
             bounds = parent.boundary
             self.platform = parent
 
-            active_profile = ProfileManager.get_active()
-            if self.config.theme is not None:
-                self.theme = self.config.theme.lower()
-            else:
-                self.theme = active_profile.theme.name.lower()
 
-            resolved_outline = self.config.outline
+        resolved_outline = self.config.outline
+        self.theme = self.config.theme.lower() if self.config.theme else "hifi"
 
         # Clean, unified background resolution (handles both parent and children)
         resolved_background = self.resolve_background(
@@ -809,8 +799,11 @@ class Frame(Geometry):
             patch_config=patch_config
         )
 
-        if self.config.theme != self.theme:
-            self.config = replace(self.config, theme=self.theme)
+        # print("Frame.__init__ 1", self.theme)
+        # if self.config.theme != self.theme:
+        #     self.config = replace(self.config, theme=self.theme)
+
+        # print("Frame.__init__ 2", self.theme)
 
         self.frames = []
         self.outline_frame = self.platform.create_outline(self, resolved_outline)
@@ -832,8 +825,6 @@ class Frame(Geometry):
         # 4. Bind theme palette and construct background surface
         self.colours = Colour(self.theme, self.w)
         self.background_frame = self.platform.create_background(self, resolved_background)
-
-        return self.style
 
 
     def __iadd__(self, frame):
@@ -975,6 +966,122 @@ class Frame(Geometry):
     Resolve the effective FrameConfig and visuals for a frame, given its parent, optional config, and optional visuals. This method implements the profile inheritance and blacklist logic.
     """
 
+    # @classmethod
+    # def resolve_frame_envelope(
+    #     cls,
+    #     parent: Optional[Any],
+    #     config: Optional[FrameConfig] = None,
+    #     visuals: Optional[Any] = None,
+    #     *,
+    #     patch_config: Optional[FrameConfig] = None,
+    #     patch_visuals: Optional[Any] = None,
+    #     # default_preset=None,  DEPRECATED
+    # ) -> Tuple[FrameConfig, Any]:
+
+
+    #     """
+    #     Declarative, state-machine-driven envelope resolution.
+    #     Precedence: Caller Overrides > Component Patches > Parent Context > Profile Defaults
+    #     """
+    #     active_profile = ProfileManager.get_active()
+    #     is_no_profile = (config is NOPROFILE) or (config is not None and getattr(config, "no_profile", False))
+    #     # -------------------------------------------------------------
+    #     # 1. THEME PIPELINE
+    #     # -------------------------------------------------------------
+    #     resolved_theme = _first_valid(
+    #         getattr(config, "theme", None),
+    #         getattr(patch_config, "theme", None),
+    #         getattr(parent, "theme", None),
+    #         getattr(getattr(parent, "config", None), "theme", None),
+    #         None if is_no_profile else getattr(active_profile, "active_theme_name", None),
+    #         "std",
+    #     )
+
+
+    #     # # -------------------------------------------------------------
+    #     # # 2. OUTLINE PIPELINE
+    #     # # -------------------------------------------------------------
+    #     # if is_no_profile or (config and config.outline is False) or (patch_config and patch_config.outline is False):
+    #     #     resolved_outline = None
+    #     # else:
+    #     #     resolved_outline = _first_valid(
+    #     #         getattr(config, "outline", None),
+    #     #         getattr(patch_config, "outline", None)
+    #     #     )
+    #     # -------------------------------------------------------------
+    #     # 2. OUTLINE PIPELINE
+    #     # Rule: 
+    #     #   - False / NOPROFILE / Blacklisted -> None
+    #     #   - True -> Find Profile default (if None, that's it)
+    #     #   - Explicit OutlineStyle / object -> Use directly
+    #     #   - None / Omitted -> None (since outlines no longer cascade automatically)
+    #     # -------------------------------------------------------------
+    #     raw_outline = _first_valid(
+    #         getattr(config, "outline", None),
+    #         getattr(patch_config, "outline", None),
+    #     )
+
+    #     if is_no_profile or raw_outline is False:
+    #         resolved_outline = None
+    #     elif raw_outline is True: # or raw_outline is None:
+    #         # If explicitly True OR omitted (None), go fetch the profile default!
+    #         # (If you only want it on True, keep raw_outline is True here and make None return None).
+    #         resolved_outline = active_profile.get_default_visuals("Outline")
+    #     else:
+    #         # Custom OutlineStyle object
+    #         resolved_outline = raw_outline
+
+    #     # print("end pipe", resolved_outline)
+    #     # -------------------------------------------------------------
+    #     # 3. CONFIG MERGE (Non-destructive)
+    #     # -------------------------------------------------------------
+    #     resolved_config = FrameConfig(theme=resolved_theme, outline=resolved_outline)
+    #     if patch_config:
+    #         resolved_config = merge_dataclass(resolved_config, patch_config)
+    #     if config and config is not NOPROFILE:
+    #         resolved_config = merge_dataclass(resolved_config, config)
+
+
+
+
+    #     # -------------------------------------------------------------
+    #     # 4. VISUALS PIPELINE (Hardened Precedence)
+    #     # Precedence: 
+    #     #   1. Explicit caller `visuals` argument
+    #     #   2. Explicit `patch_visuals`
+    #     #   3. Profile Default for this specific class/STYLE_TYPE (if profile active)
+    #     #   4. Class-level `DEFAULT_PRESET`
+    #     #   5. None / Fallback
+    #     # -------------------------------------------------------------
+    #     profile_default = None
+    #     if not is_no_profile:
+    #         # Query profile for this class or its STYLE_TYPE contract
+    #         profile_default = active_profile.get_default_visuals(cls)
+    #         if profile_default is None and hasattr(cls, "STYLE_TYPE") and cls.STYLE_TYPE is not None:
+    #             profile_default = active_profile.get_default_visuals(cls.STYLE_TYPE)
+
+    #     # Strict Precedence Order: Caller > Patch > Profile Default > Class Default
+    #     base_visuals = _first_valid(
+    #         visuals,
+    #         profile_default,
+    #         getattr(cls, "DEFAULT_PRESET", None),
+    #     )
+
+    #     # Diagnostic warning if visuals expected but completely missing
+    #     expects_visuals = (getattr(cls, "STYLE_TYPE", None) is not None) or (getattr(cls, "DEFAULT_PRESET", None) is not None)
+    #     if base_visuals is None and expects_visuals:
+    #         logger.warning(
+    #             f"[**] Frame.resolve > Frame '{cls.__name__}' expects visuals "
+    #             f"(STYLE_TYPE={getattr(cls, 'STYLE_TYPE', None)}, DEFAULT_PRESET={getattr(cls, 'DEFAULT_PRESET', None)}), "
+    #             f"but none could be resolved from caller args, profile, or class fallbacks."
+    #         )
+    #         raise ValueError(f"No visuals or default preset could be resolved for {cls.__name__}")
+
+    #     # Non-destructive merge with patch_visuals if both exist
+    #     resolved_visuals = merge_dataclass(base_visuals, patch_visuals) if (patch_visuals and base_visuals) else (base_visuals if base_visuals is not None else patch_visuals)
+
+    #     return resolved_config, resolved_visuals
+
     @classmethod
     def resolve_frame_envelope(
         cls,
@@ -984,18 +1091,34 @@ class Frame(Geometry):
         *,
         patch_config: Optional[FrameConfig] = None,
         patch_visuals: Optional[Any] = None,
-        # default_preset=None,  DEPRECATED
     ) -> Tuple[FrameConfig, Any]:
-
-
         """
         Declarative, state-machine-driven envelope resolution.
-        Precedence: Caller Overrides > Component Patches > Parent Context > Profile Defaults
+        Precedence: Caller Overrides > Component Patches > Parent Context > Profile Defaults > Class Fallbacks
         """
+        def _first_valid(*candidates):
+            """Returns the first non-None, non-False candidate value."""
+            for c in candidates:
+                if c is not None and c is not False:
+                    return c
+            return None
+
         active_profile = ProfileManager.get_active()
         is_no_profile = (config is NOPROFILE) or (config is not None and getattr(config, "no_profile", False))
+
         # -------------------------------------------------------------
-        # 1. THEME PIPELINE
+        # 1. BASE CONFIG MERGE (Non-destructive)
+        # Absorbs layout attributes: align, padding, margin, scalers, lock_aspect, z_order
+        # -------------------------------------------------------------
+        base_config = FrameConfig()
+        if patch_config:
+            base_config = merge_dataclass(base_config, patch_config)
+        if config and config is not NOPROFILE:
+            base_config = merge_dataclass(base_config, config)
+
+        # -------------------------------------------------------------
+        # 2. THEME PIPELINE
+        # Caller -> Patch -> Parent Frame -> Parent Config -> Profile Active -> 'std'
         # -------------------------------------------------------------
         resolved_theme = _first_valid(
             getattr(config, "theme", None),
@@ -1006,88 +1129,109 @@ class Frame(Geometry):
             "std",
         )
 
-
-        # # -------------------------------------------------------------
-        # # 2. OUTLINE PIPELINE
-        # # -------------------------------------------------------------
-        # if is_no_profile or (config and config.outline is False) or (patch_config and patch_config.outline is False):
-        #     resolved_outline = None
-        # else:
-        #     resolved_outline = _first_valid(
-        #         getattr(config, "outline", None),
-        #         getattr(patch_config, "outline", None)
-        #     )
         # -------------------------------------------------------------
-        # 2. OUTLINE PIPELINE
-        # Rule: 
-        #   - False / NOPROFILE / Blacklisted -> None
-        #   - True -> Find Profile default (if None, that's it)
-        #   - Explicit OutlineStyle / object -> Use directly
-        #   - None / Omitted -> None (since outlines no longer cascade automatically)
+        # 1. THEME PIPELINE
+        # Precedence: Caller config -> Patch config -> Parent frame -> Profile active theme -> 'hifi'
         # -------------------------------------------------------------
-        raw_outline = _first_valid(
-            getattr(config, "outline", None),
-            getattr(patch_config, "outline", None),
-        )
+        # active_profile = ProfileManager.get_active()
+        # profile_theme = None
+        # if active_profile:
+        #     if hasattr(active_profile, "theme") and active_profile.theme:
+        #         profile_theme = getattr(active_profile.theme, "name", str(active_profile.theme))
+        #     elif hasattr(active_profile, "active_theme_name"):
+        #         profile_theme = active_profile.active_theme_name
 
-        if is_no_profile or raw_outline is False:
+        # print(profile_theme)
+        # # Clean helper that rejects None, False, or empty/blank strings
+        # def _get_valid_theme(*vals):
+        #     for v in vals:
+        #         if v is not None and v is not False:
+        #             s = str(v).strip()
+        #             if s:  # Non-empty string
+        #                 return s
+        #     return None
+
+        # resolved_theme = _get_valid_theme(
+        #     getattr(config, "theme", None),
+        #     getattr(patch_config, "theme", None),
+        #     getattr(parent, "theme", None),
+        #     getattr(getattr(parent, "config", None), "theme", None),
+        #     profile_theme,
+        #     "hifi",  # Ultimate default is 'hifi', NEVER 'std' unless explicitly requested
+        # ).lower()
+        # active_profile = ProfileManager.get_active()
+        # profile_theme = None
+        # if active_profile:
+        #     if hasattr(active_profile, "theme") and active_profile.theme:
+        #         profile_theme = getattr(active_profile.theme, "name", str(active_profile.theme))
+        #     elif hasattr(active_profile, "active_theme_name"):
+        #         profile_theme = active_profile.active_theme_name
+
+        # print(profile_theme)
+        # resolved_theme = _first_valid(
+        #     getattr(config, "theme", None),
+        #     getattr(patch_config, "theme", None),
+        #     getattr(parent, "theme", None),
+        #     getattr(getattr(parent, "config", None), "theme", None),
+        #     profile_theme,
+        #     "std",  # Fallback to 'hifi' instead of 'std'
+        # )
+        
+        # if resolved_theme:
+        #     resolved_theme = str(resolved_theme).lower()
+
+        # print("resolved_theme", resolved_theme)
+        # -------------------------------------------------------------
+        # 3. OUTLINE PIPELINE
+        # Rules:
+        #   - NOPROFILE / Explicit False -> None (borderless)
+        #   - Explicit True -> Fetch active Profile default OutlineStyle
+        #   - OutlineStyle instance / dict -> Use directly
+        #   - None / Omitted -> None (sub-frames do not cascade outlines automatically)
+        # -------------------------------------------------------------
+        if config and config.outline is not None:
+            outline_candidate = config.outline
+        elif patch_config and patch_config.outline is not None:
+            outline_candidate = patch_config.outline
+        else:
+            outline_candidate = None
+
+        if is_no_profile or outline_candidate is False:
             resolved_outline = None
-        elif raw_outline is True: # or raw_outline is None:
-            # If explicitly True OR omitted (None), go fetch the profile default!
-            # (If you only want it on True, keep raw_outline is True here and make None return None).
+        elif outline_candidate is True:
+            # Materialize the Profile default OutlineStyle object (suppressed for NON_CARD_TYPES)
             resolved_outline = active_profile.get_default_visuals("Outline")
         else:
-            # Custom OutlineStyle object
-            resolved_outline = raw_outline
-
-        # raw_outline = _first_valid(
-        #     getattr(config, "outline", None),
-        #     getattr(patch_config, "outline", None),
-        # )
-
-        # if is_no_profile or raw_outline is False:
-        #     resolved_outline = None
-        # elif raw_outline is True:
-        #     # Simple conversion: True means "go get the profile default"
-        #     resolved_outline = active_profile.get_default_visuals("Outline")
-        # else:
-        #     # Either a custom OutlineStyle object or None
-        #     resolved_outline = raw_outline
-
-        # print("end pipe", resolved_outline)
-        # -------------------------------------------------------------
-        # 3. CONFIG MERGE (Non-destructive)
-        # -------------------------------------------------------------
-        resolved_config = FrameConfig(theme=resolved_theme, outline=resolved_outline)
-        if patch_config:
-            resolved_config = merge_dataclass(resolved_config, patch_config)
-        if config and config is not NOPROFILE:
-            resolved_config = merge_dataclass(resolved_config, config)
+            # Custom OutlineStyle dataclass or None
+            resolved_outline = outline_candidate
 
         # -------------------------------------------------------------
-        # 4. VISUALS PIPELINE (Hardened Precedence)
+        # 4. FINAL CONFIG STAMP
+        # Explicitly stamp the resolved theme and outline over base_config so
+        # raw flags (like True/False) or intermediate defaults never clobber them.
+        # -------------------------------------------------------------
+        resolved_config = replace(base_config, theme=resolved_theme, outline=resolved_outline)
+
+        # -------------------------------------------------------------
+        # 5. VISUALS PIPELINE (Hardened Precedence)
         # Precedence: 
         #   1. Explicit caller `visuals` argument
-        #   2. Explicit `patch_visuals`
-        #   3. Profile Default for this specific class/STYLE_TYPE (if profile active)
-        #   4. Class-level `DEFAULT_PRESET`
-        #   5. None / Fallback
+        #   2. Profile Default for this specific class or its STYLE_TYPE contract
+        #   3. Class-level `DEFAULT_PRESET`
+        #   4. Deep-merge with `patch_visuals` (if provided)
         # -------------------------------------------------------------
         profile_default = None
         if not is_no_profile:
-            # Query profile for this class or its STYLE_TYPE contract
             profile_default = active_profile.get_default_visuals(cls)
             if profile_default is None and hasattr(cls, "STYLE_TYPE") and cls.STYLE_TYPE is not None:
                 profile_default = active_profile.get_default_visuals(cls.STYLE_TYPE)
 
-        # Strict Precedence Order: Caller > Patch > Profile Default > Class Default
         base_visuals = _first_valid(
             visuals,
             profile_default,
             getattr(cls, "DEFAULT_PRESET", None),
         )
 
-        # Diagnostic warning if visuals expected but completely missing
         expects_visuals = (getattr(cls, "STYLE_TYPE", None) is not None) or (getattr(cls, "DEFAULT_PRESET", None) is not None)
         if base_visuals is None and expects_visuals:
             logger.warning(
@@ -1097,8 +1241,11 @@ class Frame(Geometry):
             )
             raise ValueError(f"No visuals or default preset could be resolved for {cls.__name__}")
 
-        # Non-destructive merge with patch_visuals if both exist
-        resolved_visuals = merge_dataclass(base_visuals, patch_visuals) if (patch_visuals and base_visuals) else (base_visuals if base_visuals is not None else patch_visuals)
+        resolved_visuals = (
+            merge_dataclass(base_visuals, patch_visuals) 
+            if (patch_visuals and base_visuals) 
+            else (base_visuals if base_visuals is not None else patch_visuals)
+        )
 
         return resolved_config, resolved_visuals
 
@@ -1191,35 +1338,6 @@ class AxisFramer(Frame):
 
             current_offset_pc += frame_width_pc + gap_space_pc
 
-    # def _apply_layout(self):
-    #     """Compute frame sizes and positions along this axis."""
-    #     frames = self.frames
-    #     count = len(frames)
-    #     if count == 0:
-    #         return
-
-    #     #Offset first gap percentage
-    #     gap_space_pc = (1 - self.padpc) / (count + 1)
-    #     current_offset_pc = gap_space_pc
-
-    #     for i, f in enumerate(frames):
-    #         # scale width or height depending on axis
-    #         frame_width_pc = self.padpc * self._scalers[i]
-    #         if self.axis == 'x':
-
-    #             f.update_geometry(self.canvas_coords(), 
-    #                               scalers = (self.padpc * self._scalers[i], f.scalers[1]),
-    #                               align   = ('col', f.alignment[1]), 
-    #                               offset  = current_offset_pc)
-
-    #         else:
-
-    #             f.update_geometry(self.canvas_coords(),
-    #                               scalers= (f.scalers[0], self.padpc * self._scalers[i]),
-    #                               align  = (f.alignment[0],'row'), 
-    #                               offset = current_offset_pc)
- 
-    #         current_offset_pc += frame_width_pc + gap_space_pc
 
 class ColFramer(AxisFramer):
     def __init__(
@@ -1361,6 +1479,7 @@ class Colour:
             c = self.colours[int(i)]
             return [c[0], c[1], c[2]]
         elif colour_index in COLOUR_THEMES[self.theme]:
+            # print("Colour.get_rgb>", colour_index, self.theme)
             return list(COLOUR_THEMES[self.theme][colour_index])
         else:
             print("Colour.get> WARN : index not known - look for purple ", colour_index)

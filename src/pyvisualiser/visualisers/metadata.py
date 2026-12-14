@@ -93,24 +93,24 @@ class ArtFrame(Frame):
 
         self.update_fn = update_fn
 
-        # If ImageStyle defines a margin and config didn't set padding/margin, adopt it:
-        # style_margin = getattr(self.image_style, 'margin', 0) or 0
-        # if style_margin > 0 and resolved_config.padding is None and resolved_config.margin is None:
-        #     resolved_config = replace(resolved_config, margin=style_margin)
-
-        super().__init__(parent, config=config, visuals=visuals,             patch_config=patch_config, 
-            patch_visuals=patch_visuals)
-        # print("artFrame ", self.config, self.style)
+        super().__init__(parent, config=config, visuals=visuals,             
+                         patch_config=patch_config, 
+                         patch_visuals=patch_visuals)
         self.configure()
 
     def configure(self):
         blur_val = getattr(self.style, 'blur', 0.0) or 0.0
+        border_radius = 0
+        if hasattr(self, 'outline_frame') and self.outline_frame and self.outline_frame.style:
+            border_radius = getattr(self.outline_frame.style, 'radius', 0) or 0
+
         self.image_container = Image(
             self,
             opacity=self.style.opacity,
             reflection=self.style.reflection,
             default_image=self.style.default_texture,
-            blur=blur_val,                        # <--- Forward blur to Image component
+            blur=blur_val,                 
+            border_radius=border_radius,
         )
 
     def update_screen(self, audio=None, media=None):
