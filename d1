@@ -1,0 +1,738 @@
+3-Display driver classes
+4-
+5-Low level platform dynamics
+6-
+7-
+8:v1.0 baloothebear4 1 Dec 2023   Original, based on Pygame visualiser mockups
+9-v1.1 baloothebear4 Feb 2024   refactored as part of pyvisualiseer
+10-
+11-"""
+12-
+13:import pygame, time
+14:from   pygame.locals import *
+15-import numpy as np
+16-from   framecore import Frame, Cache, Colour
+17-from   textwrap import shorten, wrap
+18-from    io import BytesIO
+19-import requests
+20-import warnings
+21-import os
+22:""" Prevent image coolour warnings: libpng warning: iCCP: known incorrect sRGB profile,"""
+23:warnings.filterwarnings("ignore", category=UserWarning, module="pygame")
+24-
+25-PI = np.pi
+26-
+27-
+28-class Bar(Frame):
+--
+60-        # print("Bar.__init__", self.geostr())
+61-
+62-    def draw_peak(self, peak_h, flip, peak_coords):
+63-        if peak_h> 0.0:
+64-            colour = self.colours.get( colour_index=peak_h , flip=flip)  #
+65:            pygame.draw.rect(self.platform.screen, colour, peak_coords)
+66-
+67-    def draw(self, offset, ypc, w, peak=0, colour_index=None):
+68-        self.tip_radius = int(w/2)
+69-        if self.orient == 'horz':
+70-            self.drawH(offset, ypc, w, peak, colour_index)
+--
+76-        if self.flip:
+77-            coords = self.abs_rect( offset=(offset, 0),  wh=[w, self.h*ypc] )
+78-
+79-            for led_y in range( int(coords[1]), int(coords[1]+coords[3]) ,(self.led_h+self.led_gap)):
+80-                colour = self.colours.get(led_y-coords[1], False) if colour_index is None else self.colours.get(colour_index) # height based
+81:                pygame.draw.rect(self.platform.screen, colour, (coords[0], led_y, coords[2], self.led_h), border_radius=self.radius)
+82-            else:
+83-                if self.tip and ypc>0:
+84-                    colour = self.colours.get(coords[3], not self.flip) if colour_index is None else self.colours.get(colour_index)
+85:                    pygame.draw.rect(self.platform.screen, colour, (coords[0], coords[1]+coords[3], coords[2], self.led_h), border_bottom_left_radius=self.tip_radius, border_bottom_right_radius=self.tip_radius )
+86-
+87-            pcoords = self.abs_rect( offset=(offset, peak*self.h),  wh=[w, self.peak_h] )
+88-            self.draw_peak(peak*self.h, False, pcoords)
+89-
+90-            # print("Bar.draw (flip)> coords ", coords, "peak coords", coords, "ypc", ypc, "peak", peak)
+--
+93-            # print("Bar.draw V> coords", coords)
+94-            for led_y in range( int(coords[1]+coords[3]), int(coords[1]) ,-(self.led_h+self.led_gap)):
+95-                col    = coords[1] + coords[3]-led_y
+96-                colour = self.colours.get(col, False) if colour_index is None else self.colours.get(colour_index) # height based
+97-
+98:                pygame.draw.rect(self.platform.screen, colour, (coords[0], led_y , coords[2], self.led_h), border_radius=self.radius )
+99-            else:
+100-                if self.tip and ypc>0:
+101-                    col    = coords[3] #self.led_h+self.led_gap
+102-                    colour = self.colours.get(col, self.flip) if colour_index is None else self.colours.get(colour_index) # height based
+103:                    pygame.draw.rect(self.platform.screen, colour, (coords[0], coords[1], coords[2], self.led_h), border_top_left_radius=self.tip_radius, border_top_right_radius=self.tip_radius )
+104-
+105-            pcoords = self.abs_rect( offset=(offset, self.h*(1-peak)),  wh=[w, self.peak_h] )
+106-            self.draw_peak(peak*self.h, False, pcoords)
+107-
+108-            # print("Bar.draw > coords ", coords, "peak coords", coords, "ypc", ypc, "peak", peak, "col", col)
+--
+113-        if self.flip:
+114-            coords = self.abs_rect( offset=(self.w*(1-ypc), offset),  wh=[self.w*ypc, w] )
+115-            # print("Bar.drawH - flip> coords", coords)
+116-            for led_l in range( int(coords[0]+ coords[2]), int(coords[0]) ,-(self.led_h+self.led_gap)):
+117-                colour = self.colours.get(coords[0]+ coords[2]-led_l, False) if colour_index is None else self.colours.get(colour_index)
+118:                pygame.draw.rect(self.platform.screen, colour, (led_l, coords[1], self.led_h, coords[3]), border_radius=self.radius )
+119-            else:
+120-                if self.tip and ypc>0:
+121-                    colour = self.colours.get(coords[2], True) if colour_index is None else self.colours.get(colour_index)
+122:                    pygame.draw.rect(self.platform.screen, colour, (int(coords[0]+ coords[2]), coords[1], self.led_h, coords[3]), border_bottom_left_radius=self.tip_radius, border_top_left_radius=self.tip_radius )
+123-
+124-            peak_w  = self.w*(peak)
+125-            pcoords = self.abs_rect( offset=(self.w*(1-peak), offset),  wh=[self.peak_h, w] )
+126-            self.draw_peak(peak_w, False, pcoords)
+127-
+128-        else:
+129-            coords = self.abs_rect( offset=(0, offset),  wh=[self.w*ypc, w] )
+130-            # print("Bar.drawH> coords", coords)
+131-            for led_l in range( int(coords[0]), int(coords[0]+ coords[2]) ,(self.led_h+self.led_gap)):
+132-                colour = self.colours.get(led_l-coords[0], self.flip) if colour_index is None else self.colours.get(colour_index)
+133:                pygame.draw.rect(self.platform.screen, colour, (led_l, coords[1], self.led_h, coords[3]), border_radius=self.radius )
+134-            else:
+135-                if self.tip and ypc>0:
+136-                    colour = self.colours.get(coords[2], False) if colour_index is None else self.colours.get(colour_index)
+137:                    pygame.draw.rect(self.platform.screen, colour, (int(coords[0]+ coords[2]), coords[1], self.led_h, coords[3]), border_bottom_right_radius=self.tip_radius, border_top_right_radius=self.tip_radius )
+138-
+139-            peak_w  = peak * self.w
+140-            pcoords = self.abs_rect( offset=(peak_w, offset),  wh=[self.peak_h, w] )
+141-            self.draw_peak(peak_w, False, pcoords)
+142-
+--
+169-
+170-    def scaleInProportion(self, image_ref, tgt_height):
+171-        if image_ref is None: return
+172-
+173-        # path = self.download_image(image_ref) if 'http' in image_ref else image_ref
+174:        # imagesurface = pygame.image.load(path).convert_alpha()
+175-
+176-        imagesurface = None
+177-        try:
+178-            if 'http' in image_ref:
+179-                path = self.download_image(image_ref) 
+180-                if path is None: return None # Download failed, log already printed
+181-            else:
+182-                path = image_ref
+183-
+184:            # CRITICAL POINT: Load the image into a Pygame surface
+185:            imagesurface = pygame.image.load(path).convert_alpha()
+186-            
+187:        except pygame.error as e:
+188:            print(f"Image.scaleInProportion ERROR: Pygame failed to load image '{image_ref}'. Error: {e}")
+189-            return None
+190-        except Exception as e:
+191-             print(f"Image.scaleInProportion UNEXPECTED ERROR during load '{image_ref}': {e}")
+192-             return None
+193-
+--
+204-            new_height = int(new_width / aspect_ratio)
+205-        else:
+206-            new_height = tgt_height
+207-
+208-        wh=(new_width, new_height)
+209:        image = pygame.transform.scale(imagesurface, (new_width-(frame_width*2), new_height-(frame_width*2)))
+210-        self.image_cache.add(image_ref, image)
+211-        self.resize( wh )
+212-
+213-        # print("Image.scaleinproportion> from", original_width, original_height, "to", wh, "target", tgt_height, frame_width, self.framestr())
+214-        return image
+--
+251-        self.colour = Colour(self.theme, self.h)
+252-        self.colour_index = colour_index
+253-        self.flip   = flip
+254-
+255-        # Create a surface for the glow
+256:        self.glow_surface = pygame.Surface(self.boundswh, pygame.SRCALPHA)
+257-        
+258-
+259-        # Draw the light illumination in the center on the glow surface
+260-        self.max_radius = self.h//2
+261-        for radius in range(self.max_radius, 0, -1):
+262-            alpha = int(255 * (radius / self.max_radius)**3)  # Adjust alpha based on radius
+263-            opacity = alpha if flip else 255-alpha
+264-            col = self.colour.get(colour_index, opacity=opacity)
+265:            pygame.draw.circle(self.glow_surface, col, self.abs_centre(), radius)
+266-
+267-        # print("Lightback.__init__>", self.wh, self.h, self.abs_origin(), self.centre, self.geostr())
+268-
+269-    def draw(self):
+270-        # Blit the glow surface onto the screen
+271-
+272-        # col = self.colour.get(self.colour_index)
+273-        # for radius in range(self.max_radius, 0, -1):
+274-        #     alpha = int(255 * (radius / self.max_radius)**3)  # Adjust alpha based on radius
+275:        #     pygame.draw.circle(self.glow_surface, col + (255-alpha,), self.abs_centre(), radius)
+276-        self.platform.screen.blit(self.glow_surface, (0,0) )
+277-
+278-class ArcsOctaves(Frame):
+279-    """ Lines are for drawing meter needles, oscilogrammes etc """
+280-    def __init__(self, parent, wh=None, colour=None, align=('centre', 'middle'), theme='std', NumOcts=5, scalers=None):
+--
+302-        for i in range(0 , len(notes)):
+303-
+304-            if np.isinf(notes[i]): break
+305-            amp = int(self.bounds( (notes[i]*self.scalar),0,100))
+306-            colour = self.colour.get(i) #need to work out how many colours there needs to be
+307:            pygame.draw.arc(self.platform.screen, colour, [self.centre[0]-box//2,self.centre[1]-box//2, box, box], arc*i+top, arc*i+(0.9*arc)+top, amp)
+308-            # print("ArcsOctaves.draw> a", a, "note", i, "octave", octave)
+309-
+310-    def bounds(self, v, a=0, b=255):
+311-        if v > b:
+312-            return b
+--
+332-        if colour_index is None: colour_index = self.colour_index
+333-        if wh is None: wh = self.wh
+334-        if pc is not None: wh = [self.wh[0]*pc, self.wh[1]]
+335-        coords = self.abs_rect(offset=offset,  wh=wh)
+336-        colour = self.colours.get(colour_index)
+337:        pygame.draw.rect(self.platform.screen, colour, coords, self.width)
+338-        # print("Box.draw> offset", self.platform.h, offset, "coords", coords, "top", self.top, self.geostr())
+339-
+340-    def drawH(self, pc, flip=False, colour_index=None, offset=(0,0)):
+341-        if flip:
+342-            coords = self.abs_rect( offset=(self.w*pc+offset[0], offset[1]),  wh=[self.w*(1-pc), self.width] )
+343-        else:
+344-            coords = self.abs_rect( offset=offset,  wh=[self.w*pc, self.width] )
+345-
+346-        colour = self.colours.get(self.w*pc, False) if colour_index is None else self.colours.get(colour_index)
+347:        pygame.draw.rect(self.platform.screen, colour, coords, border_radius=self.radius )
+348-
+349-"""
+350-Lines are for drawing meter needles, oscilogrammes etc
+351-"""
+352-class Line(Frame):
+--
+369-
+370-    def draw(self, offset, colour_index=0):   #(x,y) offset
+371-        if colour_index is None: colour_index = self.colour_index
+372-        coords = self.abs_rect()
+373-        colour = self.colours.get(colour_index)
+374:        pygame.draw.line(self.platform.screen, colour, coords, self.width)
+375-        # print("Line.draw> offset", self.platform.h, offset, "coords", coords, "top", self.top, self.geostr())
+376-
+377-
+378-    def drawFrameCentredVector(self, val, colour_index=None, width=0, amplitude=1.0, gain=0, tick_pc=None):
+379-        """ tick_pc is the percent of the line to draw from outside in, useful if the pivot is below the line
+--
+385-        xy         = self.anglexy(val, self.radius,  amp_scale=amplitude, gain=gain)#, xyscale=self.xyscale)
+386-        ab         = self.anglexy(val, self.radius*(1-tick_pc))#, xyscale=self.xyscale)
+387-
+388-        colour = self.colours.get(colour_index)  # Add a get col
+389-        # print("Line.drawFrameCentredVector: val %f, ab %s, xy %s, yoff %f, len %d" % (val, ab, xy, self.centre_offset, self.radius))
+390:        pygame.draw.line(self.platform.screen, colour, ab, xy, width)
+391-
+392-
+393-    def draw_mod_line(self, points, colour_index=None, amplitude=1.0, gain=1.0):
+394-        size   = len(points)
+395-        # Linear scalars
+--
+406-                line.append(self.abs_origin(  offset=(xscale*i, 0.5*yscale*(1+v*amplitude*self.amp_scale)) ))
+407-
+408-
+409-        colour_index = self.radius*(self.amp_scale*amplitude) if colour_index is None else 'alert' # Add a get col
+410-        colour = self.colours.get(colour_index)
+411:        pygame.draw.lines(self.platform.screen, colour, self.circle, line)
+412-
+413-
+414-    def make_ripple(self, size):
+415-        wh     = (self.xyscale[0]*size, self.xyscale[1]*size)
+416-        xy     = self.abs_origin( offset=(self.centre[0]-wh[0]//2, self.centre[1]-wh[1]//2))
+417:        return pygame.Rect(xy, wh)
+418-
+419-    def draw_mod_ripples(self, points, trigger={}, colour_index=None, amplitude=1.0):
+420-        xc, yc       = self.centre[0], self.centre[1]
+421-        aspect_ratio = self.w/self.h
+422-        xyscale      = (aspect_ratio, 1.0) if self.w > self.h else (1.0, aspect_ratio)
+423:        frame        = pygame.Rect(self.abs_rect(screen_h=self.platform.h))
+424-        gain         = 1.01
+425-        col          = 'light'
+426-
+427-        if 'bass' in trigger:
+428-            col = 'alert'
+--
+443-            ripple = self.make_ripple(self.radius*(self.amp_scale*amplitude)*2)
+444-            colour = self.colours.get(col)
+445-            self.linespace.append((ripple,colour))
+446-
+447-        for ripple in self.linespace:
+448:            pygame.draw.ellipse(self.platform.screen, ripple[1], ripple[0], width=1)
+449-
+450-    def drawFrameCentredArc(self, val, colour_index=None):
+451-        if colour_index is None: colour_index = self.colour_index
+452-        xy     = self.anglexy(val, self.radius)
+453-        colour = self.colours.get(colour_index)  # Add a get col
+454-        arcwh  = [self.radius*2, self.radius*2]
+455-        coords = self.abs_centre( offset=(-arcwh[0]/2, -arcwh[1]/2) )+arcwh
+456-        # print("Line.drawFrameCentredArc>", coords, self.h*(self.centre_offset), self.geostr())
+457:        pygame.draw.arc(self.platform.screen, colour, coords, 3*PI/2+self.endstops[0], 3*PI/2+self.endstops[1], self.width)
+458-
+459-
+460-class Text(Frame):
+461-    """
+462-    Text is all about creating words & numbers that are scaled to fit within
+--
+508-        return self.fontwh[1]
+509-    
+510-    def shrink_fontsize(self, wh, text, fontmax=None, min=5):
+511-        # print("Text.shrink_fontsize> attempt", text, wh, self.fontmax, self.boundswh)
+512-        fontsize    = self.fontmax if fontmax is None else fontmax
+513:        font        = pygame.font.Font(Text.TYPEFACE, int(fontsize))
+514-        fontwh      = self.textsize(text, font) 
+515-        if fontwh[0]> wh[0]:  
+516-            fontsize   = fontsize * wh[0]/ fontwh[0]
+517:            font        = pygame.font.Font(Text.TYPEFACE, int(fontsize))
+518-            fontwh      = self.textsize(text, font)
+519-        if fontwh[1]> wh[1]:  
+520-            fontsize    = fontsize *  wh[1]/fontwh[1]
+521:            font        = pygame.font.Font(Text.TYPEFACE, int(fontsize))
+522-            fontwh      = self.textsize(text, font)
+523-
+524-        # print("Text.shrink_fontsize>", text, wh, fontwh, fontsize, fontmax)
+525-        return font, list(fontwh)
+526-
+--
+568-            for line_number, line in enumerate(self.drawtext):
+569-                try:
+570-                    info = self.font.render(line, True, colour)
+571-                    size = info.get_rect()
+572-                    self.platform.screen.blit( info, (coords[0], coords[1]+ line_number*size[Text.MAX_LINES])  )  # position the text upper left
+573:                except pygame.error as e:
+574:                    print(f"Text.draw Pygame Render ERROR for line '{line}': {e}")
+575-                    # Skip drawing this line but continue the loop
+576-
+577-
+578-        # print("Text.draw > ", self.reset, self.drawtext, text, offset, coords, colour, colour_index, self.scalers, self.alignment, size)
+579-
+--
+615-
+616-    def draw_circle(self, offset, colour_index=0):   #(x,y) offset
+617-        if colour_index is None: colour_index = self.colour_index
+618-        coords = self.abs_rect()
+619-        colour = self.colours.get(colour_index)
+620:        pygame.draw.ellipse(self.platform.screen, colour, coords, self.width)
+621-        # print("Dots.draw> offset", self.platform.h, offset, "coords", coords, "top", self.top, self.geostr())
+622-
+623-    def draw_mod_dots(self, points, trigger={}, colour_index=None, amplitude=1.0, gain=0.8):
+624-        size         = len(points)
+625-        xc, yc       = self.centre[0], self.centre[1]
+--
+690-        colour_index = self.outline['colour_index']  if 'colour_index' in self.outline else Outline.OUTLINE['colour_index']
+691-        opacity      = self.outline['opacity']       if 'opacity' in self.outline else Outline.OUTLINE['opacity']
+692-        radius       = self.outline['radius']        if 'radius' in self.outline else Outline.OUTLINE['radius']
+693-        width        = self.outline['width']         if 'width' in self.outline else Outline.OUTLINE['width']
+694-        colour  = self.outline_colour.get(colour_index, opacity=opacity)
+695:        surface = pygame.Surface( (self.screen.get_width(), self.screen.get_height()), pygame.SRCALPHA)
+696-        #adjust the outline to the outside of the coords ie add the width
+697-        # coords = (coords[0]-width, coords[1]-width, coords[2]+width*2, coords[3]+width*2) if radius>0 else coords
+698:        pygame.draw.rect(surface, colour, coords, border_radius=radius, width=width)
+699-        self.screen.blit(surface, (0,0) )
+700-        # print("Outline.draw>", coords, ncoords, colour, opacity )        
+701-
+702-    @property
+703-    def width(self):
+704-        width        = self.outline['width'] if 'width' in self.outline else Outline.OUTLINE['width']
+705-        return width
+706-
+707:import pygame
+708-import collections
+709-
+710-class DirtyAreaTracker:
+711-    def __init__(self, screen_surface, alpha=0.1):
+712-        """
+713-        Initializes the tracker with the screen size and the EWMA smoothing factor.
+714-        
+715:        :param screen_surface: The main pygame.Surface for the display.
+716-        :param alpha: The smoothing factor (0.0 to 1.0). Lower is smoother.
+717-        """
+718-        self.total_screen_area = screen_surface.get_width() * screen_surface.get_height()
+719-        self.alpha = alpha
+720-        self.rolling_avg_percent = 0.0
+--
+726-        """
+727-        if not dirty_rects:
+728-            return 0
+729-        
+730-        # 1. Union all the Rects into a minimal list of non-overlapping Rects.
+731:        #    pygame.Rect.unionall() is helpful but still leaves overlaps,
+732-        #    so we use the slower, but more accurate, process of summing 
+733-        #    the area of the minimal bounding box of all rectangles. 
+734-        
+735-        # A simple, practical approach:
+736-        # Instead of a complex merging algorithm, we use Rect.unionall()
+--
+741-        for rect in dirty_rects[1:]:
+742-            union_rect = union_rect.union(rect)
+743-
+744-        # The union rect's area is the *maximum possible* area that needs update.
+745-        # For a more precise measure of *actual* updated pixels (not just the bounding box), 
+746:        # a dedicated merger function (like pygame.Rect.unionall) followed by 
+747-        # summing the areas is ideal, but complicated. For monitoring, a simple union
+748-        # of the outer bounding box is a decent, fast estimate.
+749-        
+750-        # However, to be more accurate, we need to sum the individual areas 
+751:        # after merging overlapping regions. Pygame doesn't have a simple function for this.
+752-        
+753-        # A reasonable compromise: sum the areas of the merged rects.
+754-        # For true non-overlapping area, you need a geometry library, but for a
+755-        # quick metric, let's use the simplest: summing the area of the unioned rect.
+756-        # A more advanced but still simple-to-implement approach is to union them all
+--
+758-
+759-        # We'll use the bounding box area as a simple metric (it's slightly an overestimate)
+760-        # Correct Way 1: Use width * height
+761-        total_dirty_area = union_rect.width * union_rect.height
+762-        
+763:        # For a simple, non-overlapping sum, we rely on pygame.display.update() to 
+764-        # have already done the difficult work of minimizing the areas before calling it.
+765-        # But since we get the raw list, we must estimate.
+766-
+767-        # Let's use a simpler total sum for demonstration, assuming rects are reasonably separated:
+768-        # NOTE: This method below will OVERCOUNT areas if rectangles overlap.
+--
+776-    def update_average(self, dirty_rects):
+777-        """
+778-        Calculates the updated area percentage and updates the rolling average.
+779-        
+780-        :param dirty_rects: The list of Rects returned by your draw calls, 
+781:                            which you pass to pygame.display.update().
+782-        :return: The current rolling average of the dirty area percentage (0.0 to 100.0).
+783-        """
+784-        if self.total_screen_area == 0:
+785-            return 0.0
+786-            
+--
+803-
+804-class DirtyRectManager:
+805-    """
+806-    A class to collect and manage "dirty" rectangles for partial screen updates.
+807-    It provides methods to add Rects and a method to get the final list 
+808:    for pygame.display.update().
+809-    """
+810-    def __init__(self):
+811:        # The list to store all dirty pygame.Rect objects
+812-        self.dirty_rects = []
+813-
+814:    def add(self, rect: pygame.Rect | tuple):
+815-        """
+816-        Adds a single dirty rectangle to the list.
+817:        If a tuple (x, y, w, h) is passed, it is converted to a pygame.Rect.
+818-        """
+819-        if isinstance(rect, tuple):
+820:            self.dirty_rects.append(pygame.Rect(rect))
+821:        elif isinstance(rect, pygame.Rect):
+822-            self.dirty_rects.append(rect)
+823-        else:
+824:            raise TypeError("Expected pygame.Rect or (x, y, w, h) tuple")
+825-
+826:    def add_list(self, rect_list: list[pygame.Rect | tuple]):
+827-        """
+828-        Adds a list of dirty rectangles.
+829-        """
+830-        for rect in rect_list:
+831-            self.add(rect)
+832-
+833:    def get_and_clear(self) -> list[pygame.Rect]:
+834-        """
+835-        Returns the list of dirty Rects and clears the internal list for the next frame.
+836-        The union of all rects could also be calculated here for efficiency, 
+837-        but for simplicity, we return the raw list.
+838-        """
+--
+840-        # For simplicity, we just return the current list.
+841-        rects_to_update = self.dirty_rects
+842-        self.dirty_rects = [] # Clear the list for the next frame
+843-        return rects_to_update
+844-    
+845:    def get_union_and_clear(self) -> list[pygame.Rect]:
+846-        """
+847-        Calculates the union of all dirty rects, returns a list with the one 
+848-        bounding Rect, and clears the internal list. More efficient for 
+849-        small, spread-out areas.
+850-        """
+--
+874-
+875-
+876-    """
+877-    Base class to manage all the graphics i/o functions
+878-    """
+879:    def __init__(self, events):
+880-        self.W      = GraphicsDriverPi.W
+881-        self.H      = GraphicsDriverPi.H
+882-        self.FPS    = GraphicsDriverPi.FPS
+883:        self.events = events
+884-        self.dirty_mgr = DirtyRectManager()
+885-
+886-
+887:        self.clock  = pygame.time.Clock()
+888-        self.screen = self.init_display()
+889-
+890-        self.area_tracker = DirtyAreaTracker(self.screen, alpha=0.05)
+891-
+892-
+893-
+894-        print("\nGraphicsDriverPI.init_display> Pi ", self.screen.get_size())
+895-
+896-
+897-    def init_display(self):
+898:        """Initialize pygame for Waveshare 7.9" horizontal display"""
+899-    
+900:        # Force pygame to use framebuffer
+901:        os.environ['SDL_VIDEODRIVER'] = 'kmsdrm'
+902:        os.environ['SDL_VIDEODEVICE'] = '/dev/dri/card1'
+903-       
+904-        # 2. Hardening LD_LIBRARY_PATH for ALL required custom and system libraries
+905-        custom_lib_path = '/usr/local/lib'
+906-        # CRITICAL: This path holds the system's runtime libraries (libpng, libjpeg, libfreetype)
+907:        # that the Pygame modules require.
+908-        system_lib_path_aarch64 = '/usr/lib/aarch64-linux-gnu' 
+909-        
+910-        # Prioritize custom path first, then system path
+911-        paths_to_add = [custom_lib_path, system_lib_path_aarch64]
+912-        
+--
+923-                added_paths.append(path)
+924-
+925-        os.environ['LD_LIBRARY_PATH'] = ':'.join(ld_path_list)
+926-
+927-        # Remove any rotation overrides - let hardware handle it
+928:        if 'SDL_VIDEO_KMSDRM_ROTATION' in os.environ:
+929:            del os.environ['SDL_VIDEO_KMSDRM_ROTATION']    
+930:        #os.environ['SDL_VIDEO_KMSDRM_ROTATION'] = '90'
+931-
+932:        os.environ['SDL_NOMOUSE']     = '1'  # Hide mouse cursor initially
+933-    
+934:        pygame.display.init()
+935:        pygame.font.init()   
+936-    
+937-        # The physical screen is reported by the OS as 400x1280 (tall).
+938:        self._physical_screen = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
+939-        actual_size = self._physical_screen.get_size()
+940-        
+941-        # Create a virtual surface with our desired drawing dimensions (1280x400)
+942:        self.virtual_surface = pygame.Surface((GraphicsDriverPi.W, GraphicsDriverPi.H))
+943-        
+944-        # Hide mouse cursor for a cleaner look.
+945:        pygame.mouse.set_visible(False)
+946-        
+947-        # --- Create the Background Surface ---
+948:        self.background_surface = pygame.Surface(GraphicsDriverPi.PANEL)
+949-        self.background_surface.fill(GraphicsDriverPi.BACKGROUND_COLOR)
+950-        self.background_surface = self.background_surface.convert()
+951-
+952-        # Return the virtual surface for all drawing operations
+953-        return self.virtual_surface        # Waveshare 7.9" resolution: 400x1280 native (portrait)
+--
+956-    def draw_start(self, text=None):
+957-        # Without dirty rects
+958-        # self.screen.fill((0,0,0))       # erase whole screen
+959-        # All drawing now happens on the virtual surface.
+960-        # self.virtual_surface.fill(GraphicsDriverPi.BACKGROUND_COLOR)       # erase the virtual screen
+961:        if text is not None: pygame.display.set_caption(text)
+962- 
+963-    """ Stable and works well - but has a flip so least efficient """
+964-    # def draw_end(self):
+965-    #     # NOTE: When rotating the entire virtual surface, you effectively
+966-    #     # must update the entire physical screen. Dirty rect optimization 
+--
+970-    #     # 1. Clear the physical screen (Necessary if physical screen size != virtual size)
+971-    #     self._physical_screen.fill((0, 0, 0))
+972-        
+973-    #     # 2. Rotate the virtual surface by the required angle (e.g., -90 degrees)
+974-    #     # This returns a NEW surface with its own dimensions
+975:    #     rotated_surface = pygame.transform.rotate(self.virtual_surface, -90)
+976-        
+977-    #     # 3. Get the rect for the physical screen, NOT the rotated surface.
+978-    #     # This keeps the image centered correctly.
+979-    #     screen_rect = self._physical_screen.get_rect()
+980-        
+--
+986-    #     self._physical_screen.blit(rotated_surface, rotated_rect)
+987-        
+988-    #     # 6. Update the ENTIRE display.
+989-    #     # If any part of the screen is updated via a full-surface rotation,
+990-    #     # you need to update the whole physical screen for correctness.
+991:    #     pygame.display.flip() 
+992-        
+993-    #     # 7. IMPORTANT: Disable Dirty Rect Tracking!
+994-    #     # Because we updated the whole screen, the efficiency is 100% (or 1.0)
+995-    #     # You are intentionally sacrificing Dirty Rect optimization for screen rotation.
+996-    #     self.ave_area_pc = 100.0 
+--
+1015-        
+1016-        # 2. Draw the virtual surface content (including clearing)
+1017-        #    Assuming your main loop draws to self.virtual_surface, no change needed here.
+1018-        
+1019-        # 3. Rotate the ENTIRE virtual surface
+1020:        rotated_surface = pygame.transform.rotate(self.virtual_surface, -90)
+1021-        
+1022-        # 4. Blit the rotated surface to the physical screen (to show ALL changes)
+1023-        rotated_rect = rotated_surface.get_rect(center=self._physical_screen.get_rect().center)
+1024-        self._physical_screen.blit(rotated_surface, rotated_rect)
+1025-        
+--
+1059-            w_prime = rect.height # New width is old height
+1060-            h_prime = rect.width # New height is old width
+1061-            
+1062-            # Reverting to the formula that matches -90 degrees in a standard coordinate rotation:
+1063-            # (x, y) -> (y, -x)
+1064:            # But since Pygame's Y is positive down, and we are working with top-left rects:
+1065-            
+1066-            x_prime = rect.y
+1067-            y_prime = Wv - (rect.x + rect.width)
+1068-
+1069-            # Create the new rect in the physical screen's space
+1070-            # Note: We must adjust the y_prime based on the new dimensions
+1071:            transformed_rect = pygame.Rect(x_prime, y_prime, w_prime, h_prime)
+1072-
+1073-            # THE CRITICAL ADJUSTMENT: The rotation may shift the origin.
+1074-            # We must account for the difference between the physical screen size (Hp, Wp) 
+1075-            # and the rotated surface size (Hv, Wv).
+1076-            
+--
+1092-            x_prime = rect.y
+1093-            y_prime = Wv - rect.x - rect.width
+1094-            w_prime = rect.height
+1095-            h_prime = rect.width
+1096-            
+1097:            transformed_rect = pygame.Rect(x_prime, y_prime, w_prime, h_prime)
+1098-            transformed_rects.append(transformed_rect)
+1099-
+1100-        # 6. Update the display using the SMALL, transformed rects
+1101-        # This is the line that will fix the visual incompleteness
+1102:        pygame.display.update(transformed_rects)
+1103-
+1104-        # 7. Update the area tracker
+1105-        self.ave_area_pc = self.area_tracker.update_average(transformed_rects)
+1106-        
+1107-
+--
+1109-    def fill(self, rect=None, colour=None, colour_index='background', image=None):
+1110-        if rect is None: rect = self.boundary
+1111-        if colour_index is None: colour_index = 'background'
+1112-        if colour is None: colour=self.colour
+1113-        colour = colour.get(colour_index)
+1114:        #self.screen.fill(colour, pygame.Rect(rect))
+1115:        self.virtual_surface.fill(colour, pygame.Rect(rect))
+1116-        if image is not None:
+1117-            self.image_container.draw(image)
+1118-        # print("GraphicsDriverPI.fill>. clear screen >", rect)
+1119-
+1120-
+1121-
+1122-
+1123-class GraphicsDriverMac:
+1124:    """ Pygame based platform """
+1125-    H       = 400
+1126-    W       = 1280
+1127-    PANEL   = [W, H]   # h x w
+1128-    FPS     = 50
+1129-
+1130-    """
+1131-    Base class to manage all the graphics i/o functions
+1132-    """
+1133:    def __init__(self, events):
+1134:        self.events = events
+1135-        self.W      = GraphicsDriverMac.W
+1136-        self.H      = GraphicsDriverMac.H
+1137-        self.FPS    = GraphicsDriverMac.FPS
+1138-        self.dirty_mgr = DirtyRectManager()
+1139-
+1140-        self.screen = self.init_display()
+1141:        self.clock  = pygame.time.Clock()
+1142-        self.area_tracker = DirtyAreaTracker(self.screen, alpha=0.05)
+1143-        print("\nGraphicsDriverMac.init_display> Mac ", self.screen.get_size())
+1144-
+1145-    def init_display(self):
+1146:        pygame.init()   #create the drawing canvas
+1147:        return pygame.display.set_mode(GraphicsDriverMac.PANEL)
+1148-
+1149-    def draw_start(self, text=None):
+1150-        # self.screen.fill((0,0,0))       # erase whole screen
+1151:        if text is not None: pygame.display.set_caption(text)
+1152-
+1153-    def draw_end(self):
+1154-        # print("Screen.draw [END]")
+1155:        # pygame.display.flip()
+1156-
+1157-        # Update only the dirty areas - to save draw and render time
+1158-        dirty_rects = self.dirty_mgr.get_and_clear()
+1159-        if dirty_rects:
+1160:            pygame.display.update(dirty_rects)
+1161-
+1162-         # 7. Update the area tracker
+1163-        self.ave_area_pc = self.area_tracker.update_average(dirty_rects)               
+1164-
+1165-
+--
+1167-    def fill(self, rect=None, colour=None, colour_index='background', image=None):
+1168-        if rect is None: rect = self.boundary
+1169-        if colour_index is None: colour_index = 'background'
+1170-        if colour is None: colour=self.colour
+1171-        colour = colour.get(colour_index)
+1172:        self.screen.fill(colour, pygame.Rect(rect))
+1173-        if image is not None:
+1174-            self.image_container.draw(image)
+1175-
+1176-
+1177-class GraphicsDriver:
+1178:    def __init__(self, events, gfx='mac'):
+1179-        if gfx=='pi_kms':
+1180:            self.gfx_driver=GraphicsDriverPi(events)
+1181-        else:
+1182:            self.gfx_driver=GraphicsDriverMac(events)
+1183-
+1184:        pygame.display.set_caption('Visualiser')
+1185-
+1186-        self.screen         = self.gfx_driver.screen
+1187-        self.colour         = Colour('std', self.w)
+1188-        self.background     = Frame(self)
+1189-        self.image_container= Image(self.background, align=('centre','middle'), scalers=(1.0,1.0))  # make square
+--
+1193-        """Delegate calls to the implementation"""
+1194-        return getattr(self.gfx_driver, item)
+1195-
+1196-    def refresh(self, rect=None):
+1197-        # if rect is None: rect = [0,0]+self.wh
+1198:        pygame.display.update(pygame.Rect(rect))    
+1199-
+1200-    def create_outline(self, theme, outline, w):
+1201-        return Outline(theme, w, self.screen, outline)    
+1202-    
+1203-    def regulate_fps(self):
+--
+1229-    def wh(self):
+1230-        return (self.gfx_driver.W, self.gfx_driver.H)
+1231-
+1232-    def graphics_end(self):
+1233-        # print("GraphicsDriver.graphics_end>")
+1234:        # pygame.mixer.quit()
+1235:        pygame.quit()
+1236-
+1237-    def checkKeys(self):
+1238:        for event in pygame.event.get():
+1239:            if event.type == pygame.QUIT:
+1240:                self.events.KeyPress('exit')
+1241:            elif event.type == KEYDOWN:
+1242:                self.events.KeyPress(event.key)
+1243-
+1244-
+1245-"""
+1246-Test code
+1247-"""
+1248-# from    framecore import Frame, Geometry
+1249:# from    events import Events
+1250-#
+1251:# e        = Events(( 'Platform', 'CtrlTurn', 'CtrlPress', 'VolKnob', 'Audio', 'RemotePress'))
+1252-# d        = GraphicsDriver(e, 60)
+1253-# f        = Frame(platform=d, scalers=(1.0,1.0), align=('left','top'))
+1254-#
+1255:# # p = Platform(events)
+1256:# # self.events         = Events(( 'Audio', 'KeyPress'))
+1257:# # self.platform       = Platform(self.events)
+1258-#
+1259-#
+1260-# def testBar():
+1261-#
+1262-#     # b = Bar()

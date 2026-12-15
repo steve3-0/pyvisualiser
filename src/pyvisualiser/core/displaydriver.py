@@ -51,38 +51,24 @@ class PygameRenderer:
 Intelligently probes the active Linux session on Raspberry Pi 5 / Debian 
 and sets the appropriate SDL_VIDEODRIVER environment variables.
 """
-def detect_linux_display_backend() -> str:
 
-    # 1. Wayland Desktop (Raspberry Pi OS Bookworm Default)
+def detect_linux_display_backend() -> str:
+    # 1. Wayland Desktop
     if "WAYLAND_DISPLAY" in os.environ:
         os.environ["SDL_VIDEODRIVER"] = "wayland"
-        print(f"DisplayBackend> Detected Wayland compositor: {os.environ['WAYLAND_DISPLAY']}")
         return "wayland"
 
     # 2. X11 Session
     if "DISPLAY" in os.environ:
         os.environ["SDL_VIDEODRIVER"] = "x11"
-        print(f"DisplayBackend> Detected X11 server: {os.environ['DISPLAY']}")
         return "x11"
 
-    # 3. Headless Console / Direct Framebuffer (KMS/DRM)
+    # 3. Direct Framebuffer Console (KMS/DRM on Pi 5)
     os.environ["SDL_VIDEODRIVER"] = "kmsdrm"
     os.environ["SDL_NOMOUSE"] = "1"
+    os.environ["SDL_KMSDRM_DEVICE_INDEX"] = "0"
+    os.environ["SDL_VIDEODEVICE"] = "/dev/dri/card0"
     
-    # Dynamically find the active DRM card (prefer card1 or card0)
-    card_path = None
-    for card_idx in [1, 0, 2]:
-        candidate = f"/dev/dri/card{card_idx}"
-        if os.path.exists(candidate):
-            card_path = candidate
-            break
-
-    if card_path:
-        os.environ["SDL_VIDEODEVICE"] = card_path
-        print(f"DisplayBackend> Console mode: bound KMS/DRM to {card_path}")
-    else:
-        print("DisplayBackend> Warning: No /dev/dri/card* found. Relying on default SDL DRM.")
-
     return "kmsdrm"
 
 class GraphicsDriverPi:
@@ -90,10 +76,10 @@ class GraphicsDriverPi:
     BACKGROUND_COLOR = (10, 10, 20)
 
     def __init__(self, events):
-        profile = ProfileManager.get_profile()
+        profile = ProfileManager.get_active()
         self.W = profile.target_resolution[0]
         self.H = profile.target_resolution[1]
-        self.FPS = profile.framerate
+        self.FPS = profile.fps_limit
         self.events = events
         self.PANEL = [self.W, self.H]
 
@@ -106,21 +92,49 @@ class GraphicsDriverPi:
 
     def init_display(self):
         os.environ['SDL_VIDEODRIVER'] = 'kmsdrm'
-        if 'SDL_VIDEODEVICE' not in os.environ:
-            os.environ['SDL_VIDEODEVICE'] = '/dev/dri/card1'
-
         os.environ['SDL_NOMOUSE'] = '1'
+        os.environ['SDL_KMSDRM_DEVICE_INDEX'] = '0'
+        os.environ['SDL_VIDEODEVICE'] = '/dev/dri/card0'
 
-        pygame.display.init()
+        # pygame.display.init()
+        try:
+           pygame.display.init()
+        except pygame.error as exc:
+            if "evdev touchscreen" not in str(exc):
+                raise
+            print(f"GraphicsDriverPi.init_display> Warning: {exc}; continuing to set_mode()")
         pygame.font.init()
 
-        self._physical_screen = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
+        # self._physical_screen = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
+        try:
+            self._physical_screen = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
+        except pygame.error as exc:
+            if "evdev touchscreen" not in str(exc):
+                raise
+            print(f"GraphicsDriverPi.init_display> Warning on set_mode: {exc}")
+            self._physical_screen = pygame.display.get_surface() or pygame.Surface((self.W, self.H))
+        
+        self._physical_screen = pygame.display.get_surface() or pygame.Surface((self.W, self.H))
         self.virtual_surface = pygame.Surface((self.W, self.H))
-        pygame.mouse.set_visible(False)
+        # pygame.mouse.set_visible(False)
+        if pygame.display.get_init():
+            try:
+                pygame.mouse.set_visible(False)
+            except pygame.error:
+                pass
 
         self.background_surface = pygame.Surface(self.PANEL)
         self.background_surface.fill(GraphicsDriverPi.BACKGROUND_COLOR)
-        self.background_surface = self.background_surface.convert()
+        if pygame.display.get_init():
+            try:
+                self.background_surface = self.background_surface.convert()
+            except pygame.error:
+                pass
+
+
+        # self.background_surface = pygame.Surface(self.PANEL)
+        # self.background_surface.fill(GraphicsDriverPi.BACKGROUND_COLOR)
+        # self.background_surface = self.background_surface.convert()
 
         return self.virtual_surface
 
