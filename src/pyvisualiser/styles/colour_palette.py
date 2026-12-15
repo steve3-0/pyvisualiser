@@ -91,6 +91,17 @@ blue = (0, 0, 255)
 black = (0, 0, 0)
 yellow = (255, 255, 0)
 
+# ThemeRegistry.register(ThemePalette(
+#     name="hifi",
+#     foreground=(230, 240, 255),
+#     background=(0, 15, 30),
+#     light=(0, 190, 240),
+#     mid=(40, 80, 160),
+#     dark=(30, 45, 65),
+#     alert=(0, 191, 255),
+#     gradient_range=((30, 45, 65), (40, 80, 160), (0, 120, 200), (0, 191, 255), (240, 255, 255))
+# ))
+
 ThemeRegistry.register(ThemePalette(
     name="hifi",
     foreground=(230, 240, 255),
@@ -99,7 +110,25 @@ ThemeRegistry.register(ThemePalette(
     mid=(40, 80, 160),
     dark=(30, 45, 65),
     alert=(0, 191, 255),
-    gradient_range=((30, 45, 65), (40, 80, 160), (0, 120, 200), (0, 191, 255), (240, 255, 255))
+    gradient_range=(
+        # (10, 25, 55),    # Deep Inky Blue
+        # (20, 60, 120),   # Rich Cobalt Blue
+        # (0, 110, 190),   # Medium Azure
+        # (0, 180, 230),   # Electric Cyan
+        # (130, 225, 255), # Soft Ice Blue
+        # (240, 250, 255)  # White-Hot Peak
+        # (10, 30, 80),    # Deep Midnight Blue
+        # (0, 130, 180),   # Electric Teal
+        # (0, 200, 220),   # Bright Cyan
+        # (255, 180, 0),   # Warm Amber (adds striking contrast)
+        # (255, 255, 255)  # White-Hot Peak
+        (15, 15, 45),    # Deep Indigo / Midnight
+        (30, 75, 150),   # Royal Blue
+        (0, 140, 210),   # Vivid Cerulean
+        (50, 215, 255),  # Glowing Aqua
+        (200, 245, 255), # Pale Frost
+        (255, 255, 255)  # Pure White
+    )
 ))
 
 ThemeRegistry.register(ThemePalette(

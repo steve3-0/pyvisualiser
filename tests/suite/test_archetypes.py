@@ -152,9 +152,9 @@ class Arch5(Frame):
 
     def __init__(self, platform):
 
-        super().__init__(platform)
-        # , config=FrameConfig(background=BackgroundStyle(shader='milkdrop', 
-        #                                                                          edge_light=EdgeLightPresets.DEFAULT)))
+        super().__init__(platform,
+               config=FrameConfig(background=BackgroundStyle(shader='milkdrop', 
+                                  edge_light=EdgeLightPresets.DEFAULT)))
         # SpectrumGlow = None
         # SpectrumReact = None
         # edge = EdgeLightStyle(enabled=True, intensity=0.7, width=0.2, softness=1.2, audio_reactivity=0.0)
@@ -163,7 +163,7 @@ class Arch5(Frame):
 
         # cols = ColFramer(self, col_ratios=(4, 1), padpc=0.05, config=FrameConfig(padding=0))
 
-        self += ShaderFrame(self, shader='milkdrop')
+        # self += ShaderFrame(self, shader='milkdrop')
 
         rows = RowFramer(self, row_ratios=(6, 1, 1), padpc=0.0, patch_config=FrameConfig(padding=10))
 

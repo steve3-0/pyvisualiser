@@ -43,7 +43,7 @@ from pyvisualiser.presets.playprogress_presets import PlayProgressPresets
 from pyvisualiser.presets.image_presets import ImagePresets
 from pyvisualiser.presets.text_presets import TextPresets
 
-from pyvisualiser.visualisers.vumeters import VUMeter, VUBar, VUDialMeter
+from pyvisualiser.visualisers.vumeters import VUMeter, VUBar, VUDialMeter, VUImageMeter
 from pyvisualiser.visualisers.spectrum import SpectrumFrame
 from pyvisualiser.visualisers.metadata import MetaImages, MetaText, ArtFrame
 from pyvisualiser.visualisers.playprogress import PlayProgressFrame, CircularProgress, LinearProgress
@@ -236,7 +236,7 @@ class VerifyScreen744_ProfileIsolation(Frame):
         cols = self.add_cols(ratios=(1, 1, 1, 1), padpc=0.02, config=NOPROFILE)
 
         # 1. Raw Analogue VU (NOPROFILE)
-        cols += VUMeter(cols, channel=Channel.LEFT, config=NOPROFILE)
+        cols += VUImageMeter(cols, channel=Channel.LEFT, config=NOPROFILE)
 
         # 2. Raw Digital VU Bar (NOPROFILE)
         cols += VUBar(cols, channel=Channel.MONO, config=NOPROFILE)

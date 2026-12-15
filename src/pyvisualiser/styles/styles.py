@@ -257,11 +257,11 @@ class OutlineStyle:
 
 # --- Analogue VU Meter Dataclasses ---
 ANNOTATE = {'Valign': 'middle', 'text': 'dB', 'colour': 'mid'}
-FONTH = 0.05
-PIVOT = -0.5
-NEEDLELEN = 0.8
-TICKLEN = 0.8
-SCALESLEN = 0.9
+FONTH = 0.06   # Font size
+PIVOT = -0.5   # relative offset for needle pivot
+NEEDLELEN = 0.85
+TICKLEN = 0.85    # distance of ticks
+SCALESLEN = 0.95 # distance of text
 ARCLEN = TICKLEN
 TICK_PC = 0.1
 TICK_W = 3

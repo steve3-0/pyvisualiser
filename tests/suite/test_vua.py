@@ -40,13 +40,13 @@ class VUTungstenScreen(Frame):
         NEEDLE_METER2 = VUNeedleStyle(colour='foreground', width=3, length=0.8, radius_pc=1.0)
 
         METER_BACKGROUND = BackgroundStyle(
-            colour='dark',
-            ambient_glow=AmbientGlowStyle(colour='light', opacity=0.6, radius=1.5, softness=0.7)
+            colour='dark', colour_opacity=0.9,
+            ambient_glow=AmbientGlowStyle(colour='light', opacity=0.7, radius=0.5, softness=0.7)
         )
 
-        METER_OUTLINE = OutlineStyle(width=15, radius=25, colour='dark', glow_intensity=0.05)
+        METER_OUTLINE = OutlineStyle(width=15, radius=25, colour='dark', glow_intensity=0.5, softness=1.0)
 
-        cols = self.add_cols(padpc=0.05, config=FrameConfig(padding=30))
+        cols = self.add_cols(padpc=0.05, config=FrameConfig(padding=5))
         for channel in (Channel.LEFT, Channel.RIGHT):
             meter_style = VUMeterStyle(
                 pivot=-0.5,
@@ -55,7 +55,8 @@ class VUTungstenScreen(Frame):
                 show_peak=True,
                 scale=VUMeterScale(marks=MARKS_METER2, arcs=None, annotate={'text': channel})
             )
-            cols += VUDialMeter(cols, channel=channel, visuals=meter_style, config=FrameConfig(square=False, outline=METER_OUTLINE, background=METER_BACKGROUND))
+            cols += VUDialMeter(cols, channel=channel, visuals=meter_style, config=FrameConfig(outline=METER_OUTLINE , 
+                                background=METER_BACKGROUND))
         
         cols += MetaDataFrame(cols, config=FrameConfig(padding=0, background=None, z_order=10))
 

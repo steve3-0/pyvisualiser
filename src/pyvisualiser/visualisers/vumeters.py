@@ -401,6 +401,9 @@ class VUMeter(Frame):
 
 """ Analogue Dial VU made from vector graphics """
 class VUDialMeter(VUMeter):
+    STYLE_TYPE = VUMeterStyle
+    DEFAULT_PRESET = VUAnalogPresets.DEFAULT
+
     def __init__(
         self,
         parent: Any,
@@ -415,7 +418,7 @@ class VUDialMeter(VUMeter):
         aspect = self._calculate_natural_aspect(visuals)
         base_patch_cfg = patch_config if patch_config is not None else FrameConfig()
         if aspect:
-            base_patch_cfg = replace(base_patch_cfg, lock_aspect=aspect)
+            base_patch_cfg = replace(base_patch_cfg, lock_aspect=False)
 
         super().__init__(parent=parent, channel=channel, config=config, visuals=visuals, 
                          patch_config=base_patch_cfg,
@@ -435,6 +438,9 @@ class VUDialMeter(VUMeter):
 
 """ Analogue VU meter with an image as the background"""
 class VUImageMeter(VUMeter):
+    STYLE_TYPE = VUMeterStyle
+    DEFAULT_PRESET = VUAnalogPresets.MCINTOSH_BLUE_VU
+
     def __init__(
         self,
         parent: Any,

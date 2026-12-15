@@ -310,10 +310,15 @@ class VUAnalogPresets:
             0.9: {'text': '+2', 'width': 3 * 2, 'colour': 'alert'},
             1.0: {'text': '+3', 'width': 3 * 2, 'colour': 'alert'}
             }, 
-            arcs={0.8 * (1 - 0.1): {'width': 3 - 1, 'colour': 'mid'}}, 
+            arcs={0.85 * (1 - 0.1): {'width': 3 - 1, 'colour': 'mid'}}, 
             annotate={'Valign': 'middle', 'text': 'dB', 'colour': 'mid'}, 
             tick_width=3, 
-            tick_radius_pc=0.1),
+            tick_radius_pc=0.1,
+            tick_length = 0.85,
+            tick_colour = 'mid',
+            scale_radius = 0.9,
+            font_height = 0.06,
+        ),
         show_peak = False,
         ballistics=MeterBallisticsPresets.DEFAULT,
         texture_path= None
