@@ -3,9 +3,10 @@ Background system supporting both full-screen and localized sub-frame
 GPU-accelerated procedural backgrounds, edge lighting, shaders, and textures.
 
 v1.0 baloothebear4 Mar 2026   Original ModernGL backgrounds
-v2.3 baloothebear4 Dec 2026   Modular Shader Assets & Local Theme Palette Awareness
+v2.3 baloothebear4 Dec 2026   Modular Shader Assets, Universal Name Matching & Safe Uniform Access
 '''
 import os
+import re
 import time
 import random
 from typing import Optional
@@ -108,7 +109,6 @@ class BackgroundImage:
         self._last_art_ref = None
         self._has_updated_dynamic = False
 
-        # Extract material properties from ImageStyle:
         img_style = self.style.effective_image_style
         default_img = getattr(img_style, 'default_texture', 'blank_art.png') or 'blank_art.png'
         blur_val = getattr(img_style, 'blur', 0.0) or 0.0
@@ -123,11 +123,13 @@ class BackgroundImage:
         self._load_texture()
 
     def _upload_surface(self, surface: pygame.Surface):
-        # Flip Y for OpenGL bottom-left texture origin
         surface = pygame.transform.flip(surface, False, True)
         rgba_data = pygame.image.tostring(surface, "RGBA", False)
         if self.texture is not None:
-            self.texture.release()
+            try:
+                self.texture.release()
+            except Exception:
+                pass
         self.texture = self.context.ctx.texture(surface.get_size(), 4, rgba_data)
         self.texture.build_mipmaps()
         self.texture.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR)
@@ -209,14 +211,18 @@ class BackgroundRenderPass(RenderPass):
         with open(bg_shader_path, 'r', encoding='utf-8') as f:
             composite_src = f.read()
 
-        # 2. Dynamic pattern shader injection (if configured)
-        shader_name = style.shader
-        if shader_name is True:
+        # 2. Extract shader name cleanly (supporting strings or ShaderStyle objects)
+        raw_shader = style.shader
+        if hasattr(raw_shader, 'shader_name'):
+            shader_name = raw_shader.shader_name
+        elif raw_shader is True:
             shader_name = 'balatro'
+        else:
+            shader_name = raw_shader
 
         pattern_code = ""
         if shader_name:
-            pattern_code = self._load_shader_pattern(shader_name)
+            pattern_code = self._load_shader_pattern(str(shader_name))
 
         if not pattern_code:
             pattern_code = "vec4 run_pattern(vec2 s, vec2 c) { return vec4(0.0); }"
@@ -232,65 +238,84 @@ class BackgroundRenderPass(RenderPass):
 
     def _load_shader_pattern(self, shader_name: str) -> str:
         """Loads and wraps an external pattern shader without regex mutations."""
+        if hasattr(shader_name, 'shader_name'):
+            shader_name = shader_name.shader_name
+
+        shaders_dir = os.path.dirname(get_asset_path('shaders', 'background_composite.frag'))
+        target = str(shader_name).lower().replace(" ", "").replace("_", "")
         path = None
-        for ext in ['.frag', '.frag.glsl', '.glsl']:
-            try:
-                p = get_asset_path('shaders', f"{shader_name}{ext}")
-                if os.path.exists(p):
-                    path = p
+        if os.path.exists(shaders_dir):
+            for fname in os.listdir(shaders_dir):
+                base, ext = os.path.splitext(fname)
+                cleaned_base = base.lower().replace(" ", "").replace("_", "")
+                if cleaned_base == target and ext in ('.frag', '.glsl'):
+                    path = os.path.join(shaders_dir, fname)
                     break
-            except Exception:
-                pass
 
         if not path or not os.path.exists(path):
+            for ext in ['.frag', '.frag.glsl', '.glsl']:
+                try:
+                    p = get_asset_path('shaders', f"{shader_name}{ext}")
+                    if os.path.exists(p):
+                        path = p
+                        break
+                except Exception:
+                    pass
+
+        if not path or not os.path.exists(path):
+            print(f"BackgroundRenderPass> Warning: Pattern shader '{shader_name}' not found in {shaders_dir}")
             return ""
 
         try:
             with open(path, 'r', encoding='utf-8') as f:
                 src = f.read()
 
-            # Clean line-based filter to prevent duplicate uniform definitions
             lines = []
             duplicate_uniforms = {
                 'iTime', 'iResolution', 'u_colour', 'u_colour_opacity',
                 'u_volume', 'u_centroid', 'u_flux', 'u_beat', 'u_kurtosis',
-                'u_vu', 'u_bass', 'u_treble', 'v_uv', 'f_colour'
+                'u_vu', 'u_bass', 'u_treble', 'v_uv', 'f_colour', 'f_color', 'fragColor'
             }
             for line in src.splitlines():
                 stripped = line.strip()
                 if stripped.startswith('#version'):
                     continue
-                if stripped.startswith('uniform ') or stripped.startswith('in '):
-                    if any(f" {u}" in stripped for u in duplicate_uniforms):
+                if stripped.startswith('uniform ') or stripped.startswith('in ') or stripped.startswith('out '):
+                    if any(f" {u}" in stripped or f"\t{u}" in stripped for u in duplicate_uniforms):
                         continue
                 lines.append(line)
             clean_src = "\n".join(lines)
 
-            if 'vec4 effect(' in clean_src:
-                return f"""
-                {clean_src}
-                vec4 run_pattern(vec2 screenSize, vec2 screen_coords) {{
-                    return effect(screenSize, screen_coords);
-                }}
-                """
-            elif 'void main(' in clean_src:
-                # Rename main() cleanly without regex substitution on surrounding words
-                clean_src = clean_src.replace("void main()", "void pattern_main()")
-                return f"""
-                vec4 pattern_out = vec4(0.0);
-                {clean_src}
-                vec4 run_pattern(vec2 screenSize, vec2 screen_coords) {{
-                    pattern_out = vec4(0.0, 0.0, 0.0, 1.0);
+            # Redirect f_color, f_colour, and fragColor directly to pattern_out
+            pattern_wrapper = f"""
+            vec4 pattern_out = vec4(0.0);
+            #define f_color pattern_out
+            #define f_colour pattern_out
+            #define fragColor pattern_out
+
+            {clean_src}
+
+            vec4 run_pattern(vec2 screenSize, vec2 screen_coords) {{
+                pattern_out = vec4(0.0, 0.0, 0.0, 1.0);
+                vec2 iResolution = screenSize;
+                #ifdef PATTERN_USES_EFFECT
+                    pattern_out = effect(screenSize, screen_coords);
+                #else
                     pattern_main();
-                    return pattern_out;
+                #endif
+                if (pattern_out.a <= 0.001) {{
+                    pattern_out.a = 1.0;
                 }}
-                """
+                return pattern_out;
+            }}
+            """
+
+            if 'vec4 effect(' in clean_src:
+                return "#define PATTERN_USES_EFFECT 1\n" + pattern_wrapper
             else:
-                return f"""
-                vec4 run_pattern(vec2 screenSize, vec2 screen_coords) {{
-                    {clean_src}
-                }}
-                """
+                pattern_wrapper = re.sub(r'\bvoid\s+main\s*\(\s*(void)?\s*\)', 'void pattern_main()', pattern_wrapper)
+                return pattern_wrapper
+
         except Exception as e:
             print(f"BackgroundRenderPass> Error loading shader '{shader_name}': {e}")
             return ""
@@ -332,7 +357,7 @@ class BackgroundRenderPass(RenderPass):
                 moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA
             )
 
-            # Uniforms
+            # Uniforms (Safely guarded)
             if 'iTime' in self.prog:
                 self.prog['iTime'].value = float(time.time() - self.start_time)
             if 'iResolution' in self.prog:
@@ -372,18 +397,23 @@ class BackgroundRenderPass(RenderPass):
                 op = float(self.style.colour_opacity) if self.style.colour is not None else 0.0
                 self.prog['u_colour_opacity'].value = min(1.0, max(0.0, op))
 
-            # Texture
+            # Texture (Strictly guarded against KeyError when optimized out by compiler)
             if self.image.texture:
                 self.image.texture.use(location=0)
-                self.prog['u_texture'].value = 0
-                img_style = self.style.effective_image_style
-                op = min(1.0, max(0.0, float(img_style.opacity)))
-                self.prog['u_texture_opacity'].value = op
-                self.prog['u_has_texture'].value = True
+                if 'u_texture' in self.prog:
+                    self.prog['u_texture'].value = 0
+                if 'u_texture_opacity' in self.prog:
+                    img_style = self.style.effective_image_style
+                    op = min(1.0, max(0.0, float(img_style.opacity)))
+                    self.prog['u_texture_opacity'].value = op
+                if 'u_has_texture' in self.prog:
+                    self.prog['u_has_texture'].value = True
             else:
                 self.context.empty_texture.use(location=0)
-                self.prog['u_texture'].value = 0
-                self.prog['u_has_texture'].value = False
+                if 'u_texture' in self.prog:
+                    self.prog['u_texture'].value = 0
+                if 'u_has_texture' in self.prog:
+                    self.prog['u_has_texture'].value = False
 
             # Vignette
             v = self.style.vignette
@@ -410,10 +440,13 @@ class BackgroundRenderPass(RenderPass):
             if ag and 'u_ambient_opacity' in self.prog:
                 if not isinstance(ag, AmbientGlowStyle):
                     ag = AmbientGlowStyle()
-                self.prog['u_ambient_colour'].value = resolver(ag.colour)
+                if 'u_ambient_colour' in self.prog:
+                    self.prog['u_ambient_colour'].value = resolver(ag.colour)
                 self.prog['u_ambient_opacity'].value = float(ag.opacity)
-                self.prog['u_ambient_radius'].value = float(ag.radius)
-                self.prog['u_ambient_softness'].value = float(ag.softness)
+                if 'u_ambient_radius' in self.prog:
+                    self.prog['u_ambient_radius'].value = float(ag.radius)
+                if 'u_ambient_softness' in self.prog:
+                    self.prog['u_ambient_softness'].value = float(ag.softness)
             elif 'u_ambient_opacity' in self.prog:
                 self.prog['u_ambient_opacity'].value = 0.0
 
@@ -422,7 +455,8 @@ class BackgroundRenderPass(RenderPass):
             if rg and 'u_reactive_intensity' in self.prog:
                 if not isinstance(rg, ReactiveGlowStyle):
                     rg = ReactiveGlowStyle()
-                self.prog['u_reactive_colour'].value = resolver(rg.colour)
+                if 'u_reactive_colour' in self.prog:
+                    self.prog['u_reactive_colour'].value = resolver(rg.colour)
                 self.prog['u_reactive_intensity'].value = float(self.lighting.reactive_intensity)
             elif 'u_reactive_intensity' in self.prog:
                 self.prog['u_reactive_intensity'].value = 0.0
@@ -432,7 +466,8 @@ class BackgroundRenderPass(RenderPass):
             if pa and 'u_peak_intensity' in self.prog:
                 if not isinstance(pa, PeakAccentStyle):
                     pa = PeakAccentStyle()
-                self.prog['u_peak_accent_colour'].value = resolver(pa.colour)
+                if 'u_peak_accent_colour' in self.prog:
+                    self.prog['u_peak_accent_colour'].value = resolver(pa.colour)
                 self.prog['u_peak_intensity'].value = float(self.lighting.peak_intensity)
             elif 'u_peak_intensity' in self.prog:
                 self.prog['u_peak_intensity'].value = 0.0
@@ -441,7 +476,8 @@ class BackgroundRenderPass(RenderPass):
             sf = self.style.starfield
             if isinstance(sf, StarfieldStyle) and 'u_starfield_density' in self.prog:
                 self.prog['u_starfield_density'].value = float(sf.density)
-                self.prog['u_starfield_speed'].value = float(sf.speed)
+                if 'u_starfield_speed' in self.prog:
+                    self.prog['u_starfield_speed'].value = float(sf.speed)
             elif 'u_starfield_density' in self.prog:
                 self.prog['u_starfield_density'].value = 0.0
 
@@ -449,8 +485,10 @@ class BackgroundRenderPass(RenderPass):
             sd = self.style.stardrive
             if isinstance(sd, StardriveStyle) and 'u_stardrive_density' in self.prog:
                 self.prog['u_stardrive_density'].value = float(sd.density)
-                self.prog['u_stardrive_speed'].value = float(sd.speed)
-                self.prog['u_comet_length'].value = float(sd.comet_length)
+                if 'u_stardrive_speed' in self.prog:
+                    self.prog['u_stardrive_speed'].value = float(sd.speed)
+                if 'u_comet_length' in self.prog:
+                    self.prog['u_comet_length'].value = float(sd.comet_length)
             elif 'u_stardrive_density' in self.prog:
                 self.prog['u_stardrive_density'].value = 0.0
 
@@ -467,16 +505,20 @@ class BackgroundRenderPass(RenderPass):
             edge_style = self.style.edge_light
             if edge_style and 'u_edge_intensity' in self.prog:
                 self.prog['u_edge_intensity'].value = float(edge_style.intensity)
-                self.prog['u_edge_width'].value = float(edge_style.width)
-                self.prog['u_edge_softness'].value = float(edge_style.softness)
-                self.prog['u_edge_audio_reactivity'].value = float(edge_style.audio_reactivity)
+                if 'u_edge_width' in self.prog:
+                    self.prog['u_edge_width'].value = float(edge_style.width)
+                if 'u_edge_softness' in self.prog:
+                    self.prog['u_edge_softness'].value = float(edge_style.softness)
+                if 'u_edge_audio_reactivity' in self.prog:
+                    self.prog['u_edge_audio_reactivity'].value = float(edge_style.audio_reactivity)
             elif 'u_edge_intensity' in self.prog:
                 self.prog['u_edge_intensity'].value = 0.0
 
+            raw_shader = self.style.shader
+            has_shader = bool(raw_shader and (getattr(raw_shader, 'shader_name', None) or raw_shader is not False))
             if 'u_use_pattern' in self.prog:
-                self.prog['u_use_pattern'].value = bool(self.style.shader)
+                self.prog['u_use_pattern'].value = has_shader
 
-            # Draw
             self.quad_vao.render(moderngl.TRIANGLE_STRIP)
 
         finally:
@@ -524,14 +566,12 @@ class BackgroundBase:
         if not colour_token:
             return (0.0, 0.0, 0.0)
 
-        # 1. Local Frame theme dictionary precedence (Backlog B7.6-B)
         frame_colours = getattr(self.frame, 'colours', None)
         if frame_colours and isinstance(frame_colours, dict) and colour_token in frame_colours:
             raw = frame_colours[colour_token]
             if isinstance(raw, (tuple, list)) and len(raw) >= 3:
                 return (raw[0] / 255.0, raw[1] / 255.0, raw[2] / 255.0)
 
-        # 2. Global ProfileManager fallback
         return ProfileManager.resolve_color_float(colour_token)
 
     def update(self, audio: Optional[AudioSnapshot] = None, media: Optional[MediaSnapshot] = None):

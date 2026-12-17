@@ -107,11 +107,12 @@ float hashstar(vec2 p) {
 void main() {
     vec4 colour = vec4(u_colour, u_colour_opacity);
 
-    // 1. Dynamic Pattern Shader
+    // 1. Dynamic Pattern Shader (Updates both RGB and Alpha)
     if (u_use_pattern) {
         vec2 screen_coords = u_frame_offset + v_uv * u_frame_size;
         vec4 pattern_col = run_pattern(u_screen_size, screen_coords);
         colour.rgb = mix(colour.rgb, pattern_col.rgb, pattern_col.a);
+        colour.a = max(colour.a, pattern_col.a);
     }
 
     // 2. Texture Layer
@@ -133,6 +134,7 @@ void main() {
         float dist = length(centered_uv);
         float glow = 1.0 - smoothstep(u_ambient_radius - u_ambient_softness, u_ambient_radius + u_ambient_softness, dist);
         colour.rgb = mix(colour.rgb, u_ambient_colour, clamp(glow * u_ambient_opacity, 0.0, 1.0));
+        colour.a = max(colour.a, glow * u_ambient_opacity);
     }
 
     // 5. Reactive Center Pulse
@@ -177,6 +179,7 @@ void main() {
                 float size = 0.1 * n;
                 float star = 1.0 - smoothstep(0.0, size, length(pos));
                 colour.rgb += vec3(star * n);
+                colour.a = max(colour.a, star * n);
             }
         }
     }
@@ -206,7 +209,9 @@ void main() {
                 float angular_dist = abs(cell_f.x);
                 float radial_streak = smoothstep(streak_len * 2.0, 0.0, abs(cell_f.y)) * smoothstep(0.18, 0.01, angular_dist);
                 float fade = smoothstep(0.0, 0.15, depth) * (1.0 - smoothstep(0.85, 1.0, depth));
-                colour.rgb += vec3(0.85, 0.93, 1.0) * radial_streak * fade * (0.4 + 0.6 * rnd);
+                vec3 streak_col = vec3(0.85, 0.93, 1.0) * radial_streak * fade * (0.4 + 0.6 * rnd);
+                colour.rgb += streak_col;
+                colour.a = max(colour.a, radial_streak * fade);
             }
         }
     }
@@ -226,6 +231,7 @@ void main() {
         vec3 col2 = u_colour * 25.0 + 0.05;
         vec3 cloud_rgb = mix(col1, col2, pow(blend, 1.4));
         colour.rgb = mix(colour.rgb, cloud_rgb * brightness * vig, u_cloud_opacity);
+        colour.a = max(colour.a, u_cloud_opacity * vig);
     }
 
     // 11. Panel Edge Ambient Lighting
@@ -234,6 +240,7 @@ void main() {
         float audio_boost = 1.0 + pow(max(0.0, u_audio_vu), 0.5) * u_edge_audio_reactivity;
         vec3 edge_col = mix(u_colour, vec3(1.0), 0.7) + 0.05;
         colour.rgb += edge_col * edge * u_edge_intensity * audio_boost;
+        colour.a = max(colour.a, edge * u_edge_intensity);
     }
 
     f_colour = colour;

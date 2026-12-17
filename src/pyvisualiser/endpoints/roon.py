@@ -370,11 +370,11 @@ class RoonEndpoint(MetaData):
                 discover = RoonDiscovery(core_id)
                 # Debug: See what discovery returns
                 all_servers = discover.all()
-                print(f"DEBUG: Discovered servers: {all_servers}")
+                # print(f"DEBUG: Discovered servers: {all_servers}")
                 server = self._find_best_server(all_servers)
                 self._cache_server(server)  # Cache the selected server for future runs
                 discover.stop()
-                print(f"DEBUG: Selected server: {server}")
+                # print(f"DEBUG: Selected server: {server}")
 
             if server:
                 # Retry loop to handle Errno 49 / intermittent binding issues
