@@ -10,11 +10,13 @@ from    pyvisualiser.endpoints.roon import RoonEndpoint
 from    pyvisualiser.core.displaydriver import GraphicsDriver
 
 from    pyvisualiser.core.framecore import ListNext
+from    pyvisualiser.core.web_control import *
 from    pyvisualiser.styles.snapshots import AudioSnapshot, MediaSnapshot
 from    pyvisualiser.core.profile import ProfileManager
 from    pyvisualiser.profiles.standard_profiles import *
 from    pygame.locals import *   # this pulls down all the K_* constants
 import  time
+import  queue
 from    events import Events
 import  numpy as np
 
@@ -182,7 +184,9 @@ class ScreenController:
         self.platform       = Platform(self.events, hw_platform)
 
         """ Setup the event callbacks """
-        EventHandler(self.events, self.platform, self.screenEvents, self.keyEvents)
+        self.event_handler = EventHandler(self.events, self.platform, self.screenEvents, self.keyEvents)
+        self._web_commands = queue.Queue()
+        self.web_server = None
 
         """Set up the screen for inital Mode"""
         self.startScreen    = screens[0].__name__
@@ -194,6 +198,42 @@ class ScreenController:
         self.screens        = {}    # dict for the screen objects
 
         self.reload_screens()
+
+    def enqueue_web_command(self, command, value=None):
+        """Queue a web command for execution on the render thread."""
+        self._web_commands.put((command, value))
+
+    def _process_web_commands(self):
+        """Apply queued web commands on the main/render thread."""
+        while True:
+            try:
+                command, value = self._web_commands.get_nowait()
+            except queue.Empty:
+                break
+
+            if command == 'next':
+                self.platform.clear_screen()
+                self.events.Screen('next')
+            elif command == 'previous':
+                self.platform.clear_screen()
+                self.events.Screen('previous')
+            elif command == 'next_profile':
+                # Match the physical UP-arrow mapping.
+                self.events.Screen('previous_profile')
+            elif command == 'previous_profile':
+                # Match the physical DOWN-arrow mapping.
+                self.events.Screen('next_profile')
+            elif command == 'chain_mode':
+                self.event_handler.track_rotate = bool(value)
+                print("Web control> chain mode", self.event_handler.track_rotate)
+
+    def get_web_state(self):
+        """Return a small read-only snapshot for the browser UI."""
+        return {
+            'screen': str(self.activeScreen),
+            'profile': str(getattr(self.active_profile, 'name', 'Unknown')),
+            'chain_mode': bool(self.event_handler.track_rotate),
+        }
 
     def reload_screens(self) -> None:
         """Rebuilds screens against the current ProfileManager active profile."""
@@ -325,10 +365,14 @@ class ScreenController:
         loop_count = 0
         CRITICAL_LOOPTIME = (1024000/44100)
         print("ScreenController.run> startup configured profiles-> ", ProfileManager.list_profile_names())
+        # from web_control import WebControlServer
+        self.web_server = WebControlServer(self, host='0.0.0.0', port=8765)
+        self.web_server.start()
 
         # main loop
         while(self.activeScreen != 'exit'):
             self.events.Control('check_keys')
+            self._process_web_commands()
 
 
             
@@ -400,9 +444,14 @@ class ScreenController:
                     loop_count = 0
                 loop_count += 1
 
-        self.events.Control('exit')   
+        self.events.Control('exit')
+        if self.web_server is not None:
+            self.web_server.stop()
 
     def stop(self):
+        if self.web_server is not None:
+            self.web_server.stop()
+            self.web_server = None
         self.platform.stop()
     
  
