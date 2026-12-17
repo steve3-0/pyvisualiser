@@ -242,6 +242,7 @@ class PlayProgressStyle:
     radius: int = 30 # rounded end type or - for straight
     text_style: TextStyle = field(default_factory=TextStyle) # formatting applied to the text represented
     colour: str = 'mid' 
+    thickness_pc: float = 0.3
 
 
 @dataclass(frozen=True)

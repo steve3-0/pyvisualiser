@@ -1,39 +1,33 @@
 #!/usr/bin/env python
 """
- Visualiser classes for MetaData
-    - album/track/artist 
-    - source
-    - volume
-    - data rate
+Visualiser classes for MetaData and Play Progress
+    - Linear progress bars (capsule/square SDF)
+    - Circular progress dials
+    - Dynamic elapsed/remaining timecode formatting
 
- Part of pyvisualiser
+Part of pyvisualiser
 
- v1.0 Baloothebear4 Apr 2026
-   - refactored from frames.py
-   -added source & volume classes
-   
+v1.0 Baloothebear4 Apr 2026   Refactored from frames.py
+v2.3 Baloothebear4 Dec 2026   Standardized GLES/GL shaders & dynamic uniform propagation
 """
 
 from collections.abc import Callable
 from typing import Optional, Union, Tuple, Dict, Any
 from dataclasses import replace
 
-from    pyvisualiser.core.framecore  import Frame, RowFramer, ColFramer, get_asset_path, Smoother
-from    pyvisualiser.core.components import Line, Box, Image, Text
-from    pyvisualiser.visualisers.glvisualisers import ShaderFrame
-from    pyvisualiser.visualisers.text import TextFrame
-from    pyvisualiser.core.frame_config import FrameConfig, CENTRED, FullScale, PI, SQUARE
-from    pyvisualiser.styles.styles import TextStyle, PlayProgressStyle, ImageStyle, BarStyle, ShaderStyle
-# from    pyvisualiser.styles.profiles import ProfileManager
+from pyvisualiser.core.framecore import Frame, RowFramer, ColFramer, get_asset_path, Smoother
+from pyvisualiser.core.components import Line, Box, Image, Text
+from pyvisualiser.visualisers.glvisualisers import ShaderFrame
+from pyvisualiser.visualisers.text import TextFrame
+from pyvisualiser.core.frame_config import FrameConfig, CENTRED, FullScale, PI, SQUARE
+from pyvisualiser.styles.styles import TextStyle, PlayProgressStyle, ImageStyle, BarStyle, ShaderStyle
+from pyvisualiser.core.profile import ProfileManager
 from pyvisualiser.styles.base_defs import *
 from pyvisualiser.styles.snapshots import MediaSnapshot
 from pyvisualiser.presets.playprogress_presets import *
 
-
-""" Play progress indicators frame for displaying elapsed and remaining time with a visual progress bar."""
-
-
 MAX_WIDTH_TEXT = "22:22"
+
 
 class TimecodeMixin:
     """Mixin providing formatted elapsed, remaining, and duration timecodes."""
@@ -47,32 +41,93 @@ class TimecodeMixin:
     def _resolve_platform(self, platform: Optional[Any] = None) -> Any:
         return platform if platform is not None else getattr(self, "platform", None)
 
-    def _update_elapsed(self, platform: Optional[Any] = None, audio = None, media = None) -> str:
-        # print("TimecodeMixin",audio, media)
-        if media is not None:
-            elapsed = media.elapsed
-        else:
-            print("TimecodeMixin > WARNING: audio is None",audio)
-
+    def _update_elapsed(self, platform: Optional[Any] = None, audio=None, media: Optional[MediaSnapshot] = None) -> str:
+        elapsed = media.elapsed if media is not None else 0.0
         return f"{self._format_seconds(elapsed)}"
 
-    def _update_remaining(self, platform: Optional[Any] = None, audio = None, media = None) -> str:
+    def _update_remaining(self, platform: Optional[Any] = None, audio=None, media: Optional[MediaSnapshot] = None) -> str:
         if media is not None:
-            duration = media.duration
-            elapsed = media.elapsed
+            remaining = max(0.0, media.duration - media.elapsed)
         else:
-            print("TimecodeMixin > WARNING: audio is None",audio)
-        return f"{self._format_seconds(duration - elapsed)}"
+            remaining = 0.0
+        return f"{self._format_seconds(remaining)}"
 
-    def _update_duration(self, platform: Optional[Any] = None, audio = None, media = None) -> str:
-        if media is not None:
-            duration = media.duration
-        else:
-            print("TimecodeMixin > WARNING: audio is None",audio)
+    def _update_duration(self, platform: Optional[Any] = None, audio=None, media: Optional[MediaSnapshot] = None) -> str:
+        duration = media.duration if media is not None else 0.0
         return f"{self._format_seconds(duration)}"
 
 
-class CircularProgress(TimecodeMixin,Frame):
+class ProgressShaderFrame(ShaderFrame):
+    """
+    Specialized ShaderFrame that extracts progress and styling from MediaSnapshot
+    and PlayProgressStyle, binding uniforms cleanly every frame.
+    """
+    def __init__(self, parent, shader: str, progress_style: PlayProgressStyle, **kwargs):
+        self.parent_frame = parent
+        self.progress_style = progress_style
+        self._current_progress = 0.0
+        super().__init__(
+            parent,
+            shader=shader,
+            visuals=ShaderStyle(shader_name=shader, colour=progress_style.colour),
+            **kwargs
+        )
+
+    def update_screen(self, audio=None, media: Optional[MediaSnapshot] = None):
+        if media is not None:
+            if hasattr(media, 'progress_pc') and media.progress_pc is not None:
+                self._current_progress = float(media.progress_pc)
+            elif hasattr(media, 'duration') and media.duration > 0:
+                self._current_progress = float(media.elapsed / media.duration)
+
+        return super().update_screen(audio=audio, media=media)
+
+    def update_uniforms(self):
+        super().update_uniforms()
+        if not self.prog:
+            return
+
+        prog = self.prog
+
+        # 1. Normalized progress ratio (0.0 to 1.0)
+        if 'u_progress' in prog:
+            prog['u_progress'].value = max(0.0, min(1.0, float(self._current_progress)))
+
+        # 2. Track thickness percentage
+        thick = getattr(self.progress_style, 'thickness_pc', 0.6)
+        if 'u_thickness_pc' in prog:
+            prog['u_thickness_pc'].value = float(thick if thick is not None else 0.6)
+        elif 'u_thickness' in prog:
+            prog['u_thickness'].value = float(thick if thick is not None else 0.6)
+
+        # 3. Corner radius / cap roundness
+        # radius <= 0 means straight / sharp; radius > 0 means rounded
+        rad_style = getattr(self.progress_style, 'radius', 30)
+        cap_roundness = 0.0 if (rad_style is not None and rad_style <= 0) else 1.0
+
+        if 'u_corner_radius' in prog:
+            prog['u_corner_radius'].value = float(cap_roundness)
+        if 'u_radius' in prog:
+            prog['u_radius'].value = float(rad_style if rad_style is not None else 30.0)
+
+        # 4. Resolved foreground color with theme precedence
+        if 'u_colour' in prog:
+            col_token = self.progress_style.colour
+            frame_colours = getattr(self, 'colours', None)
+            if not frame_colours and hasattr(self, 'parent_frame') and self.parent_frame is not None:
+                frame_colours = getattr(self.parent_frame, 'colours', None)
+
+            if frame_colours and isinstance(frame_colours, dict) and col_token in frame_colours:
+                raw = frame_colours[col_token]
+                if isinstance(raw, (tuple, list)) and len(raw) >= 3:
+                    prog['u_colour'].value = (raw[0] / 255.0, raw[1] / 255.0, raw[2] / 255.0)
+                else:
+                    prog['u_colour'].value = ProfileManager.resolve_color_float(col_token)
+            else:
+                prog['u_colour'].value = ProfileManager.resolve_color_float(col_token)
+
+
+class CircularProgress(TimecodeMixin, Frame):
     """Circular progress dial with centered timecode readout."""
     @property
     def title(self):
@@ -82,7 +137,7 @@ class CircularProgress(TimecodeMixin,Frame):
     def type(self):
         return 'Test'
 
-    INTRINSIC_ASPECT_RATIO = SQUARE  # Circular progress is inherently square
+    INTRINSIC_ASPECT_RATIO = SQUARE
 
     def __init__(
         self,
@@ -92,24 +147,29 @@ class CircularProgress(TimecodeMixin,Frame):
         update_elapsed: Optional[Callable[[], str]] = None,
         update_remaining: Optional[Callable[[], str]] = None,
         *,
-        patch_config:Optional[FrameConfig] = None,
+        patch_config: Optional[FrameConfig] = None,
         patch_visuals: Optional[PlayProgressStyle] = None,
     ):
         aspect = True if config is not None else 1.0
-        super().__init__(parent, config=config, visuals=visuals, patch_visuals=patch_visuals, patch_config=FrameConfig(lock_aspect=aspect, outline=False))
+        super().__init__(
+            parent,
+            config=config,
+            visuals=visuals,
+            patch_visuals=patch_visuals,
+            patch_config=FrameConfig(lock_aspect=aspect, outline=False)
+        )
 
         self._elapsed_fn = update_elapsed
         self._remaining_fn = update_remaining
         self.configure()
 
     def configure(self):
-        self += ShaderFrame(
+        self += ProgressShaderFrame(
             self,
             shader='progressdial',
-            config=self.config,
-            visuals=ShaderStyle(shader_name='progressdial', colour=self.style.colour)
+            progress_style=self.style,
+            patch_config=FrameConfig(outline=False, align=('centre', 'middle'))
         )
-        # text_style = replace(self.visuals.text_style, justify=('centre', 'middle'), colour=self.visuals.colour)
         self += TextFrame(
             self,
             text=MAX_WIDTH_TEXT,
@@ -119,12 +179,11 @@ class CircularProgress(TimecodeMixin,Frame):
         )
 
 
-
-class LinearProgress(TimecodeMixin,Frame):
-    """Linear progress dial with timecode readout."""
+class LinearProgress(TimecodeMixin, Frame):
+    """Linear progress bar with multiple text/track arrangement formats."""
     @property
     def title(self):
-        return ' Linear Progress pay bar'
+        return 'Linear Progress bar'
 
     @property
     def type(self):
@@ -138,18 +197,15 @@ class LinearProgress(TimecodeMixin,Frame):
         update_elapsed: Optional[Callable[[], str]] = None,
         update_remaining: Optional[Callable[[], str]] = None,
         *,
-        patch_config:Optional[FrameConfig] = None,
+        patch_config: Optional[FrameConfig] = None,
         patch_visuals: Optional[PlayProgressStyle] = None,
-        ):
-        
+    ):
         super().__init__(parent, config=config, visuals=visuals, patch_config=patch_config, patch_visuals=patch_visuals)
-
         self._elapsed_fn = update_elapsed
-        self._remaining_fn = update_remaining 
+        self._remaining_fn = update_remaining
         self.configure()
 
     def configure(self):
-
         if self.style.format in "linear_ends":
             self._linear_ends()
         elif self.style.format in "linear_under":
@@ -157,107 +213,101 @@ class LinearProgress(TimecodeMixin,Frame):
         elif self.style.format in "linear_above":
             self._linear_above()
         else:
-            print("LinearProgress.WARNING> unknown PlayProgressMode ", self.style.format)
-        
+            print("LinearProgress.WARNING> unknown PlayProgressMode", self.style.format)
 
     def _linear_ends(self):
-        # 1. linear_end   :   elapsed time text |----elapsed bar--- | remainining time text
-        # 
-        # print("linear ends ", self.config, self.style)
-        cols = ColFramer(self, ratios=(1,8,1))  # This set of ratios is key to proportion of text size
+        # Format 1: [ elapsed time ] |---- track ----| [ remaining time ]
+        cols = ColFramer(self, ratios=(1, 8, 1))
 
-        cols += TextFrame(cols,
+        cols += TextFrame(
+            cols,
             text=MAX_WIDTH_TEXT,
-            # patch_config=FrameConfig(outline=False),
             patch_visuals=TextStyle(colour=self.style.colour),
             update_fn=self._elapsed_fn
         )
-        cols += ShaderFrame(cols, shader='linprogress', 
-                            visuals=ShaderStyle(shader_name='linprogress', colour=self.style.colour),
-                            patch_config=FrameConfig(outline=False))
-        text_style = TextStyle(colour=self.style.colour)
-        cols += TextFrame(cols,
+        cols += ProgressShaderFrame(
+            cols,
+            shader='linprogress',
+            progress_style=self.style,
+            patch_config=FrameConfig(outline=False)
+        )
+        cols += TextFrame(
+            cols,
             text=MAX_WIDTH_TEXT,
-            # patch_config=FrameConfig(outline=False),
             visuals=TextStyle(colour=self.style.colour),
             update_fn=self._remaining_fn
         )
 
     def _linear_under(self):
-        # 2. linear_under :   -----------------------elapsed bar---------------------------
-        #                     elapsed time text |                   | remainining time text
-        self += ShaderFrame(self, shader='linprogress', 
-                            visuals=ShaderStyle(shader_name='linprogress', colour=self.style.colour),
-                            patch_config=FrameConfig(align=('centre', 'top'), scalers=(1.0,0.5), outline=False))
+        # Format 2: [ ---------------- track ---------------- ]
+        #           [ elapsed time ]           [ remaining time ]
+        self += ProgressShaderFrame(
+            self,
+            shader='linprogress',
+            progress_style=self.style,
+            patch_config=FrameConfig(align=('centre', 'top'), scalers=(1.0, 0.5), outline=False)
+        )
 
-        text_style = TextStyle(justify=('left', 'bottom'), colour=self.style.colour)
-        self += TextFrame(self,
+        text_style_l = TextStyle(justify=('left', 'bottom'), colour=self.style.colour)
+        self += TextFrame(
+            self,
             text=MAX_WIDTH_TEXT,
-            config=FrameConfig(align=('left', 'bottom'), scalers=(1.0,0.5)),
-            visuals=text_style,
+            config=FrameConfig(align=('left', 'bottom'), scalers=(1.0, 0.5)),
+            visuals=text_style_l,
             update_fn=self._elapsed_fn
         )
-        text_style = TextStyle(justify=('right', 'bottom'), colour=self.style.colour)
-        self += TextFrame(self,
+
+        text_style_r = TextStyle(justify=('right', 'bottom'), colour=self.style.colour)
+        self += TextFrame(
+            self,
             text=MAX_WIDTH_TEXT,
-            config=FrameConfig(align=('right', 'bottom'),scalers=(1.0,0.5)),
-            visuals=text_style,
+            config=FrameConfig(align=('right', 'bottom'), scalers=(1.0, 0.5)),
+            visuals=text_style_r,
             update_fn=self._remaining_fn
         )
 
     def _linear_above(self):
-        # 3. linear_above :   elapsed time text |                   | remainining time text
-        #                     -----------------------elapsed bar---------------------------
-        #                     
-        text_style = TextStyle(justify=('left', 'top'), colour=self.style.colour)
-        self += TextFrame(self,
+        # Format 3: [ elapsed time ]           [ remaining time ]
+        #           [ ---------------- track ---------------- ]
+        text_style_l = TextStyle(justify=('left', 'top'), colour=self.style.colour)
+        self += TextFrame(
+            self,
             text=MAX_WIDTH_TEXT,
-            config=FrameConfig(align=('left', 'top'), scalers=(1.0,0.5)),
-            visuals=text_style,
+            config=FrameConfig(align=('left', 'top'), scalers=(1.0, 0.5)),
+            visuals=text_style_l,
             update_fn=self._elapsed_fn
         )
-        text_style = TextStyle(justify=('right', 'top'), colour=self.style.colour)
-        self += TextFrame(self,
+
+        text_style_r = TextStyle(justify=('right', 'top'), colour=self.style.colour)
+        self += TextFrame(
+            self,
             text=MAX_WIDTH_TEXT,
-            config=FrameConfig(align=('right', 'top'),scalers=(1.0,0.5)),
-            visuals=text_style,
+            config=FrameConfig(align=('right', 'top'), scalers=(1.0, 0.5)),
+            visuals=text_style_r,
             update_fn=self._remaining_fn
         )
-        self += ShaderFrame(self, shader='linprogress', 
-                            visuals=ShaderStyle(shader_name='linprogress', colour=self.style.colour),
-                            patch_config=FrameConfig(align=('centre', 'bottom'), scalers=(1.0,0.5), outline=False))
 
-"""
-
-Playprogress Frame displays visually and in text, track time elapsed and remaining.
-Comprises 3 formats to ensure that the text is always readable.  For narrow frames text will be reduced to become unreadable
-
-1. linear_end   :   elapsed time text |----elapsed bar--- | remainining time text
-2. linear_under :   -----------------------elapsed bar---------------------------
-                    elapsed time text |                   | remainining time text
-3. circular     :   elapased bar in a circle, remaining text in the centre
-
-Plus
-4. auto         : automatic selects the playprogress format dependent on the available width of the Frame:
-                    - format 1 for wide frames > 2/3 of screen width
-                    - format 2 for narrow frames for > 1/3 < 1/8 of screen width
-                    - format 3 for very narrow frames <1/8 of screen width
->>> consider if there is a value of text height that is the trigger to switch formats rather than screen width %age?
-
-"""
-
+        self += ProgressShaderFrame(
+            self,
+            shader='linprogress',
+            progress_style=self.style,
+            patch_config=FrameConfig(align=('centre', 'bottom'), scalers=(1.0, 0.5), outline=False)
+        )
 
 
 class PlayProgressFrame(TimecodeMixin, Frame):
-
+    """
+    Master PlayProgress Frame displaying elapsed/remaining text and visual track.
+    Automatically selects optimal arrangement format based on aspect ratio.
+    """
     STYLE_TYPE = PlayProgressStyle
     DEFAULT_PRESET = PlayProgressPresets.DEFAULT
 
     _PROGRESS_CLASSES = (
-            ("linear_ends", LinearProgress),
-            ("linear_under", LinearProgress),
-            ("linear_above", LinearProgress),
-            ("circular", CircularProgress),
+        ("linear_ends", LinearProgress),
+        ("linear_under", LinearProgress),
+        ("linear_above", LinearProgress),
+        ("circular", CircularProgress),
     )
 
     def __init__(
@@ -267,51 +317,38 @@ class PlayProgressFrame(TimecodeMixin, Frame):
         config: Optional[FrameConfig] = None,
         visuals: Optional[PlayProgressStyle] = None,
         *,
-        patch_config:Optional[FrameConfig] = None,
+        patch_config: Optional[FrameConfig] = None,
         patch_visuals: Optional[PlayProgressStyle] = None,
     ) -> None:
-
-        super().__init__(parent=parent, config=config, visuals=visuals, patch_config=patch_config, patch_visuals=patch_visuals )
+        super().__init__(parent=parent, config=config, visuals=visuals, patch_config=patch_config, patch_visuals=patch_visuals)
         self.source_key = source_key
         self.configure()
 
-
     def configure(self) -> None:
-        # self.frames = []
-        """Select and initialize the progress widget for the current format."""
         fmt = self._auto_select_format(self.style.format)
 
         for key, progress_class in self._PROGRESS_CLASSES:
             if key in fmt:
-                # visuals=replace(self.progress_style, format=fmt)
-                self += progress_class(self, visuals=self.style,
-                                             update_elapsed=self._update_elapsed, 
-                                             update_remaining=self._update_remaining,
-                                             patch_config=FrameConfig(outline=False), 
-                                             patch_visuals=PlayProgressStyle(format=key))
+                self += progress_class(
+                    self,
+                    visuals=self.style,
+                    update_elapsed=self._update_elapsed,
+                    update_remaining=self._update_remaining,
+                    patch_config=FrameConfig(outline=False),
+                    patch_visuals=PlayProgressStyle(format=key)
+                )
                 return
 
         print(f"PlayProgressFrame.WARNING> unknown PlayProgressMode {fmt!r}")
 
-    # """ Automatically Work out which format to use """
+    def _auto_select_format(self, format_spec: str) -> str:
+        if "auto" not in format_spec:
+            return format_spec
 
-    def _auto_select_format(self, format):
-        if "auto" not in format: return format
-
-        framewidth_ratio = self.w/self.screen_wh[0]
-        aspect_ratio = self.h/self.w
+        aspect_ratio = self.h / max(1.0, float(self.w))
         if aspect_ratio < 0.15:
-            format = "linear_ends"
-            # best when frame is long and thin
-
+            return "linear_ends"
         elif aspect_ratio > 0.5:
-            format= "circular"
-            # Best when its a square or tall thin frame
-
+            return "circular"
         else:
-            format = "linear_under"
-            # best when is a rectangle frame
-
-        # print("auto =", format, framewidth_ratio, aspect_ratio)
-        return format
-    
+            return "linear_under"

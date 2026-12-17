@@ -48,8 +48,8 @@ class GLmeshScreen(Frame):
 
 
 SHADERS1 = ["supernova", "milkdrop","starvis","liquidorb"]#,"discosun"]# , "pinkball", "spiralclouds", "warping"]
-SHADERS2 = [ "pinkball","kalidoscope","warping", "balatro"]# "spiralclouds", "",cloudflight]
-SHADERS3 = [ "circles","progressdial"]#"thegrid"]# "spiralclouds", "",cloudflight]
+SHADERS2 = [ "pinkball","kalidoscope"]# "spiralclouds", "",cloudflight]
+SHADERS3 = [ "warping", "balatro"]#"thegrid"]# "spiralclouds", "",cloudflight]
 
 class GLTestScreen1(Frame):
     @property

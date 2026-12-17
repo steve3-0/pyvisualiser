@@ -5,7 +5,7 @@
 # Core audio, math, and rendering libraries
 numpy>=1.24.0
 scipy>=1.10.0
-pygame>=2.5.0
+pygame-ce>=2.5.0
 moderngl>=5.8.0
 glcontext>=3.0.0
 pyaudio>=0.2.13
@@ -24,6 +24,4 @@ pyobjc-framework-Cocoa>=10.0; sys_platform == 'darwin'
 pyobjc-framework-Quartz>=10.0; sys_platform == 'darwin'
 
 # Local editable install
-#-e .
--e git+https://github.com/baloothebear4/pyvisualiser.git@3a349788fd6b16ce72af8e3c588db9910ad463df#egg=pyvisualiser
-
+-e .

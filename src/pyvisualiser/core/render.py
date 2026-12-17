@@ -1,10 +1,12 @@
 '''
-Mar 2026 Baloothebeare4 v1
-
 Core rendering abstractions, DisplayMetrics, and Compositor pipeline.
 Unified coordinate architecture supporting High-DPI (Retina) and embedded Linux.
+
+v1.0 baloothebear4 Mar 2026   Original ModernGL core rendering pipeline
+v2.3 baloothebear4 Dec 2026   Virtual GLSL Preamble Compiler & GLES 3.1 Cross-Platform Support
 '''
 import os
+import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 import moderngl
@@ -61,7 +63,8 @@ class DisplayMetrics:
 
 class RenderContext:
     """
-    Wraps the ModernGL context, DisplayMetrics, and shared full-screen geometry.
+    Wraps the ModernGL context, DisplayMetrics, shared geometry, and 
+    provides dynamic virtual GLSL preamble injection.
     """
     def __init__(self, ctx: moderngl.Context, metrics: DisplayMetrics | tuple[int, int], platform=None, dpi_scale: float = 1.0):
         self.ctx = ctx
@@ -84,6 +87,43 @@ class RenderContext:
         # 1x1 Dummy texture to keep texture unit 0 valid and prevent feedback loops
         self.empty_texture = self.ctx.texture((1, 1), 4)
         self.empty_texture.write(b'\x00\x00\x00\x00')
+
+    def is_gles(self) -> bool:
+        """Determines whether the underlying OpenGL context is OpenGL ES."""
+        gl_ver = self.ctx.info.get("GL_VERSION", "")
+        return "OpenGL ES" in gl_ver or (hasattr(self.ctx, "version_code") and self.ctx.version_code < 330)
+
+    def clean_glsl(self, source: str) -> str:
+        """
+        Injects the appropriate virtual GLSL preamble and strips any hardcoded #version line.
+        Ensures uniform behavior across Desktop OpenGL 3.3 Core and VideoCore VII GLES 3.1.
+        """
+        # Strip any existing #version declaration
+        cleaned = re.sub(r'^\s*#version\s+.*$', '', source, flags=re.MULTILINE).lstrip()
+
+        if self.is_gles():
+            preamble = (
+                "#version 310 es\n"
+                "precision highp float;\n"
+                "precision highp int;\n"
+                "precision mediump sampler2D;\n"
+                "#define IS_EMBEDDED 1\n"
+            )
+        else:
+            preamble = (
+                "#version 330 core\n"
+                "#define IS_DESKTOP 1\n"
+            )
+
+        return f"{preamble}\n{cleaned}"
+
+    def compile_program(self, vertex_shader: str, fragment_shader: str) -> moderngl.Program:
+        """
+        Centralized shader compiler applying virtual preambles to both shader stages.
+        """
+        vs = self.clean_glsl(vertex_shader)
+        fs = self.clean_glsl(fragment_shader)
+        return self.ctx.program(vertex_shader=vs, fragment_shader=fs)
 
     def resize(self, size: tuple[int, int], dpi_scale: float | None = None):
         self.metrics.logical_w = size[0]
@@ -250,9 +290,8 @@ class TextureBlitPass(RenderPass):
     """Blits an input texture directly onto the target or screen."""
     def __init__(self, context: RenderContext):
         super().__init__(context)
-        self.prog = self.ctx.program(
+        self.prog = self.context.compile_program(
             vertex_shader="""
-                #version 330
                 in vec2 in_vert;
                 in vec2 in_uv;
                 out vec2 v_uv;
@@ -262,7 +301,6 @@ class TextureBlitPass(RenderPass):
                 }
             """,
             fragment_shader="""
-                #version 330
                 uniform sampler2D source_texture;
                 in vec2 v_uv;
                 out vec4 f_colour;
@@ -292,13 +330,12 @@ class TextureBlitPass(RenderPass):
 
 
 class BlurPass(RenderPass):
-    """Separable 5-tap Gaussian Blur."""
+    """Separable 5-tap Gaussian Blur with GLES 3.1 compliant vector math."""
     def __init__(self, context: RenderContext, iterations: int = 2):
         super().__init__(context)
         self.iterations = iterations
-        self.prog = self.ctx.program(
+        self.prog = self.context.compile_program(
             vertex_shader="""
-                #version 330
                 in vec2 in_vert;
                 in vec2 in_uv;
                 out vec2 v_uv;
@@ -308,28 +345,27 @@ class BlurPass(RenderPass):
                 }
             """,
             fragment_shader="""
-                #version 330
                 uniform sampler2D image;
                 uniform bool horizontal;
                 uniform float spread;
                 in vec2 v_uv;
                 out vec4 f_colour;
                 
-                uniform float weight[5] = float[](0.227027, 0.1945946, 0.1216216, 0.054054, 0.016216);
+                const float weight[5] = float[5](0.227027, 0.1945946, 0.1216216, 0.054054, 0.016216);
 
                 void main() {
-                    vec2 tex_offset = 1.0 / textureSize(image, 0); 
+                    vec2 tex_offset = 1.0 / vec2(textureSize(image, 0)); 
                     vec3 result = texture(image, v_uv).rgb * weight[0]; 
                     
                     if (horizontal) {
                         for (int i = 1; i < 5; ++i) {
-                            result += texture(image, v_uv + vec2(tex_offset.x * i * spread, 0.0)).rgb * weight[i];
-                            result += texture(image, v_uv - vec2(tex_offset.x * i * spread, 0.0)).rgb * weight[i];
+                            result += texture(image, v_uv + vec2(tex_offset.x * float(i) * spread, 0.0)).rgb * weight[i];
+                            result += texture(image, v_uv - vec2(tex_offset.x * float(i) * spread, 0.0)).rgb * weight[i];
                         }
                     } else {
                         for (int i = 1; i < 5; ++i) {
-                            result += texture(image, v_uv + vec2(0.0, tex_offset.y * i * spread)).rgb * weight[i];
-                            result += texture(image, v_uv - vec2(0.0, tex_offset.y * i * spread)).rgb * weight[i];
+                            result += texture(image, v_uv + vec2(0.0, tex_offset.y * float(i) * spread)).rgb * weight[i];
+                            result += texture(image, v_uv - vec2(0.0, tex_offset.y * float(i) * spread)).rgb * weight[i];
                         }
                     }
                     f_colour = vec4(result, 1.0);
@@ -364,9 +400,8 @@ class CompositePass(RenderPass):
     """Combines emissive HDR scene and blurred bloom texture with dithering and color grade."""
     def __init__(self, context: RenderContext):
         super().__init__(context)
-        self.prog = self.ctx.program(
+        self.prog = self.context.compile_program(
             vertex_shader="""
-                #version 330
                 in vec2 in_vert;
                 in vec2 in_uv;
                 out vec2 v_uv;
@@ -376,7 +411,6 @@ class CompositePass(RenderPass):
                 }
             """,
             fragment_shader="""
-                #version 330
                 uniform sampler2D scene;
                 uniform sampler2D bloom;
                 uniform float bloom_intensity;
@@ -433,7 +467,6 @@ class CompositePass(RenderPass):
                 self.ctx.screen.use()
             else:
                 self.ctx.fbo.use()
-            # Viewport must fill physical screen backbuffer exactly
             self.ctx.viewport = (0, 0, self.context.physical_width, self.context.physical_height)
 
         self.ctx.disable(moderngl.BLEND)
@@ -456,9 +489,8 @@ class GlowExtractionPass(RenderPass):
     def __init__(self, context: RenderContext, threshold: float = 1.0):
         super().__init__(context)
         self.threshold = threshold
-        self.prog = self.ctx.program(
+        self.prog = self.context.compile_program(
             vertex_shader="""
-                #version 330
                 in vec2 in_vert;
                 in vec2 in_uv;
                 out vec2 v_uv;
@@ -468,7 +500,6 @@ class GlowExtractionPass(RenderPass):
                 }
             """,
             fragment_shader="""
-                #version 330
                 uniform sampler2D source_texture;
                 uniform float threshold;
                 uniform float energy;
@@ -504,9 +535,8 @@ class ToneMappingPass(RenderPass):
     """Reinhard tone mapping + sRGB gamma correction for final display."""
     def __init__(self, context: RenderContext):
         super().__init__(context)
-        self.prog = self.ctx.program(
+        self.prog = self.context.compile_program(
             vertex_shader="""
-                #version 330
                 in vec2 in_vert;
                 in vec2 in_uv;
                 out vec2 v_uv;
@@ -516,7 +546,6 @@ class ToneMappingPass(RenderPass):
                 }
             """,
             fragment_shader="""
-                #version 330
                 uniform sampler2D tex;
                 uniform float exposure;
                 uniform float gamma;
@@ -556,13 +585,12 @@ class ToneMappingPass(RenderPass):
 class FXAAPass(RenderPass):
     """
     Fast Approximate Anti-Aliasing (FXAA) pass with UI luma-masking exclusion.
-    Smooths 3D shader/background edges while preserving 100% pixel-sharp text and vector UI.
+    Preserves 100% pixel-sharp text and vector UI.
     """
     def __init__(self, context: RenderContext):
         super().__init__(context)
-        self.prog = self.ctx.program(
+        self.prog = self.context.compile_program(
             vertex_shader="""
-                #version 330
                 in vec2 in_vert;
                 in vec2 in_uv;
                 out vec2 v_uv;
@@ -572,7 +600,6 @@ class FXAAPass(RenderPass):
                 }
             """,
             fragment_shader="""
-                #version 330
                 uniform sampler2D tex;
                 uniform sampler2D u_ui_mask;
                 uniform vec2 resolution;
@@ -655,18 +682,17 @@ class FXAAPass(RenderPass):
         self.prog['resolution'].value = (float(input_target.texture.width), float(input_target.texture.height))
         self.quad_vao.render(moderngl.TRIANGLE_STRIP)
 
+
 class MaskPass(RenderPass):
     """Renders frame interior areas to a mask texture to prevent glow bleed."""
     def __init__(self, context: RenderContext):
         super().__init__(context)
-        self.prog = self.ctx.program(
+        self.prog = self.context.compile_program(
             vertex_shader="""
-                #version 330
                 in vec2 in_vert;
                 void main() { gl_Position = vec4(in_vert, 0.0, 1.0); }
             """,
             fragment_shader="""
-                #version 330
                 out vec4 f_colour;
                 void main() { f_colour = vec4(1.0, 0.0, 0.0, 1.0); }
             """
@@ -709,9 +735,8 @@ class OutlineBlurPass(RenderPass):
         with open(path, 'r') as f:
             src = f.read()
 
-        self.prog = self.ctx.program(
+        self.prog = self.context.compile_program(
             vertex_shader="""
-                #version 330
                 in vec2 in_vert;
                 in vec2 in_texcoord;
                 out vec2 v_texcoord;
@@ -811,11 +836,6 @@ class Compositor:
             p.resize(size)
 
     def render_frame(self):
-        # 1. Update Profile Controls
-        # from pyvisualiser.styles.profiles import ProfileManager
-        # controller = ProfileManager.get_controller()
-        # controller.apply_profile(self)
-
         controls = getattr(self, 'active_controls', None)
         vig = controls.vignette if controls else 0.0
         sat = controls.saturation if controls else 1.0

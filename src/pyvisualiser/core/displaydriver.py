@@ -2,13 +2,15 @@
 """
 Display driver classes
 
-Low level platform dynamics and ModernGL hardware acceleration.
-Unified coordinate architecture supporting High-DPI (Retina) and embedded Linux.
+Low-level platform dynamics and ModernGL hardware acceleration.
+Unified coordinate architecture supporting High-DPI (Retina macOS) and 
+embedded Linux (Raspberry Pi 5 VideoCore VII KMS-DRM / Wayland).
 
 v1.0 baloothebear4 1 Dec 2023   Original, based on Pygame visualiser mockups
-v1.1 baloothebear4 Feb 2024     refactored as part of pyvisualiser
+v1.1 baloothebear4 Feb 2024     Refactored as part of pyvisualiser
 v2.0 baloothebear4 Feb 2026     Major upgrade to port to OpenGL for speed and visual complexity
 v2.1 baloothebear4 Nov 2026     Unified DisplayMetrics & Zero-Break Additive Batching
+v2.3 baloothebear4 Dec 2026     Dual-Platform GraphicsDriverGL (macOS Core 3.3 <-> Pi GLES 3.1)
 """
 
 import sys
@@ -30,29 +32,78 @@ warnings.filterwarnings("ignore", category=UserWarning, module="pygame")
 
 
 class PygameRenderer:
-    """Fallback 2D CPU renderer for legacy displays."""
+    """Fallback 2D CPU renderer with coordinate sanitation."""
     def __init__(self, surface):
         self.surface = surface
+        self.unsupported_features = set()
+
+    def clear_batch(self):
+        return None
 
     def draw_rect(self, color, rect, width=0, **kwargs):
-        pygame.draw.rect(self.surface, color, rect, width, **kwargs)
+        if hasattr(rect, 'rect'):
+            rx, ry, rw, rh = rect.x, rect.y, rect.width, rect.height
+        elif isinstance(rect, (list, tuple)):
+            rx, ry, rw, rh = rect[:4]
+        else:
+            rx, ry, rw, rh = rect.x, rect.y, rect.width, rect.height
+
+        clean_rect = (int(round(rx)), int(round(ry)), int(round(rw)), int(round(rh)))
+
+        supported = {}
+        for key in (
+            "border_radius", "border_top_left_radius", "border_top_right_radius",
+            "border_bottom_left_radius", "border_bottom_right_radius",
+        ):
+            if key in kwargs and kwargs[key] is not None:
+                supported[key] = int(kwargs[key])
+
+        for key in ("softness", "gradient", "axis", "level", "additive",
+                    "segments", "shadow", "gradient_image", "texture_holder"):
+            value = kwargs.get(key)
+            if value not in (None, False, 0, 0.0):
+                self.unsupported_features.add(key)
+
+        pygame.draw.rect(self.surface, color, clean_rect, int(width), **supported)
 
     def blit(self, source, dest, area=None, special_flags=0, **kwargs):
-        self.surface.blit(source, dest, area, special_flags)
+        if hasattr(dest, 'x'):
+            dx, dy = dest.x, dest.y
+        else:
+            dx, dy = dest[:2]
 
-    def draw_line(self, color, start_pos, end_pos, width=1):
-        pygame.draw.line(self.surface, color, start_pos, end_pos, width)
+        clean_dest = (int(round(dx)), int(round(dy)))
+        opacity = kwargs.get("opacity", 255)
+        reflection = kwargs.get("reflection")
+        if reflection:
+            self.unsupported_features.add("reflection")
+        if kwargs.get("additive"):
+            self.unsupported_features.add("additive_blit")
 
-    def draw_lines(self, color, closed, points, width=1):
-        pygame.draw.lines(self.surface, color, closed, points, width)
+        if opacity is not None and opacity < 255:
+            source = source.copy()
+            source.set_alpha(max(0, min(255, int(opacity))))
+        self.surface.blit(source, clean_dest, area, special_flags)
+
+    def draw_line(self, color, start_pos, end_pos, width=1, **kwargs):
+        if kwargs.get("softness", 0):
+            self.unsupported_features.add("soft_line")
+        p1 = (int(round(start_pos[0])), int(round(start_pos[1])))
+        p2 = (int(round(end_pos[0])), int(round(end_pos[1])))
+        pygame.draw.line(self.surface, color, p1, p2, int(width))
+
+    def draw_lines(self, color, closed, points, width=1, **kwargs):
+        if kwargs.get("softness", 0):
+            self.unsupported_features.add("soft_lines")
+        clean_pts = [(int(round(p[0])), int(round(p[1]))) for p in points]
+        pygame.draw.lines(self.surface, color, closed, clean_pts, int(width))
 
 
-"""
-Intelligently probes the active Linux session on Raspberry Pi 5 / Debian 
-and sets the appropriate SDL_VIDEODRIVER environment variables.
-"""
 def detect_linux_display_backend() -> str:
-
+    """
+    Intelligently probes the active Linux session on Raspberry Pi 5 / Debian 
+    and sets the appropriate SDL environment variables before video subsystem init.
+    """
     # 1. Wayland Desktop (Raspberry Pi OS Bookworm Default)
     if "WAYLAND_DISPLAY" in os.environ:
         os.environ["SDL_VIDEODRIVER"] = "wayland"
@@ -65,115 +116,47 @@ def detect_linux_display_backend() -> str:
         print(f"DisplayBackend> Detected X11 server: {os.environ['DISPLAY']}")
         return "x11"
 
-    # 3. Headless Console / Direct Framebuffer (KMS/DRM)
+    # 3. Headless Console / Direct Scanout (KMS/DRM)
     os.environ["SDL_VIDEODRIVER"] = "kmsdrm"
-    os.environ["SDL_NOMOUSE"] = "1"
+    os.environ["SDL_KMSDRM_DEVICE_INDEX"] = os.environ.get("SDL_KMSDRM_DEVICE_INDEX", "0")
     
-    # Dynamically find the active DRM card (prefer card1 or card0)
-    card_path = None
-    for card_idx in [1, 0, 2]:
-        candidate = f"/dev/dri/card{card_idx}"
-        if os.path.exists(candidate):
-            card_path = candidate
-            break
+    # Crucial: Disarm SDL audio driver so it cannot lock the ALSA loopback device
+    os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
+    
+    # Deprecated / conflicting SDL variables purged
+    os.environ.pop("SDL_VIDEODEVICE", None)
+    os.environ.pop("SDL_NOMOUSE", None)
 
-    if card_path:
-        os.environ["SDL_VIDEODEVICE"] = card_path
-        print(f"DisplayBackend> Console mode: bound KMS/DRM to {card_path}")
-    else:
-        print("DisplayBackend> Warning: No /dev/dri/card* found. Relying on default SDL DRM.")
-
+    print("DisplayBackend> Console mode: bound KMS/DRM to card index 0 (SDL_AUDIODRIVER=dummy)")
     return "kmsdrm"
-
-class GraphicsDriverPi:
-    """Raspberry Pi direct KMS/DRM framebuffer platform."""
-    BACKGROUND_COLOR = (10, 10, 20)
-
-    def __init__(self, events):
-        profile = ProfileManager.get_profile()
-        self.W = profile.target_resolution[0]
-        self.H = profile.target_resolution[1]
-        self.FPS = profile.framerate
-        self.events = events
-        self.PANEL = [self.W, self.H]
-
-        self.clock = pygame.time.Clock()
-        self.screen = self.init_display()
-        self.renderer = PygameRenderer(self.screen)
-        self.ave_area_pc = 0.0
-
-        print(f"\nGraphicsDriverPi.init_display> Framebuffer Size: {self.screen.get_size()}")
-
-    def init_display(self):
-        os.environ['SDL_VIDEODRIVER'] = 'kmsdrm'
-        if 'SDL_VIDEODEVICE' not in os.environ:
-            os.environ['SDL_VIDEODEVICE'] = '/dev/dri/card1'
-
-        os.environ['SDL_NOMOUSE'] = '1'
-
-        pygame.display.init()
-        pygame.font.init()
-
-        self._physical_screen = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
-        self.virtual_surface = pygame.Surface((self.W, self.H))
-        pygame.mouse.set_visible(False)
-
-        self.background_surface = pygame.Surface(self.PANEL)
-        self.background_surface.fill(GraphicsDriverPi.BACKGROUND_COLOR)
-        self.background_surface = self.background_surface.convert()
-
-        return self.virtual_surface
-
-    def draw_start(self, text=None):
-        if text is not None:
-            pygame.display.set_caption(text)
-
-    def draw_end(self):
-        # Rotate -90 degrees for portrait-to-landscape Waveshare panel
-        rotated_surface = pygame.transform.rotate(self.virtual_surface, -90)
-        rotated_rect = rotated_surface.get_rect(center=self._physical_screen.get_rect().center)
-        self._physical_screen.blit(rotated_surface, rotated_rect)
-        pygame.display.flip()
 
 
 class GraphicsDriverGL:
-    """Hardware accelerated OpenGL/ModernGL platform using DisplayMetrics."""
+    """
+    Hardware-accelerated OpenGL / ModernGL platform.
+    Dynamically negotiates OpenGL 3.3 Core Profile on macOS Cocoa and
+    OpenGL ES 3.1 on Linux / Raspberry Pi 5 KMS-DRM.
+    """
     BACKGROUND_COLOR = (10, 10, 20)
 
     def __init__(self, events):
         profile = ProfileManager.get_active()
         self.events = events
-        self.W = profile.target_resolution[0]
-        self.H = profile.target_resolution[1]
-        self.FPS = profile.fps_limit
+        self.W = int(profile.target_resolution[0])
+        self.H = int(profile.target_resolution[1])
+        self.FPS = int(getattr(profile, "fps_limit", 60))
         self.PANEL = [self.W, self.H]
 
         self.clock = pygame.time.Clock()
         self.window = self.init_display()
 
-        # 1. Determine High-DPI and Rotation Metrics cleanly
+        # 1. Coordinate & Display Metrics Setup
         logical_w, logical_h = self.W, self.H
-        
-        # Calculate scaling factor
-        if sys.platform == "no_scale": # This prevents logical to pixel scaling
-            # Mac would be "darwin" - but scaling does not work well so is deprecated
-            # On macOS Cocoa with Retina backing, Pygame creates an OpenGL drawable 
-            # whose physical resolution is double the logical points.
-            desktop_sizes = pygame.display.get_desktop_sizes() if hasattr(pygame.display, 'get_desktop_sizes') else []
-            dpi_scale = 2.0 if (desktop_sizes and desktop_sizes[0][0] > logical_w) else 1.0
-        else:
-            # Embedded Linux / Pi 5 defaults to native 1:1 pixel mapping
-            dpi_scale = 1.0
-
-
-        # Allow environment override
+        dpi_scale = 1.0
         if "PYVISUALISER_DPI_SCALE" in os.environ:
             dpi_scale = float(os.environ["PYVISUALISER_DPI_SCALE"])
 
         rotation = int(os.environ.get("PYVISUALISER_ROTATION", "0"))
-
-        if sys.platform.startswith("linux"):
-            detect_linux_display_backend()
 
         self.metrics = DisplayMetrics(
             logical_w=logical_w,
@@ -184,46 +167,78 @@ class GraphicsDriverGL:
 
         print(f"\nGraphicsDriverGL.init_display> Logical: {self.metrics.logical_size}, "
               f"Physical: {self.metrics.physical_size}, DPI Scale: {self.metrics.dpi_scale:.2f}, "
-              f"Aspect: {self.metrics.aspect_ratio:.2f}")
+              f"Rotation: {rotation} deg")
 
-        # 2. ModernGL Core Pipeline Initialization
-        # Context creation with OpenGL ES 3.1 fallback for Broadcom VideoCore VII (RPi 5)
-        try:
-            mgl_ctx = moderngl.create_context(require=330)
-        except Exception as e:
-            print(f"GraphicsDriverGL> OpenGL 3.3 Core unavailable ({e}). Falling back to OpenGL ES 3.1...")
-            mgl_ctx = moderngl.create_context(require=310)
+        # 2. ModernGL Context Acquisition
+        mgl_ctx = None
+        if sys.platform == "darwin":
+            try:
+                mgl_ctx = moderngl.create_context(require=330)
+            except Exception as e:
+                print(f"GraphicsDriverGL> Warning: macOS Core 330 failed ({e}), creating default context...")
+                mgl_ctx = moderngl.create_context()
+        else:
+            try:
+                mgl_ctx = moderngl.create_context(require=310)
+            except Exception as e:
+                print(f"GraphicsDriverGL> Note: GLES 310 request ({e}), falling back to standard create_context()...")
+                mgl_ctx = moderngl.create_context()
 
-        # Query the actual physical drawable size from the pygame window / OpenGL surface
-        # print(f"DEBUG: Default FBO 0 size: {mgl_ctx.fbo.size}")
-        # if hasattr(mgl_ctx, 'screen') and mgl_ctx.screen:
-        #     print(f"DEBUG: mgl_ctx.screen size: {mgl_ctx.screen.size}")
+        gl_ver = mgl_ctx.info.get("GL_VERSION", "Unknown")
+        gl_rend = mgl_ctx.info.get("GL_RENDERER", "Unknown")
+        print(f"GraphicsDriverGL> Active Context: GL_VERSION='{gl_ver}', GL_RENDERER='{gl_rend}'")
 
         self.render_context = RenderContext(mgl_ctx, self.metrics, platform=self)
         self.compositor = Compositor(self.render_context)
 
-        # 3. GeometryPass handles 2D vector primitives and sharp UI
+        # 3. GeometryPass handles 2D vector primitives and SDF quads
         self.geometry_pass = GeometryPass(self.render_context)
         self.compositor.add_ui_pass(self.geometry_pass)
 
         self.renderer = self.geometry_pass
-        self.screen = pygame.Surface((self.W, self.H))
+        self.screen = pygame.Surface((self.W, self.H), pygame.SRCALPHA)
         self.ave_area_pc = 0.0
 
-
-
     def init_display(self):
-        pygame.init()
-        pygame.display.gl_set_attribute(pygame.GL_CONTEXT_MAJOR_VERSION, 3)
-        pygame.display.gl_set_attribute(pygame.GL_CONTEXT_MINOR_VERSION, 3)
-        pygame.display.gl_set_attribute(pygame.GL_CONTEXT_PROFILE_MASK, pygame.GL_CONTEXT_PROFILE_CORE)
+        """Initializes Pygame display with appropriate GL attributes per OS."""
+        if sys.platform.startswith("linux"):
+            detect_linux_display_backend()
 
-        return pygame.display.set_mode((self.W, self.H), pygame.OPENGL | pygame.DOUBLEBUF)
+        pygame.init()
+        pygame.font.init()
+
+        if sys.platform == "darwin":
+            pygame.display.gl_set_attribute(pygame.GL_CONTEXT_MAJOR_VERSION, 3)
+            pygame.display.gl_set_attribute(pygame.GL_CONTEXT_MINOR_VERSION, 3)
+            pygame.display.gl_set_attribute(pygame.GL_CONTEXT_PROFILE_MASK, pygame.GL_CONTEXT_PROFILE_CORE)
+            pygame.display.gl_set_attribute(pygame.GL_DOUBLEBUFFER, 1)
+            # macOS: Do not set vsync=1 to prevent 30 FPS phase-lock collision with clock.tick(60)
+            return pygame.display.set_mode((self.W, self.H), pygame.OPENGL | pygame.DOUBLEBUF)
+        else:
+            # Embedded Linux / KMS-DRM / Mesa V3D
+            pygame.display.gl_set_attribute(pygame.GL_CONTEXT_PROFILE_MASK, pygame.GL_CONTEXT_PROFILE_ES)
+            pygame.display.gl_set_attribute(pygame.GL_CONTEXT_MAJOR_VERSION, 3)
+            pygame.display.gl_set_attribute(pygame.GL_CONTEXT_MINOR_VERSION, 1)
+            pygame.display.gl_set_attribute(pygame.GL_DOUBLEBUFFER, 1)
+
+            try:
+                window = pygame.display.set_mode((self.W, self.H), pygame.OPENGL | pygame.DOUBLEBUF, vsync=1)
+            except pygame.error:
+                window = pygame.display.set_mode((self.W, self.H), pygame.OPENGL | pygame.DOUBLEBUF)
+
+            if os.environ.get("SDL_VIDEODRIVER") == "kmsdrm":
+                pygame.mouse.set_visible(False)
+
+            return window
 
     def draw_start(self, text=None):
         if text:
             pygame.display.set_caption(text)
         self.renderer.clear_batch()
+
+        # Explicit full-frame clearing kills previous-frame pixel smearing on KMS-DRM GLES
+        bg = self.BACKGROUND_COLOR
+        self.render_context.ctx.screen.clear(bg[0] / 255.0, bg[1] / 255.0, bg[2] / 255.0, 1.0)
 
     def draw_end(self):
         if getattr(self, 'show_debug_hud', False):
@@ -268,15 +283,20 @@ class GraphicsDriverGL:
             self.renderer.blit(text_surface, (10, y))
             y += 20
 
+    def close(self):
+        """Releases GPU buffers cleanly upon shutdown."""
+        if hasattr(self, 'geometry_pass') and self.geometry_pass:
+            self.geometry_pass.close()
+
 
 class GraphicsDriverMac:
-    """Pygame CPU based platform for basic local debugging."""
+    """Pygame CPU fallback driver for isolated headless or low-spec debugging."""
     def __init__(self, events):
-        profile = ProfileManager.get_profile()
+        profile = ProfileManager.get_active()
         self.events = events
-        self.W = profile.target_resolution[0]
-        self.H = profile.target_resolution[1]
-        self.FPS = profile.framerate
+        self.W = int(profile.target_resolution[0])
+        self.H = int(profile.target_resolution[1])
+        self.FPS = int(getattr(profile, "fps_limit", 60))
         self.PANEL = [self.W, self.H]
 
         self.screen = self.init_display()
@@ -293,6 +313,7 @@ class GraphicsDriverMac:
     def draw_start(self, text=None):
         if text is not None:
             pygame.display.set_caption(text)
+        self.screen.fill((10, 10, 20))
 
     def draw_end(self):
         pygame.display.flip()
@@ -300,13 +321,11 @@ class GraphicsDriverMac:
 
 class GraphicsDriver:
     """Unified Facade managing the active platform graphics backend."""
-    def __init__(self, events, gfx='mac'):
-        if gfx == 'pi_kms':
-            self.gfx_driver = GraphicsDriverPi(events)
-        elif gfx == 'gl':
-            self.gfx_driver = GraphicsDriverGL(events)
-        else:
+    def __init__(self, events, gfx='gl'):
+        if gfx == 'mac_cpu':
             self.gfx_driver = GraphicsDriverMac(events)
+        else:
+            self.gfx_driver = GraphicsDriverGL(events)
 
         pygame.display.set_caption('pyvisualiser')
         self.screen = self.gfx_driver.screen
@@ -315,7 +334,10 @@ class GraphicsDriver:
         return getattr(self.gfx_driver, item)
 
     def refresh(self, rect=None):
-        pygame.display.update(pygame.Rect(rect))
+        if rect:
+            pygame.display.update(pygame.Rect(rect))
+        else:
+            pygame.display.flip()
 
     def create_background(self, frame, background):
         return Background(frame, background)
@@ -334,7 +356,11 @@ class GraphicsDriver:
         driver.show_debug_hud = not getattr(driver, 'show_debug_hud', False)
 
     def clear_screen(self):
-        self.screen.fill((0, 0, 0))
+        if hasattr(self.gfx_driver, 'render_context') and self.gfx_driver.render_context:
+            bg = self.gfx_driver.BACKGROUND_COLOR
+            self.gfx_driver.render_context.ctx.screen.clear(bg[0] / 255.0, bg[1] / 255.0, bg[2] / 255.0, 1.0)
+        if hasattr(self.gfx_driver, 'screen') and self.gfx_driver.screen:
+            self.gfx_driver.screen.fill((0, 0, 0, 0))
 
     @property
     def boundary(self):
@@ -357,6 +383,9 @@ class GraphicsDriver:
         return (self.gfx_driver.W, self.gfx_driver.H)
 
     def graphics_end(self):
+        close = getattr(self.gfx_driver, "close", None)
+        if callable(close):
+            close()
         pygame.quit()
 
     def checkKeys(self):
@@ -367,17 +396,20 @@ class GraphicsDriver:
                 self.events.KeyPress(event.key)
 
 
+# Backward compatibility alias
+GraphicsDriverPi = GraphicsDriverGL
+
+
 # ==============================================================================
-# GEOMETRY PASS (Unified Vector & SDF Quad Batcher)
+# GEOMETRY PASS (Dual GL 3.3 Core & GLES 3.1 Vector & SDF Quad Batcher)
 # ==============================================================================
 
 class GeometryPass(RenderPass):
     """
     Batched 2D geometry renderer.
-    
-    Transforms pure Logical Coordinates (Frame space: e.g. 0..1280, 0..400) directly 
-    into OpenGL Normalized Device Coordinates (-1.0 to 1.0).
-    The GPU automatically maps NDC to physical viewport pixels without CPU double-scaling.
+    Transforms pure Logical Coordinates (0..1280, 0..400) directly into 
+    OpenGL Normalized Device Coordinates (-1.0 to 1.0).
+    Dual-compatible GLSL: Automatically executes on OpenGL 3.3 Core and GLES 3.1.
     """
     def __init__(self, context: RenderContext):
         super().__init__(context)
@@ -388,145 +420,154 @@ class GeometryPass(RenderPass):
         self.ctx.blend_func = moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA
         self.current_additive = False
 
-        self.prog = self.ctx.program(
-            vertex_shader="""
-                #version 330
-                in vec2 in_vert;
-                in vec2 in_uv;
-                in vec4 in_color;
-                in float in_softness;
-                in vec3 in_params;      // width, height, radius (logical pixels)
-                in float in_stroke;      // stroke width (0 = fill)
-                in vec2 in_segments;    // segment_size, gap_size
-                in float in_axis;        // 0 = x (horz), 1 = y (vert)
-                in float in_level;       // fill level or uv_scale.y
-                in float in_use_tex;     // 0 = color, 1 = gradient, 2 = image
-                in float in_is_additive; // 0.0 = normal alpha, 1.0 = additive glow
-
-                out vec4 v_color;
-                out vec2 v_uv;
-                out vec2 v_uv_raw;
-                out float v_softness;
-                out vec3 v_params;
-                out float v_stroke;
-                out vec2 v_segments;
-                out float v_axis;
-                out float v_level;
-                out float v_use_tex;
-                out float v_is_additive;
-
-                void main() {
-                    gl_Position = vec4(in_vert, 0.0, 1.0);
-                    v_color = in_color;
-                    v_uv = in_uv;
-                    v_uv_raw = in_uv;
-                    v_softness = in_softness;
-                    v_params = in_params;
-                    v_stroke = in_stroke;
-                    v_segments = in_segments;
-                    v_axis = in_axis;
-                    v_level = in_level;
-                    v_use_tex = in_use_tex;
-                    v_is_additive = in_is_additive;
-                }
-            """,
-            fragment_shader="""
-                #version 330
-                in vec4 v_color;
-                in vec2 v_uv;
-                in vec2 v_uv_raw;
-                in float v_softness;
-                in vec3 v_params;
-                in float v_stroke;
-                in vec2 v_segments;
-                in float v_axis;
-                in float v_level;
-                in float v_use_tex;
-                in float v_is_additive;
-
-                out vec4 f_color;
-                uniform sampler2D gradient_tex;
-
-                float sdRoundedBox(vec2 p, vec2 b, float r) {
-                    vec2 q = abs(p) - b + r;
-                    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
-                }
-
-                void main() {
-                    vec2 size = v_params.xy;
-                    float radius = v_params.z;
-                    vec2 half_size = size * 0.5;
-                    
-                    vec2 pos = (v_uv - 0.5) * size;
-                    float r = min(radius, min(half_size.x, half_size.y));
-                    float dist = sdRoundedBox(pos, half_size, r);
-                    
-                    float seg_alpha = 1.0;
-                    float alpha = 0.0;
-                    
-                    if (v_stroke < 0.0) {
-                        float glow_radius = abs(v_stroke);
-                        if (dist <= 0.0) {
-                            alpha = smoothstep(-2.0, 0.0, dist);
-                        } else if (dist < glow_radius) {
-                            float falloff = dist / glow_radius;
-                            alpha = pow(1.0 - falloff, 3.0) * exp(-falloff * 5.0);
-                        } else {
-                            alpha = 0.0;
-                        }
-                    } else if (v_stroke > 0.0) {
-                        float blur = v_softness * 20.0;
-                        float feather = max(0.5, blur);
-                        float outer_alpha = 1.0 - smoothstep(-feather, feather, dist);
-                        float inner_alpha = 1.0 - smoothstep(-feather, feather, dist + v_stroke);
-                        alpha = outer_alpha - inner_alpha;
-                    } else {
-                        float min_dim = min(size.x, size.y);
-                        float blur = v_softness * max(20.0, min_dim * 0.8); 
-                        if (blur < 0.5) {
-                            alpha = 1.0 - step(0.0, dist);
-                        } else {
-                            alpha = 1.0 - smoothstep(-blur, blur, dist);
-                        }
-                    }
-                    
-                    alpha *= seg_alpha;
-                    vec4 final_color = v_color;
-                    
-                    if (v_use_tex > 1.5) {
-                        vec2 tex_uv = v_segments + v_uv_raw * vec2(v_axis, v_level);
-                        vec4 tex_col = texture(gradient_tex, tex_uv);
-                        alpha = tex_col.a;
-                        final_color = tex_col * v_color;
-                    } else {
-                        bool is_vert = (abs(v_axis) < 1.5);
-                        float coord_uv = is_vert ? v_uv.y : v_uv.x;
-                        if (v_axis < 0.0) coord_uv = 1.0 - coord_uv;
-                        if (coord_uv > v_level) discard;
-
-                        if (v_segments.x > 0.0 && v_segments.y > 0.0) {
-                            float total_seg = v_segments.x + v_segments.y;
-                            float size_px = is_vert ? size.y : size.x;
-                            float coord_px = coord_uv * size_px;
-                            float m = mod(coord_px, total_seg);
-                            if (m > v_segments.x) discard;
-                        }
-                        
-                        if (v_use_tex > 0.5) {
-                            vec4 tex_col = texture(gradient_tex, vec2(coord_uv, 0.5));
-                            final_color = vec4(tex_col.rgb, v_color.a);
-                        }
-                    }
-                    
-                    float out_alpha = final_color.a * alpha;
-                    if (v_is_additive > 0.5) {
-                        f_color = vec4(final_color.rgb * out_alpha * 2.0, 0.0);
-                    } else {
-                        f_color = vec4(final_color.rgb * out_alpha, out_alpha);
-                    }
-                }
-            """
+        # Determine GLSL version header
+        is_gles = (
+            "OpenGL ES" in self.ctx.info.get("GL_VERSION", "") or 
+            (hasattr(self.ctx, "version_code") and self.ctx.version_code < 330)
         )
+        if is_gles:
+            header = "#version 310 es\nprecision highp float;\nprecision highp int;\nprecision mediump sampler2D;\n#define IS_EMBEDDED 1\n"
+        else:
+            header = "#version 330 core\n#define IS_DESKTOP 1\n"
+
+        vs_source = f"""{header}
+            in vec2 in_vert;
+            in vec2 in_uv;
+            in vec4 in_color;
+            in float in_softness;
+            in vec3 in_params;      // width, height, radius (logical pixels)
+            in float in_stroke;     // stroke width (0 = fill)
+            in vec2 in_segments;    // segment_size, gap_size
+            in float in_axis;       // 0 = x (horz), 1 = y (vert)
+            in float in_level;      // fill level or uv_scale.y
+            in float in_use_tex;    // 0 = color, 1 = gradient, 2 = image
+            in float in_is_additive;
+
+            out vec4 v_color;
+            out vec2 v_uv;
+            out vec2 v_uv_raw;
+            out float v_softness;
+            out vec3 v_params;
+            out float v_stroke;
+            out vec2 v_segments;
+            out float v_axis;
+            out float v_level;
+            out float v_use_tex;
+            out float v_is_additive;
+
+            void main() {{
+                gl_Position = vec4(in_vert, 0.0, 1.0);
+                v_color = in_color;
+                v_uv = in_uv;
+                v_uv_raw = in_uv;
+                v_softness = in_softness;
+                v_params = in_params;
+                v_stroke = in_stroke;
+                v_segments = in_segments;
+                v_axis = in_axis;
+                v_level = in_level;
+                v_use_tex = in_use_tex;
+                v_is_additive = in_is_additive;
+            }}
+        """
+
+        fs_source = f"""{header}
+            in vec4 v_color;
+            in vec2 v_uv;
+            in vec2 v_uv_raw;
+            in float v_softness;
+            in vec3 v_params;
+            in float v_stroke;
+            in vec2 v_segments;
+            in float v_axis;
+            in float v_level;
+            in float v_use_tex;
+            in float v_is_additive;
+
+            out vec4 f_color;
+            uniform sampler2D gradient_tex;
+
+            float sdRoundedBox(vec2 p, vec2 b, float r) {{
+                vec2 q = abs(p) - b + r;
+                return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+            }}
+
+            void main() {{
+                vec2 size = v_params.xy;
+                float radius = v_params.z;
+                vec2 half_size = size * 0.5;
+                
+                vec2 pos = (v_uv - 0.5) * size;
+                float r = min(radius, min(half_size.x, half_size.y));
+                float dist = sdRoundedBox(pos, half_size, r);
+                
+                float seg_alpha = 1.0;
+                float alpha = 0.0;
+                
+                if (v_stroke < 0.0) {{
+                    float glow_radius = abs(v_stroke);
+                    if (dist <= 0.0) {{
+                        alpha = smoothstep(-2.0, 0.0, dist);
+                    }} else if (dist < glow_radius) {{
+                        float falloff = dist / glow_radius;
+                        alpha = pow(1.0 - falloff, 3.0) * exp(-falloff * 5.0);
+                    }} else {{
+                        alpha = 0.0;
+                    }}
+                }} else if (v_stroke > 0.0) {{
+                    float blur = v_softness * 20.0;
+                    float feather = max(0.5, blur);
+                    float outer_alpha = 1.0 - smoothstep(-feather, feather, dist);
+                    float inner_alpha = 1.0 - smoothstep(-feather, feather, dist + v_stroke);
+                    alpha = outer_alpha - inner_alpha;
+                }} else {{
+                    float min_dim = min(size.x, size.y);
+                    float blur = v_softness * max(20.0, min_dim * 0.8); 
+                    if (blur < 0.5) {{
+                        alpha = 1.0 - step(0.0, dist);
+                    }} else {{
+                        alpha = 1.0 - smoothstep(-blur, blur, dist);
+                    }}
+                }}
+                
+                alpha *= seg_alpha;
+                vec4 final_color = v_color;
+                
+                if (v_use_tex > 1.5) {{
+                    vec2 tex_uv = v_segments + v_uv_raw * vec2(v_axis, v_level);
+                    vec4 tex_col = texture(gradient_tex, tex_uv);
+                    alpha = tex_col.a;
+                    final_color = tex_col * v_color;
+                }} else {{
+                    bool is_vert = (abs(v_axis) < 1.5);
+                    float coord_uv = is_vert ? v_uv.y : v_uv.x;
+                    if (v_axis < 0.0) coord_uv = 1.0 - coord_uv;
+                    if (coord_uv > v_level) discard;
+
+                    if (v_segments.x > 0.0 && v_segments.y > 0.0) {{
+                        float total_seg = v_segments.x + v_segments.y;
+                        float size_px = is_vert ? size.y : size.x;
+                        float coord_px = coord_uv * size_px;
+                        float m = mod(coord_px, total_seg);
+                        if (m > v_segments.x) discard;
+                    }}
+                    
+                    if (v_use_tex > 0.5) {{
+                        vec4 tex_col = texture(gradient_tex, vec2(coord_uv, 0.5));
+                        final_color = vec4(tex_col.rgb, v_color.a);
+                    }}
+                }}
+                
+                float out_alpha = final_color.a * alpha;
+                if (v_is_additive > 0.5) {{
+                    f_color = vec4(final_color.rgb * out_alpha * 2.0, 0.0);
+                }} else {{
+                    f_color = vec4(final_color.rgb * out_alpha, out_alpha);
+                }}
+            }}
+        """
+
+        self.prog = self.ctx.program(vertex_shader=vs_source, fragment_shader=fs_source)
 
         # 19 floats per vertex (18 base + in_is_additive)
         self.vbo = self.ctx.buffer(reserve=4 * 1024 * 1024)
@@ -556,29 +597,28 @@ class GeometryPass(RenderPass):
             self.render_queue = []
 
     def set_additive(self, additive):
-        """Deprecated: No-op preserved for backward compatibility."""
         pass
 
     def draw_rect(self, color, rect, width=0, **kwargs):
         if hasattr(rect, 'rect'):
-            coords = (rect.x, rect.y, rect.width, rect.height)
+            coords = (float(rect.x), float(rect.y), float(rect.width), float(rect.height))
         elif isinstance(rect, (list, tuple)):
-            coords = rect
+            coords = (float(rect[0]), float(rect[1]), float(rect[2]), float(rect[3]))
         else:
-            coords = (rect.x, rect.y, rect.width, rect.height)
+            coords = (float(rect.x), float(rect.y), float(rect.width), float(rect.height))
 
-        radius = kwargs.get('border_radius', 0.0)
-        if radius == 0:
-            radius = max(
+        radius = float(kwargs.get('border_radius', 0.0))
+        if radius == 0.0:
+            radius = float(max(
                 kwargs.get('border_top_left_radius', 0),
                 kwargs.get('border_top_right_radius', 0),
                 kwargs.get('border_bottom_left_radius', 0),
                 kwargs.get('border_bottom_right_radius', 0)
-            )
+            ))
 
         segments = kwargs.get('segments', (0.0, 0.0))
 
-        # Optional Drop Shadow
+        # Drop shadow pass
         shadow = kwargs.get('shadow')
         if shadow:
             s_offset = shadow.get('offset', (10, 10))
@@ -589,10 +629,10 @@ class GeometryPass(RenderPass):
             self.add_rect(s_coords, s_color, s_opacity, s_softness, 0, radius, (0.0, 0.0), axis=1.0, is_additive=0.0)
 
         opacity = color[3] if len(color) > 3 else 255
-        softness = kwargs.get('softness', 0.0)
+        softness = float(kwargs.get('softness', 0.0))
         gradient = kwargs.get('gradient')
-        axis = kwargs.get('axis', 1.0)
-        level = kwargs.get('level', 10.0)
+        axis = float(kwargs.get('axis', 1.0))
+        level = float(kwargs.get('level', 10.0))
         gradient_image = kwargs.get('gradient_image')
         texture_holder = kwargs.get('texture_holder')
 
@@ -626,12 +666,8 @@ class GeometryPass(RenderPass):
             self.add_rect(coords, color, opacity, softness, width, radius, segments, gradient, axis, level, use_tex=0.0, is_additive=is_additive)
 
     def add_rect(self, coords, color, opacity, softness, stroke_width, radius, segments, gradient=None, axis=1.0, level=1.0, use_tex=0.0, is_additive=0.0):
-        """
-        Maps LOGICAL coordinates (x, y, w, h) into Clip Space [-1.0, 1.0].
-        No manual dpi_scale multiplication here; GPU viewports handle raster scaling.
-        """
         x, y, w, h = coords
-        if w <= 0 or h <= 0:
+        if w <= 0.0 or h <= 0.0:
             return
 
         padding = 10.0 + abs(stroke_width)
@@ -640,8 +676,8 @@ class GeometryPass(RenderPass):
             blur_radius = softness * max(20.0, min_dim * 0.8)
             padding += blur_radius * 1.5
 
-        # Strictly use LOGICAL coordinates for NDC normalization
-        sw, sh = float(self.context.metrics.logical_w), float(self.context.metrics.logical_h)
+        sw = float(self.context.metrics.logical_w)
+        sh = float(self.context.metrics.logical_h)
 
         x1 = ((x - padding) / sw) * 2.0 - 1.0
         y1 = 1.0 - ((y - padding) / sh) * 2.0
@@ -664,9 +700,9 @@ class GeometryPass(RenderPass):
                 c_tl = c_bl = (rs, gs, bs)
                 c_tr = c_br = (re, ge, be)
 
-        s = softness
-        w_px, h_px = w, h
-        seg_w, seg_gap = segments
+        s = float(softness)
+        w_px, h_px = float(w), float(h)
+        seg_w, seg_gap = float(segments[0]), float(segments[1])
 
         u_start = -padding / w
         u_end = 1.0 + padding / w
@@ -690,8 +726,8 @@ class GeometryPass(RenderPass):
         self.render_queue.extend(rect_data)
 
     def draw_line(self, color, start_pos, end_pos, width=1, softness=0.0, **kwargs):
-        x1, y1 = start_pos
-        x2, y2 = end_pos
+        x1, y1 = float(start_pos[0]), float(start_pos[1])
+        x2, y2 = float(end_pos[0]), float(end_pos[1])
 
         dx = x2 - x1
         dy = y2 - y1
@@ -721,7 +757,7 @@ class GeometryPass(RenderPass):
 
         r, g, b = [pow(c / 255.0, 2.2) for c in color[:3]]
         a = (color[3] / 255.0) if len(color) > 3 else 1.0
-        s = softness
+        s = float(softness)
         is_additive = 1.0 if kwargs.get('additive', False) else 0.0
 
         rect_data = [
@@ -790,8 +826,6 @@ class GeometryPass(RenderPass):
                 texture_holder._gl_texture = None
 
             texture = self.ctx.texture(source.get_size(), 4, rgba_data)
-            # ensure that images scale properly with logical coordinates and high-DPI displays
-            texture = self.ctx.texture(source.get_size(), 4, rgba_data)
             texture.build_mipmaps()
             texture.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR)
             
@@ -803,18 +837,17 @@ class GeometryPass(RenderPass):
             self.current_texture = texture
 
         if hasattr(dest, 'x'):
-            x, y = dest.x, dest.y
+            x, y = float(dest.x), float(dest.y)
         else:
-            x, y = dest[:2]
+            x, y = float(dest[0]), float(dest[1])
 
         opacity = kwargs.get('opacity', 255) / 255.0
         reflection = kwargs.get('reflection')
         is_additive = 1.0 if kwargs.get('additive', False) else 0.0
 
-        w, h = source.get_size()
+        w, h = float(source.get_width()), float(source.get_height())
         sw, sh = float(self.context.metrics.logical_w), float(self.context.metrics.logical_h)
 
-        # NDC conversion from pure logical coords
         x1 = (x / sw) * 2.0 - 1.0
         y1 = 1.0 - (y / sh) * 2.0
         x2 = ((x + w) / sw) * 2.0 - 1.0
@@ -858,3 +891,15 @@ class GeometryPass(RenderPass):
             ]
 
             self.render_queue.extend(ref_data)
+
+    def close(self):
+        """Releases GPU buffers."""
+        try:
+            if hasattr(self, 'vbo') and self.vbo:
+                self.vbo.release()
+            if hasattr(self, 'vao') and self.vao:
+                self.vao.release()
+            if hasattr(self, 'prog') and self.prog:
+                self.prog.release()
+        except Exception:
+            pass
