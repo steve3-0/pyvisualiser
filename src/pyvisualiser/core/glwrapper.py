@@ -126,6 +126,7 @@ class GLSLFrame(Frame):
         self.vao = None
         self.render_pass = None
         self.initialized = False
+        self._unsupported_backend = False
         self.render_mode = moderngl.TRIANGLE_STRIP 
 
     def init_gl(self):
@@ -136,6 +137,12 @@ class GLSLFrame(Frame):
         # 1. Acquire Context safely
         try:
             gfx = getattr(self.platform, 'gfx_driver', None)
+            if gfx and getattr(gfx, 'graphics_api', None) == "gles":
+                # The current Pi driver only uses GLES for final texture
+                # presentation. Application GLSL 330/ModernGL frames are not
+                # compiled or executed by this compatibility milestone.
+                self._unsupported_backend = True
+                return
             if gfx and hasattr(gfx, 'render_context') and gfx.render_context is not None:
                 self.ctx = gfx.render_context.ctx
                 self.render_pass = GLSLRenderPass(gfx.render_context, self)
@@ -248,6 +255,10 @@ vec4 run_pattern(vec2 screenSize, vec2 screen_coords) {{
 
     def update_screen(self, audio=None, media=None):
         """Standard pyvisualiser draw hook"""
+        if self._unsupported_backend:
+            super().update_screen(audio=audio, media=media)
+            return False
+
         if not self.initialized:
             self.init_gl()
             if not self.initialized: 

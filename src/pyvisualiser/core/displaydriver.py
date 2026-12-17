@@ -12,6 +12,7 @@ v2.1 baloothebear4 Nov 2026     Unified DisplayMetrics & Zero-Break Additive Bat
 """
 
 import sys
+import ctypes
 import os
 import math
 import warnings
@@ -30,20 +31,79 @@ warnings.filterwarnings("ignore", category=UserWarning, module="pygame")
 
 
 class PygameRenderer:
-    """Fallback 2D CPU renderer for legacy displays."""
+    """Compatibility 2D renderer used while the Pi GLES backend is brought up.
+
+    It deliberately implements the common subset of the GeometryPass API.  GPU
+    effects (soft edges, gradients, additive glow and reflections) are recorded
+    as unsupported rather than being passed through to pygame.draw and causing
+    runtime TypeErrors.  Those effects will be implemented by the native GLES
+    geometry renderer in a later milestone.
+    """
     def __init__(self, surface):
         self.surface = surface
+        self.unsupported_features = set()
+
+    def clear_batch(self):
+        """Match the GeometryPass lifecycle; software drawing is immediate."""
+        return None
 
     def draw_rect(self, color, rect, width=0, **kwargs):
-        pygame.draw.rect(self.surface, color, rect, width, **kwargs)
+        # Pygame's software drawing API requires integer geometry.
+        rect = pygame.Rect(
+            *(int(round(v)) for v in rect)
+        )
+        width = int(round(width))
+
+        supported = {}
+
+        for key in (
+            "border_radius",
+            "border_top_left_radius",
+            "border_top_right_radius",
+            "border_bottom_left_radius",
+            "border_bottom_right_radius",
+        ):
+            if key in kwargs:
+                supported[key] = max(0, int(round(kwargs[key])))
+
+        # Track effects that the compatibility renderer cannot reproduce.
+        for key in (
+            "softness", "gradient", "axis", "level", "additive",
+            "segments", "shadow", "gradient_image", "texture_holder"
+        ):
+            value = kwargs.get(key)
+            if value not in (None, False, 0, 0.0):
+                self.unsupported_features.add(key)
+
+        pygame.draw.rect(
+            self.surface,
+            color,
+            rect,
+            width,
+            **supported
+        )
 
     def blit(self, source, dest, area=None, special_flags=0, **kwargs):
+        opacity = kwargs.get("opacity", 255)
+        reflection = kwargs.get("reflection")
+        if reflection:
+            self.unsupported_features.add("reflection")
+        if kwargs.get("additive"):
+            self.unsupported_features.add("additive_blit")
+
+        if opacity is not None and opacity < 255:
+            source = source.copy()
+            source.set_alpha(max(0, min(255, int(opacity))))
         self.surface.blit(source, dest, area, special_flags)
 
-    def draw_line(self, color, start_pos, end_pos, width=1):
+    def draw_line(self, color, start_pos, end_pos, width=1, **kwargs):
+        if kwargs.get("softness", 0):
+            self.unsupported_features.add("soft_line")
         pygame.draw.line(self.surface, color, start_pos, end_pos, width)
 
-    def draw_lines(self, color, closed, points, width=1):
+    def draw_lines(self, color, closed, points, width=1, **kwargs):
+        if kwargs.get("softness", 0):
+            self.unsupported_features.add("soft_lines")
         pygame.draw.lines(self.surface, color, closed, points, width)
 
 
@@ -51,103 +111,266 @@ class PygameRenderer:
 Intelligently probes the active Linux session on Raspberry Pi 5 / Debian 
 and sets the appropriate SDL_VIDEODRIVER environment variables.
 """
-
 def detect_linux_display_backend() -> str:
-    # 1. Wayland Desktop
+
+    # 1. Wayland Desktop (Raspberry Pi OS Bookworm Default)
     if "WAYLAND_DISPLAY" in os.environ:
         os.environ["SDL_VIDEODRIVER"] = "wayland"
+        print(f"DisplayBackend> Detected Wayland compositor: {os.environ['WAYLAND_DISPLAY']}")
         return "wayland"
 
     # 2. X11 Session
     if "DISPLAY" in os.environ:
         os.environ["SDL_VIDEODRIVER"] = "x11"
+        print(f"DisplayBackend> Detected X11 server: {os.environ['DISPLAY']}")
         return "x11"
 
-    # 3. Direct Framebuffer Console (KMS/DRM on Pi 5)
+    # 3. Headless Console / Direct Framebuffer (KMS/DRM)
     os.environ["SDL_VIDEODRIVER"] = "kmsdrm"
     os.environ["SDL_NOMOUSE"] = "1"
-    os.environ["SDL_KMSDRM_DEVICE_INDEX"] = "0"
-    os.environ["SDL_VIDEODEVICE"] = "/dev/dri/card0"
     
+    # Dynamically find the active DRM card (prefer card1 or card0)
+    card_path = None
+    for card_idx in [1, 0, 2]:
+        candidate = f"/dev/dri/card{card_idx}"
+        if os.path.exists(candidate):
+            card_path = candidate
+            break
+
+    if card_path:
+        os.environ["SDL_VIDEODEVICE"] = card_path
+        print(f"DisplayBackend> Console mode: bound KMS/DRM to {card_path}")
+    else:
+        print("DisplayBackend> Warning: No /dev/dri/card* found. Relying on default SDL DRM.")
+
     return "kmsdrm"
 
 class GraphicsDriverPi:
-    """Raspberry Pi direct KMS/DRM framebuffer platform."""
+    """Raspberry Pi KMSDRM driver with a GLES texture-presentation bridge.
+
+    Application drawing remains on a logical 2D pygame Surface for this first
+    porting milestone.  GLES performs the final full-screen presentation and
+    the 90-degree panel rotation.  No ModernGL context is created here.
+    """
     BACKGROUND_COLOR = (10, 10, 20)
+    graphics_api = "gles"
+    supports_shaders = False       # Application GLSL 330 shaders are not GLES 310.
+    supports_gpu_geometry = False  # Added when the native GLES GeometryPass lands.
+    supports_compositor = False
+
+    VERTEX_SHADER = """#version 310 es
+    precision highp float;
+    layout(location = 0) in vec2 in_position;
+    layout(location = 1) in vec2 in_uv;
+    out vec2 uv;
+    void main() {
+        // Rotate the landscape logical canvas clockwise onto the portrait
+        // KMS drawable.  Application coordinates remain unchanged.
+        vec2 rotated = vec2(in_position.y, -in_position.x);
+        gl_Position = vec4(rotated, 0.0, 1.0);
+        uv = in_uv;
+    }
+    """
+
+    FRAGMENT_SHADER = """#version 310 es
+    precision highp float;
+    in vec2 uv;
+    uniform sampler2D frame_texture;
+    out vec4 out_colour;
+    void main() {
+        out_colour = texture(frame_texture, uv);
+    }
+    """
 
     def __init__(self, events):
         profile = ProfileManager.get_active()
-        self.W = profile.target_resolution[0]
-        self.H = profile.target_resolution[1]
-        self.FPS = profile.fps_limit
+        self.W, self.H = map(int, profile.target_resolution)
+        self.FPS = int(getattr(profile, "fps_limit", 60))
         self.events = events
         self.PANEL = [self.W, self.H]
-
         self.clock = pygame.time.Clock()
-        self.screen = self.init_display()
-        self.renderer = PygameRenderer(self.screen)
         self.ave_area_pc = 0.0
+        self._gl_resources = []
+        self.window = self.init_display()
+        self.screen = pygame.Surface((self.W, self.H), depth=32)
+        self.virtual_surface = self.screen  # Backwards-compatible attribute.
+        self.renderer = PygameRenderer(self.screen)
+        self._init_gles_presenter()
 
-        print(f"\nGraphicsDriverPi.init_display> Framebuffer Size: {self.screen.get_size()}")
+        print(
+            f"\nGraphicsDriverPi> KMSDRM GLES display: "
+            f"drawable={self.drawable_size}, logical={self.W}x{self.H}"
+        )
 
     def init_display(self):
-        os.environ['SDL_VIDEODRIVER'] = 'kmsdrm'
-        os.environ['SDL_NOMOUSE'] = '1'
-        os.environ['SDL_KMSDRM_DEVICE_INDEX'] = '0'
-        os.environ['SDL_VIDEODEVICE'] = '/dev/dri/card0'
+        # These must be set before SDL's video subsystem is initialised.  pygame
+        # may already be imported by the application, but display.init() must
+        # not have happened yet.
+        os.environ["SDL_VIDEODRIVER"] = "kmsdrm"
+        os.environ["SDL_KMSDRM_DEVICE_INDEX"] = os.environ.get(
+            "SDL_KMSDRM_DEVICE_INDEX", "0"
+        )
+        os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
+        os.environ.pop("SDL_VIDEODEVICE", None)
+        os.environ.pop("SDL_NOMOUSE", None)
 
-        # pygame.display.init()
-        try:
-           pygame.display.init()
-        except pygame.error as exc:
-            if "evdev touchscreen" not in str(exc):
-                raise
-            print(f"GraphicsDriverPi.init_display> Warning: {exc}; continuing to set_mode()")
+        # Initialise SDL after configuring the environment.
+        pygame.init()
+
+        # Now configure the GLES context, before creating the window.
+        pygame.display.gl_set_attribute(
+            pygame.GL_CONTEXT_PROFILE_MASK,
+            pygame.GL_CONTEXT_PROFILE_ES
+        )
+        pygame.display.gl_set_attribute(
+            pygame.GL_CONTEXT_MAJOR_VERSION, 3
+        )
+        pygame.display.gl_set_attribute(
+            pygame.GL_CONTEXT_MINOR_VERSION, 1
+        )
+        pygame.display.gl_set_attribute(
+            pygame.GL_DOUBLEBUFFER, 1
+        )
+
         pygame.font.init()
+        window = pygame.display.set_mode(
+            (self.W, self.H), pygame.OPENGL | pygame.DOUBLEBUF, vsync=1
+        )
+        pygame.mouse.set_visible(False)
+        return window
 
-        # self._physical_screen = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
-        try:
-            self._physical_screen = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
-        except pygame.error as exc:
-            if "evdev touchscreen" not in str(exc):
-                raise
-            print(f"GraphicsDriverPi.init_display> Warning on set_mode: {exc}")
-            self._physical_screen = pygame.display.get_surface() or pygame.Surface((self.W, self.H))
-        
-        self._physical_screen = pygame.display.get_surface() or pygame.Surface((self.W, self.H))
-        self.virtual_surface = pygame.Surface((self.W, self.H))
-        # pygame.mouse.set_visible(False)
-        if pygame.display.get_init():
-            try:
-                pygame.mouse.set_visible(False)
-            except pygame.error:
-                pass
+    @property
+    def drawable_size(self):
+        if hasattr(pygame.display, "get_window_size"):
+            return pygame.display.get_window_size()
+        return self.window.get_size()
 
-        self.background_surface = pygame.Surface(self.PANEL)
-        self.background_surface.fill(GraphicsDriverPi.BACKGROUND_COLOR)
-        if pygame.display.get_init():
-            try:
-                self.background_surface = self.background_surface.convert()
-            except pygame.error:
-                pass
+    @staticmethod
+    def _compile_shader(gl, source, shader_type):
+        shader = gl.glCreateShader(shader_type)
+        gl.glShaderSource(shader, source)
+        gl.glCompileShader(shader)
+        if not gl.glGetShaderiv(shader, gl.GL_COMPILE_STATUS):
+            log = gl.glGetShaderInfoLog(shader)
+            gl.glDeleteShader(shader)
+            raise RuntimeError(f"Pi presentation shader compilation failed: {log!r}")
+        return shader
 
+    def _init_gles_presenter(self):
+        # Import only after SDL has created the GLES context.
+        from OpenGL import GLES3 as gl
+        self._gl = gl
 
-        # self.background_surface = pygame.Surface(self.PANEL)
-        # self.background_surface.fill(GraphicsDriverPi.BACKGROUND_COLOR)
-        # self.background_surface = self.background_surface.convert()
+        version = gl.glGetString(gl.GL_VERSION)
+        renderer = gl.glGetString(gl.GL_RENDERER)
+        print(f"GraphicsDriverPi> OpenGL: {version!r}")
+        print(f"GraphicsDriverPi> Renderer: {renderer!r}")
 
-        return self.virtual_surface
+        vs = self._compile_shader(gl, self.VERTEX_SHADER, gl.GL_VERTEX_SHADER)
+        fs = self._compile_shader(gl, self.FRAGMENT_SHADER, gl.GL_FRAGMENT_SHADER)
+        program = gl.glCreateProgram()
+        gl.glAttachShader(program, vs)
+        gl.glAttachShader(program, fs)
+        gl.glLinkProgram(program)
+        if not gl.glGetProgramiv(program, gl.GL_LINK_STATUS):
+            log = gl.glGetProgramInfoLog(program)
+            raise RuntimeError(f"Pi presentation shader link failed: {log!r}")
+        gl.glDeleteShader(vs)
+        gl.glDeleteShader(fs)
+
+        # Triangle strip: position.xy, texture-coordinate.xy.
+        vertices = (ctypes.c_float * 16)(
+            -1.0, -1.0, 0.0, 0.0,
+             1.0, -1.0, 1.0, 0.0,
+            -1.0,  1.0, 0.0, 1.0,
+             1.0,  1.0, 1.0, 1.0,
+        )
+        vao = gl.glGenVertexArrays(1)
+        vbo = gl.glGenBuffers(1)
+        texture = gl.glGenTextures(1)
+
+        gl.glBindVertexArray(vao)
+        gl.glBindBuffer(gl.GL_ARRAY_BUFFER, vbo)
+        gl.glBufferData(
+            gl.GL_ARRAY_BUFFER, ctypes.sizeof(vertices), vertices, gl.GL_STATIC_DRAW
+        )
+        stride = 4 * ctypes.sizeof(ctypes.c_float)
+        gl.glEnableVertexAttribArray(0)
+        gl.glVertexAttribPointer(0, 2, gl.GL_FLOAT, False, stride, ctypes.c_void_p(0))
+        gl.glEnableVertexAttribArray(1)
+        gl.glVertexAttribPointer(
+            1, 2, gl.GL_FLOAT, False, stride,
+            ctypes.c_void_p(2 * ctypes.sizeof(ctypes.c_float))
+        )
+
+        gl.glActiveTexture(gl.GL_TEXTURE0)
+        gl.glBindTexture(gl.GL_TEXTURE_2D, texture)
+        gl.glTexParameteri(gl.GL_TEXTURE_2D, gl.GL_TEXTURE_MIN_FILTER, gl.GL_LINEAR)
+        gl.glTexParameteri(gl.GL_TEXTURE_2D, gl.GL_TEXTURE_MAG_FILTER, gl.GL_LINEAR)
+        gl.glTexParameteri(gl.GL_TEXTURE_2D, gl.GL_TEXTURE_WRAP_S, gl.GL_CLAMP_TO_EDGE)
+        gl.glTexParameteri(gl.GL_TEXTURE_2D, gl.GL_TEXTURE_WRAP_T, gl.GL_CLAMP_TO_EDGE)
+        gl.glTexImage2D(
+            gl.GL_TEXTURE_2D, 0, gl.GL_RGBA, self.W, self.H, 0,
+            gl.GL_RGBA, gl.GL_UNSIGNED_BYTE, None
+        )
+
+        gl.glUseProgram(program)
+        gl.glUniform1i(gl.glGetUniformLocation(program, "frame_texture"), 0)
+        gl.glDisable(gl.GL_DEPTH_TEST)
+        gl.glDisable(gl.GL_CULL_FACE)
+
+        self._program = program
+        self._vao = vao
+        self._vbo = vbo
+        self._texture = texture
+        self._gl_resources = [("program", program), ("vao", vao), ("buffer", vbo), ("texture", texture)]
+
+        drawable_w, drawable_h = self.drawable_size
+        gl.glViewport(0, 0, drawable_w, drawable_h)
 
     def draw_start(self, text=None):
         if text is not None:
             pygame.display.set_caption(text)
+        self.renderer.clear_batch()
 
     def draw_end(self):
-        # Rotate -90 degrees for portrait-to-landscape Waveshare panel
-        rotated_surface = pygame.transform.rotate(self.virtual_surface, -90)
-        rotated_rect = rotated_surface.get_rect(center=self._physical_screen.get_rect().center)
-        self._physical_screen.blit(rotated_surface, rotated_rect)
+        gl = self._gl
+        # Pygame rows are top-down. Flip them for GL texture coordinates; the
+        # vertex shader then performs the one authoritative panel rotation.
+        pixels = pygame.image.tostring(self.screen, "RGBA", True)
+        gl.glActiveTexture(gl.GL_TEXTURE0)
+        gl.glBindTexture(gl.GL_TEXTURE_2D, self._texture)
+        gl.glPixelStorei(gl.GL_UNPACK_ALIGNMENT, 1)
+        gl.glTexSubImage2D(
+            gl.GL_TEXTURE_2D, 0, 0, 0, self.W, self.H,
+            gl.GL_RGBA, gl.GL_UNSIGNED_BYTE, pixels
+        )
+
+        drawable_w, drawable_h = self.drawable_size
+        gl.glViewport(0, 0, drawable_w, drawable_h)
+        gl.glClearColor(0.0, 0.0, 0.0, 1.0)
+        gl.glClear(gl.GL_COLOR_BUFFER_BIT)
+        gl.glUseProgram(self._program)
+        gl.glBindVertexArray(self._vao)
+        gl.glDrawArrays(gl.GL_TRIANGLE_STRIP, 0, 4)
         pygame.display.flip()
+
+    def close(self):
+        """Release GLES objects while their context is still current."""
+        gl = getattr(self, "_gl", None)
+        if gl is None:
+            return
+        try:
+            if getattr(self, "_texture", None):
+                gl.glDeleteTextures([self._texture])
+            if getattr(self, "_vbo", None):
+                gl.glDeleteBuffers(1, [self._vbo])
+            if getattr(self, "_vao", None):
+                gl.glDeleteVertexArrays(1, [self._vao])
+            if getattr(self, "_program", None):
+                gl.glDeleteProgram(self._program)
+        finally:
+            self._texture = self._vbo = self._vao = self._program = None
 
 
 class GraphicsDriverGL:
@@ -371,6 +594,9 @@ class GraphicsDriver:
         return (self.gfx_driver.W, self.gfx_driver.H)
 
     def graphics_end(self):
+        close = getattr(self.gfx_driver, "close", None)
+        if callable(close):
+            close()
         pygame.quit()
 
     def checkKeys(self):

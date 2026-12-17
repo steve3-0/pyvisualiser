@@ -270,18 +270,23 @@ class ScreenController:
         # print(f"ScreenController.keyEvents> key={key} id(controller)={id(controller)}")
 
         # Keyboard Render Stage Debugging (1-4)
-        if key == K_1: 
-            self.platform.compositor.debug_view = None
-            print("RenderStage> FULL SCENE")
-        elif key == K_2: 
-            self.platform.compositor.debug_view = 'bg'
-            print("RenderStage> BACKGROUNDS ONLY (Check alpha mask)")
-        elif key == K_3: 
-            self.platform.compositor.debug_view = 'ui'
-            print("RenderStage> UI GEOMETRY ONLY")
-        elif key == K_4: 
-            self.platform.compositor.debug_view = 'glow'
-            print("RenderStage> EXTRACTED GLOW BUFFER")
+        if key in (K_1, K_2, K_3, K_4):
+            compositor = getattr(self.platform, 'compositor', None)
+            if compositor is None:
+                print("RenderStage> compositor debug views are unavailable on this graphics backend")
+                return
+            if key == K_1:
+                compositor.debug_view = None
+                print("RenderStage> FULL SCENE")
+            elif key == K_2:
+                compositor.debug_view = 'bg'
+                print("RenderStage> BACKGROUNDS ONLY (Check alpha mask)")
+            elif key == K_3:
+                compositor.debug_view = 'ui'
+                print("RenderStage> UI GEOMETRY ONLY")
+            elif key == K_4:
+                compositor.debug_view = 'glow'
+                print("RenderStage> EXTRACTED GLOW BUFFER")
 
         # --- HUD Navigation and Adjustment (New) ---
         elif key == K_UP:    controller.select_prev()

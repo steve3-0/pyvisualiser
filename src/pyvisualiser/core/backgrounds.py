@@ -742,11 +742,21 @@ class BackgroundBase:
         self.engine = frame.platform.gfx_driver
         self.artwork = None
 
+        # Lighting is also used by the non-GL fallback path.
+        self.lighting = BackgroundLighting(style)
         if not hasattr(self.engine, 'render_context'):
-            print("BackgroundBase> Warning: OpenGL Backgrounds require GraphicsDriverGL.")
+            # The Pi compatibility driver draws basic backgrounds through
+            # PygameRenderer. Shader/procedural background effects are deferred
+            # until the native GLES compositor is implemented.
+            self.image = None
+            self.render_pass = None
+            self.is_simple_card = not bool(
+                style.shader or style.texture_path or style.vignette or style.noise
+                or style.ambient_glow or style.reactive_glow or style.peak_accent
+                or style.starfield or style.stardrive or style.cloud or style.edge_light
+            )
             return
 
-        self.lighting = BackgroundLighting(style)
         self.image = BackgroundImage(frame, style, self.engine.render_context)
         self.render_pass = BackgroundRenderPass(self.engine.render_context, style, self.image, self.lighting)
         self.render_pass.colour_resolver = self._resolve_colour
@@ -788,6 +798,28 @@ class BackgroundBase:
         self.update(audio=audio, media=media)
 
         x, y, w, h = self.frame.abs_background()
+        if not hasattr(self.engine, 'render_context'):
+            # Basic CPU fallback: preserve solid/full-screen and card layouts.
+            # Shader-driven backgrounds are intentionally omitted on this path.
+            if not self.is_simple_card:
+                self.engine.renderer.unsupported_features.add("procedural_background")
+                return
+            opacity = max(0.0, min(1.0, float(self.style.colour_opacity)))
+            if opacity <= 0.0:
+                return
+            from pyvisualiser.core.profile import ProfileManager
+            rgb = ProfileManager.resolve_color(self.style.colour)
+            rgba = tuple(rgb[:3]) + (int(opacity * 255),)
+            radius = 0
+            if hasattr(self.frame, 'outline_frame') and self.frame.outline_frame:
+                radius = getattr(self.frame.outline_frame.style, 'radius', 0) or 0
+            layer = pygame.Surface((max(1, int(w)), max(1, int(h))), pygame.SRCALPHA)
+            pygame.draw.rect(layer, rgba, layer.get_rect(), border_radius=int(radius))
+            self.frame.platform.screen.blit(layer, (int(x), int(y)))
+            if self.style.shadow is not None:
+                self.engine.renderer.unsupported_features.add("background_shadow")
+            return
+
         screen_w = self.frame.platform.W
         screen_h = self.frame.platform.H
         dpi_scale = getattr(self.engine.render_context, 'dpi_scale', 1.0)
