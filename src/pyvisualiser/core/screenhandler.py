@@ -5,7 +5,7 @@ hardware thermal governance, and real-time performance telemetry.
 
 v1.0 baloothebear4 Dec 2023   Original mockups
 v2.0 baloothebear4 Feb 2026   ModernGL integration
-v2.4 baloothebear4 Dec 2026   Phase 10 Production Architecture & Thermal Telemetry
+v2.4 baloothebear4 Dec 2026   Phase 10 Multi-Tier Latched Thermal Governor
 """
 import sys
 import os
@@ -158,8 +158,8 @@ class Platform:
 class ScreenController:
     """
     Master runtime coordinator.
-    Preserves testing harness screen injections and dynamically evaluates
-    profile screen associations when screens=None.
+    Preserves testing harness screen injections, dynamically evaluates profile
+    screen associations when screens=None, and governs hardware thermal state.
     """
     def __init__(self, screens=None, hw_platform=None):
         self.events = Events(EVENTS)
@@ -167,7 +167,6 @@ class ScreenController:
         self.platform = Platform(self.events, self.hw_platform)
         self.telemetry = TelemetryEngine()
 
-        # Preserve explicit test suite injections; if None, fall back to profile definitions
         self._explicit_screens = tuple(screens) if screens is not None else None
 
         self.event_handler = EventHandler(self.events, self.platform, self.screenEvents, self.keyEvents)
@@ -180,11 +179,14 @@ class ScreenController:
         self.startScreen = ""
         self.activeScreen = ""
 
-        # Initialize screens according to the hierarchy
+        # Thermal Governor State
+        self.thermal_tier = 0       # 0: Nominal, 1: Warm, 2: Hot (30fps), 3: Critical (20fps)
+        self.effective_fps = 60
+        self._last_thermal_check = 0.0
+
         self.reload_screens()
 
     def _resolve_screen_classes(self) -> tuple:
-        """Hierarchy: Explicit caller injection > Profile.screens > System Fallback."""
         if self._explicit_screens is not None:
             return self._explicit_screens
 
@@ -192,7 +194,6 @@ class ScreenController:
         if profile_screens:
             return tuple(profile_screens)
 
-        # Fallback to test archetypes if available
         try:
             from tests.suite.test_archetypes import Arch1, Arch2, Arch3, Arch4, Arch5, Arch6
             return (Arch1, Arch2, Arch3, Arch4, Arch5, Arch6)
@@ -200,7 +201,6 @@ class ScreenController:
             return ()
 
     def reload_screens(self) -> None:
-        """Rebuilds screens against the currently active Profile."""
         self.active_profile = ProfileManager.get_active()
 
         gfx = getattr(self.platform, 'gfx', None)
@@ -258,11 +258,14 @@ class ScreenController:
                 print("Web control> chain mode", self.event_handler.track_rotate)
 
     def get_web_state(self):
+        metrics = self.telemetry.get_metrics()
+        metrics["thermal_tier"] = self.thermal_tier
+        metrics["effective_fps"] = self.effective_fps
         return {
             'screen': str(self.activeScreen),
             'profile': str(getattr(self.active_profile, 'name', 'Unknown')),
             'chain_mode': bool(self.event_handler.track_rotate),
-            'telemetry': self.telemetry.get_metrics(),
+            'telemetry': metrics,
         }
 
     def screenEvents(self, e, option=None):
@@ -304,7 +307,7 @@ class ScreenController:
             print("ScreenController.keyEvents: unknown event", key)
 
     def _poll_stdin_nonblocking(self):
-        """Catches keyboard input typed over SSH sessions."""
+        """Catches keyboard input typed over SSH sessions without terminal blocking."""
         try:
             if not sys.stdin.isatty():
                 return
@@ -318,6 +321,39 @@ class ScreenController:
                     self.events.Screen('exit')
         except Exception:
             pass
+
+    def _update_thermal_governor(self, now: float):
+        """
+        Multi-tier latched thermal regulator.
+        Actively forces CPU/GPU sleep cycles to arrest temperature runaway.
+        """
+        if now - self._last_thermal_check < 2.0:
+            return
+
+        self._last_thermal_check = now
+        temp_c = self.telemetry.get_temperature()
+        if temp_c <= 0.0:
+            return
+
+        base_fps = int(getattr(self.active_profile, 'fps_limit', 60))
+
+        # Hysteresis Governor
+        if temp_c >= 80.0:
+            if self.thermal_tier != 3:
+                print(f"\n[!] ThermalGovernor: CRITICAL ({temp_c:.1f}°C) - Throttling to 20 FPS to prevent reboot.")
+                self.thermal_tier = 3
+            self.effective_fps = 20
+        elif temp_c >= 74.0:
+            if self.thermal_tier < 2:
+                print(f"\n[!] ThermalGovernor: HOT ({temp_c:.1f}°C) - Latching to 30 FPS to cool SoC.")
+                self.thermal_tier = 2
+            self.effective_fps = 30
+        elif temp_c <= 66.0 and self.thermal_tier > 0:
+            print(f"\n[*] ThermalGovernor: NOMINAL ({temp_c:.1f}°C) - Restoring {base_fps} FPS.")
+            self.thermal_tier = 0
+            self.effective_fps = base_fps
+        elif self.thermal_tier == 0:
+            self.effective_fps = base_fps
 
     def run(self):
         self.exit = False
@@ -336,8 +372,10 @@ class ScreenController:
             self._process_web_commands()
 
             if self.activeScreen != 'exit':
-                start_audio = time.perf_counter()
+                now = time.perf_counter()
+                self._update_thermal_governor(now)
 
+                start_audio = time.perf_counter()
                 while self.platform.is_audio_available():
                     self.platform.process()
                     self.platform.data_available = False
@@ -349,7 +387,7 @@ class ScreenController:
 
                 start_draw = time.perf_counter()
                 screen = self.screens[self.activeScreen]
-                title = "Profile -> [ " + self.active_profile.name + " ] : " + screen.title + " > " + type(screen).__name__ if hasattr(screen, 'title') else type(screen).__name__
+                title = f"Profile -> [ {self.active_profile.name} ] : {screen.title} > {type(screen).__name__}" if hasattr(screen, 'title') else type(screen).__name__
                 self.events.Control('loop_start', text=title)
 
                 if hasattr(self.platform, 'compositor'):
@@ -362,27 +400,21 @@ class ScreenController:
                 self.events.Control('loop_end')
                 render_time_ms = ((time.perf_counter() - start_draw) * 1000) - drawing_time_ms
 
-                # Active thermal governance: throttle cadence if Pi exceeds 78°C
-                temp_c = self.telemetry.get_temperature()
-                if temp_c > 78.0 and loop_count % (self.platform.FPS * 2) == 0:
-                    print(f"ThermalGovernor> Warning: Core temperature high ({temp_c:.1f}°C). Throttling cadence.")
-                    self.platform.clock.tick(30)
-                else:
-                    self.platform.regulate_fps()
-
+                # Sleep regulation based on active thermal tier
+                self.platform.clock.tick(self.effective_fps)
                 self.full_update = False
 
                 self.telemetry.record_frame(
                     audio_ms=processing_time_ms,
                     draw_ms=drawing_time_ms,
                     render_ms=render_time_ms,
-                    target_fps=float(self.platform.FPS),
-                    current_fps=float(self.platform.clock.get_fps() or self.platform.FPS)
+                    target_fps=float(self.effective_fps),
+                    current_fps=float(self.platform.clock.get_fps() or self.effective_fps)
                 )
 
-                if loop_count % self.platform.FPS == 0:
+                if loop_count % max(1, self.effective_fps) == 0:
                     loop_time = processing_time_ms + drawing_time_ms + render_time_ms
-                    if loop_time > CRITICAL_LOOPTIME:
+                    if loop_time > CRITICAL_LOOPTIME and self.thermal_tier == 0:
                         print("Controller.run> **WARNING** loop time %.2fms exceeds capture time %.2fms, audio %.2fms, draw %.2fms, render %.2fms, %.2ffps" %
                               (loop_time, CRITICAL_LOOPTIME, processing_time_ms, drawing_time_ms, render_time_ms, self.platform.clock.get_fps()))
                     loop_count = 0
