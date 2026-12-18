@@ -1,14 +1,10 @@
 """
-Minimal LAN-only web remote for ScreenController.
-
-The HTTP thread only queues commands. Screen/profile changes are executed by
-ScreenController on its existing render thread.
+Minimal LAN-only web remote & real-time telemetry dashboard for ScreenController.
 """
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import ipaddress
 import json
 import threading
-
 
 PAGE = r"""<!doctype html>
 <html lang="en">
@@ -16,13 +12,13 @@ PAGE = r"""<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101820">
-<title>mVista · Remote</title>
+<title>mVista · Remote & Telemetry</title>
 <style>
 :root {
   color-scheme: dark;
   --bg: #101820; --panel: #18242d; --panel2: #202f39;
   --line: #30424c; --text: #edf2ef; --muted: #9caaa9;
-  --accent: #82c8c0; --accent2: #b7ddd5;
+  --accent: #82c8c0; --accent2: #b7ddd5; --warn: #e06c75;
 }
 * { box-sizing: border-box; }
 body {
@@ -31,7 +27,7 @@ body {
     radial-gradient(ellipse at 50% -10%, #29414a 0%, transparent 58%), var(--bg);
   color: var(--text); font: 16px/1.45 system-ui, -apple-system, sans-serif;
 }
-main { width: min(100%, 430px); }
+main { width: min(100%, 460px); }
 header { display:flex; align-items:center; justify-content:space-between; margin: 0 2px 22px; }
 .brand { letter-spacing:.19em; font-size:12px; font-weight:700; color:var(--accent2); }
 .status { display:flex; align-items:center; gap:7px; color:var(--muted); font-size:12px; }
@@ -39,60 +35,74 @@ header { display:flex; align-items:center; justify-content:space-between; margin
 .panel {
   background:linear-gradient(145deg, #1d2b34, #152129);
   border:1px solid var(--line); border-radius:22px; padding:22px;
-  box-shadow:0 22px 70px #0005;
+  box-shadow:0 22px 70px #0005; margin-bottom: 16px;
 }
 .eyebrow { color:var(--muted); text-transform:uppercase; letter-spacing:.14em; font-size:10px; font-weight:700; }
-.current { margin:7px 0 2px; font-size:25px; font-weight:600; letter-spacing:-.03em; overflow-wrap:anywhere; }
+.current { margin:7px 0 2px; font-size:23px; font-weight:600; letter-spacing:-.03em; overflow-wrap:anywhere; }
 .profile { color:var(--accent2); font-size:14px; }
 .controls { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:22px; }
 button {
   border:1px solid var(--line); border-radius:16px; color:var(--text);
   background:linear-gradient(160deg, #263741, #1b2932);
-  min-height:82px; padding:13px 10px; cursor:pointer;
+  min-height:76px; padding:13px 10px; cursor:pointer;
   transition:transform .12s, border-color .12s, background .12s;
   -webkit-tap-highlight-color:transparent;
 }
 button:active { transform:scale(.97); border-color:var(--accent); }
-button .symbol { display:block; font-size:27px; line-height:1.2; color:var(--accent2); }
-button .caption { display:block; margin-top:5px; font-size:12px; color:var(--muted); }
+button .symbol { display:block; font-size:24px; line-height:1.2; color:var(--accent2); }
+button .caption { display:block; margin-top:4px; font-size:11px; color:var(--muted); }
 .chain {
-  margin-top:14px; width:100%; min-height:68px; display:flex; align-items:center;
-  justify-content:space-between; text-align:left; padding:14px 17px;
+  margin-top:14px; width:100%; min-height:60px; display:flex; align-items:center;
+  justify-content:space-between; text-align:left; padding:12px 16px;
 }
-.chain strong { display:block; font-size:14px; font-weight:600; }
-.chain small { display:block; margin-top:3px; color:var(--muted); font-size:12px; }
+.chain strong { display:block; font-size:13px; font-weight:600; }
+.chain small { display:block; margin-top:2px; color:var(--muted); font-size:11px; }
 .switch { width:43px; height:25px; border-radius:20px; background:#43525a; padding:3px; flex:none; }
 .switch i { display:block; width:19px; height:19px; border-radius:50%; background:#d7dfdc; transition:transform .16s; }
 .chain[aria-pressed="true"] { border-color:#6faea5; background:linear-gradient(145deg,#24413f,#1b3032); }
 .chain[aria-pressed="true"] .switch { background:#639f96; }
 .chain[aria-pressed="true"] .switch i { transform:translateX(18px); background:white; }
+.metrics-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+.metric-box { background: #131d24; border: 1px solid var(--line); border-radius: 12px; padding: 10px; text-align: center; }
+.metric-val { font-size: 18px; font-weight: 600; color: var(--accent); margin-top: 2px; }
+.metric-lbl { font-size: 10px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.1em; }
 footer { text-align:center; color:#718087; font-size:11px; margin-top:17px; }
-button:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
 </style>
 </head>
 <body>
 <main>
   <header>
-    <div class="brand">mVISTA <span style="color:#718b8a">/ REMOTE</span></div>
+    <div class="brand">mVISTA <span style="color:#718b8a">/ TELEMETRY & REMOTE</span></div>
     <div class="status"><span class="dot"></span><span id="connection">Connecting</span></div>
   </header>
+  
   <section class="panel">
     <div class="eyebrow">Now displaying</div>
     <div class="current" id="screen">—</div>
-    <div class="eyebrow" style="margin-top:19px">Active profile</div>
+    <div class="eyebrow" style="margin-top:15px">Active profile</div>
     <div class="profile" id="profile">—</div>
+    
+    <div class="metrics-grid">
+      <div class="metric-box"><div class="metric-lbl">FPS</div><div class="metric-val" id="m-fps">—</div></div>
+      <div class="metric-box"><div class="metric-lbl">Loop Time</div><div class="metric-val" id="m-loop">—</div></div>
+      <div class="metric-box"><div class="metric-lbl">SoC Temp</div><div class="metric-val" id="m-temp">—</div></div>
+      <div class="metric-box"><div class="metric-lbl">CPU Load</div><div class="metric-val" id="m-cpu">—</div></div>
+      <div class="metric-box"><div class="metric-lbl">RAM Use</div><div class="metric-val" id="m-ram">—</div></div>
+      <div class="metric-box"><div class="metric-lbl">Drops</div><div class="metric-val" id="m-drops">—</div></div>
+    </div>
+
     <div class="controls">
-      <button data-command="previous"><span class="symbol">←</span><span class="caption">Previous screen</span></button>
+      <button data-command="previous"><span class="symbol">←</span><span class="caption">Prev screen</span></button>
       <button data-command="next"><span class="symbol">→</span><span class="caption">Next screen</span></button>
-      <button data-command="next_profile"><span class="symbol">↑</span><span class="caption">Previous profile</span></button>
+      <button data-command="next_profile"><span class="symbol">↑</span><span class="caption">Prev profile</span></button>
       <button data-command="previous_profile"><span class="symbol">↓</span><span class="caption">Next profile</span></button>
     </div>
     <button class="chain" id="chain" aria-pressed="false">
-      <span><strong>Chain mode</strong><small>Advance screen when a new track starts</small></span>
+      <span><strong>Chain mode</strong><small>Advance screen on new track</small></span>
       <span class="switch"><i></i></span>
     </button>
   </section>
-  <footer>Private network control · mVista</footer>
+  <footer>Private network control · mVista Core v2.4.0-beta</footer>
 </main>
 <script>
 const $ = id => document.getElementById(id);
@@ -106,6 +116,15 @@ async function refresh() {
     $('profile').textContent = state.profile;
     chainMode = !!state.chain_mode;
     $('chain').setAttribute('aria-pressed', String(chainMode));
+    
+    const t = state.telemetry || {};
+    $('m-fps').textContent = (t.fps || 0) + ' fps';
+    $('m-loop').textContent = (t.avg_loop_ms || 0) + ' ms';
+    $('m-temp').textContent = (t.temp_c || 0) + ' °C';
+    $('m-cpu').textContent = (t.cpu_percent || 0) + ' %';
+    $('m-ram').textContent = (t.ram_percent || 0) + ' %';
+    $('m-drops').textContent = t.dropped_frames || 0;
+    
     $('connection').textContent = 'Connected';
   } catch (_) {
     $('connection').textContent = 'Reconnecting';
@@ -133,7 +152,6 @@ setInterval(refresh, 1500);
 
 
 def _is_private_lan(address):
-    """Allow loopback and RFC1918 private IPv4 clients only."""
     try:
         ip = ipaddress.ip_address(address)
         return ip.is_loopback or (ip.version == 4 and ip.is_private)
@@ -154,7 +172,6 @@ class WebControlServer:
 
         class Handler(BaseHTTPRequestHandler):
             def log_message(self, fmt, *args):
-                # Keep routine browser polling out of the console log.
                 return
 
             def _send(self, status, content_type, body):
@@ -217,7 +234,7 @@ class WebControlServer:
             daemon=True,
         )
         self.thread.start()
-        print(f"Web control> listening on http://<pi-address>:{self.port} (private LAN only)")
+        print(f"Web control & telemetry> listening on http://<pi-address>:{self.port} (private LAN only)")
 
     def stop(self):
         if self.httpd is not None:
