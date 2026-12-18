@@ -1,17 +1,18 @@
 """
 Audio Visualiser Screen and Platform Coordinator
 Manages event distribution, screen lifecycles, profile switching,
-hardware thermal governance, and real-time performance telemetry.
+hardware thermal governance, performance telemetry, and instant-boot background screen loading.
 
 v1.0 baloothebear4 Dec 2023   Original mockups
 v2.0 baloothebear4 Feb 2026   ModernGL integration
-v2.4 baloothebear4 Dec 2026   Phase 10 Multi-Tier Latched Thermal Governor
+v2.4 baloothebear4 Dec 2026   Threaded Asynchronous Screen Loader & Thermal Governor
 """
 import sys
 import os
 import time
 import select
 import queue
+import threading
 import numpy as np
 from events import Events
 from pygame.locals import *
@@ -158,8 +159,8 @@ class Platform:
 class ScreenController:
     """
     Master runtime coordinator.
-    Preserves testing harness screen injections, dynamically evaluates profile
-    screen associations when screens=None, and governs hardware thermal state.
+    Features instant boot (first screen ready immediately), background threaded
+    screen compilation, and dynamic screen/profile hierarchy resolution.
     """
     def __init__(self, screens=None, hw_platform=None):
         self.events = Events(EVENTS)
@@ -167,7 +168,11 @@ class ScreenController:
         self.platform = Platform(self.events, self.hw_platform)
         self.telemetry = TelemetryEngine()
 
+        # Preserve explicit test suite injections; if None, resolve from profile
         self._explicit_screens = tuple(screens) if screens is not None else None
+
+        self._screens_lock = threading.Lock()
+        self._bg_thread = None
 
         self.event_handler = EventHandler(self.events, self.platform, self.screenEvents, self.keyEvents)
         self._web_commands = queue.Queue()
@@ -178,15 +183,17 @@ class ScreenController:
         self.screens = {}
         self.startScreen = ""
         self.activeScreen = ""
+        self.active_screen = None
 
         # Thermal Governor State
-        self.thermal_tier = 0       # 0: Nominal, 1: Warm, 2: Hot (30fps), 3: Critical (20fps)
+        self.thermal_tier = 0
         self.effective_fps = 60
         self._last_thermal_check = 0.0
 
         self.reload_screens()
 
     def _resolve_screen_classes(self) -> tuple:
+        """Resolution order: Explicit caller parameter > Active Profile.screens > Default Archetypes."""
         if self._explicit_screens is not None:
             return self._explicit_screens
 
@@ -194,6 +201,7 @@ class ScreenController:
         if profile_screens:
             return tuple(profile_screens)
 
+        # Fallback to test archetypes if available
         try:
             from tests.suite.test_archetypes import Arch1, Arch2, Arch3, Arch4, Arch5, Arch6
             return (Arch1, Arch2, Arch3, Arch4, Arch5, Arch6)
@@ -201,6 +209,7 @@ class ScreenController:
             return ()
 
     def reload_screens(self) -> None:
+        """Instantiates Screen 1 immediately, then threads remaining screens."""
         self.active_profile = ProfileManager.get_active()
 
         gfx = getattr(self.platform, 'gfx', None)
@@ -216,17 +225,71 @@ class ScreenController:
             print("ScreenController.WARNING> No screens available to load.")
             return
 
-        self.screens.clear()
-        menu_sequence = []
-        for screen_cls in self.screen_classes:
-            self.screens[screen_cls.__name__] = screen_cls(self.platform)
-            menu_sequence.append(screen_cls.__name__)
-            print(f"[*] Screen loaded -> <{screen_cls.__name__}>")
+        with self._screens_lock:
+            self.screens.clear()
 
-        self.startScreen = menu_sequence[0]
-        self.activeScreen = self.startScreen
-        self.screenmenu = ListNext(menu_sequence, self.startScreen)
-        self.active_screen = self.screens[self.startScreen]
+        # 1. Build FIRST screen synchronously for instant boot
+        first_cls = self.screen_classes[0]
+        first_name = first_cls.__name__
+        print(f"[*] Fast Boot: Loading initial screen -> <{first_name}>")
+        t0 = time.perf_counter()
+        first_instance = first_cls(self.platform)
+        init_ms = (time.perf_counter() - t0) * 1000
+        print(f"[*] Initial screen ready in {init_ms:.1f}ms")
+
+        with self._screens_lock:
+            self.screens[first_name] = first_instance
+
+        self.startScreen = first_name
+        self.activeScreen = first_name
+        self.active_screen = first_instance
+
+        all_names = [cls.__name__ for cls in self.screen_classes]
+        self.screenmenu = ListNext(all_names, self.startScreen)
+
+        # 2. Asynchronously build remaining screens in background thread
+        remaining = self.screen_classes[1:]
+        if remaining:
+            self._bg_thread = threading.Thread(
+                target=self._background_load_screens,
+                args=(remaining,),
+                daemon=True,
+                name="ScreenLoaderThread"
+            )
+            self._bg_thread.start()
+
+    def _background_load_screens(self, screen_classes):
+        """Asynchronously instantiates screens in the background."""
+        for screen_cls in screen_classes:
+            name = screen_cls.__name__
+            with self._screens_lock:
+                if name in self.screens:
+                    continue
+
+            try:
+                t0 = time.perf_counter()
+                instance = screen_cls(self.platform)
+                load_ms = (time.perf_counter() - t0) * 1000
+                with self._screens_lock:
+                    self.screens[name] = instance
+                print(f"[*] Background loaded screen -> <{name}> ({load_ms:.1f}ms)")
+            except Exception as e:
+                print(f"ScreenController.ERROR> Failed to background load <{name}>: {e}")
+
+    def _get_or_build_screen(self, screen_name: str):
+        """Returns the loaded screen or builds it on-demand if background thread hasn't finished."""
+        with self._screens_lock:
+            if screen_name in self.screens:
+                return self.screens[screen_name]
+
+        for screen_cls in self.screen_classes:
+            if screen_cls.__name__ == screen_name:
+                print(f"[*] On-demand loading screen -> <{screen_name}>")
+                instance = screen_cls(self.platform)
+                with self._screens_lock:
+                    self.screens[screen_name] = instance
+                return instance
+        return None
 
     def shift_profile(self, delta: int = 1) -> None:
         new_prof = ProfileManager.cycle_profile(delta)
@@ -271,12 +334,15 @@ class ScreenController:
     def screenEvents(self, e, option=None):
         if e == 'set':
             self.activeScreen = option
+            self.active_screen = self._get_or_build_screen(self.activeScreen)
         elif e == 'next':
             self.baseScreen = self.screenmenu.next
             self.activeScreen = self.baseScreen
+            self.active_screen = self._get_or_build_screen(self.activeScreen)
         elif e == 'previous':
             self.baseScreen = self.screenmenu.prev
             self.activeScreen = self.baseScreen
+            self.active_screen = self._get_or_build_screen(self.activeScreen)
         elif e == 'previous_profile':
             self.shift_profile(-1)
         elif e == 'next_profile':
@@ -301,13 +367,12 @@ class ScreenController:
             print("RenderStage> EXTRACTED GLOW BUFFER")
         elif key in (K_d, ord('d'), ord('D'), 'd', 'D'):
             self.telemetry.print_console_report()
-        elif self.activeScreen in self.screens:
-            self.screens[self.activeScreen].handle_key(key)
+        elif self.active_screen:
+            self.active_screen.handle_key(key)
         else:
             print("ScreenController.keyEvents: unknown event", key)
 
     def _poll_stdin_nonblocking(self):
-        """Catches keyboard input typed over SSH sessions without terminal blocking."""
         try:
             if not sys.stdin.isatty():
                 return
@@ -323,10 +388,6 @@ class ScreenController:
             pass
 
     def _update_thermal_governor(self, now: float):
-        """
-        Multi-tier latched thermal regulator.
-        Actively forces CPU/GPU sleep cycles to arrest temperature runaway.
-        """
         if now - self._last_thermal_check < 2.0:
             return
 
@@ -337,7 +398,6 @@ class ScreenController:
 
         base_fps = int(getattr(self.active_profile, 'fps_limit', 60))
 
-        # Hysteresis Governor
         if temp_c >= 80.0:
             if self.thermal_tier != 3:
                 print(f"\n[!] ThermalGovernor: CRITICAL ({temp_c:.1f}°C) - Throttling to 20 FPS to prevent reboot.")
@@ -386,7 +446,7 @@ class ScreenController:
                 processing_time_ms = (time.perf_counter() - start_audio) * 1000
 
                 start_draw = time.perf_counter()
-                screen = self.screens[self.activeScreen]
+                screen = self.active_screen or self._get_or_build_screen(self.activeScreen)
                 title = f"Profile -> [ {self.active_profile.name} ] : {screen.title} > {type(screen).__name__}" if hasattr(screen, 'title') else type(screen).__name__
                 self.events.Control('loop_start', text=title)
 
@@ -400,7 +460,6 @@ class ScreenController:
                 self.events.Control('loop_end')
                 render_time_ms = ((time.perf_counter() - start_draw) * 1000) - drawing_time_ms
 
-                # Sleep regulation based on active thermal tier
                 self.platform.clock.tick(self.effective_fps)
                 self.full_update = False
 

@@ -3,7 +3,7 @@ Background system supporting both full-screen and localized sub-frame
 GPU-accelerated procedural backgrounds, edge lighting, shaders, and textures.
 
 v1.0 baloothebear4 Mar 2026   Original ModernGL backgrounds
-v2.3 baloothebear4 Dec 2026   Modular Shader Assets, Universal Name Matching & Safe Uniform Access
+v2.4 baloothebear4 Dec 2026   Thread-Safe Deferred GPU Resource Allocation
 '''
 import os
 import re
@@ -57,7 +57,6 @@ class BackgroundLighting:
         self.last_update = time.time()
 
     def update(self, audio: Optional[AudioSnapshot] = None):
-        """Update reactive state strictly from AudioSnapshot."""
         if audio is None:
             return
 
@@ -67,7 +66,6 @@ class BackgroundLighting:
 
         vu_mono = audio.get_vu('mono')
 
-        # 1. Reactive Glow
         rg = self.style.reactive_glow
         if rg:
             threshold = getattr(rg, 'threshold', 0.2)
@@ -80,7 +78,6 @@ class BackgroundLighting:
             rate = attack if target > self.reactive_intensity else decay
             self.reactive_intensity += (target - self.reactive_intensity) * rate
 
-        # 2. Peak Accent
         pa = self.style.peak_accent
         if pa:
             threshold = getattr(pa, 'threshold', 0.9)
@@ -91,7 +88,6 @@ class BackgroundLighting:
             rate = attack if target_peak > self.peak_intensity else decay
             self.peak_intensity += (target_peak - self.peak_intensity) * rate
 
-        # 3. Direct Metrics from Snapshot
         self.audio_vu = vu_mono
         self.bass = float(audio.bass)
         self.treble = float(audio.treble)
@@ -99,7 +95,7 @@ class BackgroundLighting:
 
 
 class BackgroundImage:
-    """Manages static background textures and dynamic live artwork (album/artist) as GPU textures."""
+    """Manages static background textures and dynamic live artwork as GPU textures."""
     def __init__(self, parent, style: BackgroundStyle, context: RenderContext):
         self.style = style
         self.context = context
@@ -147,7 +143,6 @@ class BackgroundImage:
             print(f"BackgroundImage> Failed to load texture '{ref}': {e}")
 
     def update_dynamic_art(self, media: Optional[MediaSnapshot] = None):
-        """Updates dynamic artwork GPU texture using MediaSnapshot."""
         ref = self.style.texture_path
         if ref not in ('album', 'artist'):
             return
@@ -206,12 +201,10 @@ class BackgroundRenderPass(RenderPass):
         self.start_time = time.time()
         self.viewport: tuple[int, int, int, int] | None = None
 
-        # 1. Load standalone background composite shader template
         bg_shader_path = get_asset_path('shaders', 'background_composite.frag')
         with open(bg_shader_path, 'r', encoding='utf-8') as f:
             composite_src = f.read()
 
-        # 2. Extract shader name cleanly (supporting strings or ShaderStyle objects)
         raw_shader = style.shader
         if hasattr(raw_shader, 'shader_name'):
             shader_name = raw_shader.shader_name
@@ -229,7 +222,6 @@ class BackgroundRenderPass(RenderPass):
 
         composite_src = composite_src.replace("// __INJECTED_PATTERN__", pattern_code)
 
-        # 3. Compile through centralized Virtual GLSL Preamble Compiler
         self.prog = self.context.compile_program(
             vertex_shader=self.DEFAULT_VERT,
             fragment_shader=composite_src
@@ -237,7 +229,6 @@ class BackgroundRenderPass(RenderPass):
         self.quad_vao = self.ctx.simple_vertex_array(self.prog, context.get_quad_buffer(), 'in_vert', 'in_uv')
 
     def _load_shader_pattern(self, shader_name: str) -> str:
-        """Loads and wraps an external pattern shader without regex mutations."""
         if hasattr(shader_name, 'shader_name'):
             shader_name = shader_name.shader_name
 
@@ -286,7 +277,6 @@ class BackgroundRenderPass(RenderPass):
                 lines.append(line)
             clean_src = "\n".join(lines)
 
-            # Redirect f_color, f_colour, and fragColor directly to pattern_out
             pattern_wrapper = f"""
             vec4 pattern_out = vec4(0.0);
             #define f_color pattern_out
@@ -357,7 +347,6 @@ class BackgroundRenderPass(RenderPass):
                 moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA
             )
 
-            # Uniforms (Safely guarded)
             if 'iTime' in self.prog:
                 self.prog['iTime'].value = float(time.time() - self.start_time)
             if 'iResolution' in self.prog:
@@ -371,7 +360,6 @@ class BackgroundRenderPass(RenderPass):
             if 'u_aspect_ratio' in self.prog:
                 self.prog['u_aspect_ratio'].value = aspect
 
-            # Audio Reactivity
             if 'u_volume' in self.prog:
                 self.prog['u_volume'].value = float(self.lighting.audio_vu)
             if 'u_vu' in self.prog:
@@ -389,7 +377,6 @@ class BackgroundRenderPass(RenderPass):
                     if u_key in self.prog:
                         self.prog[u_key].value = int(val) if isinstance(val, bool) else float(val)
 
-            # Base Colour
             resolver = getattr(self, 'colour_resolver', lambda x: (0.0, 0.0, 0.0))
             if 'u_colour' in self.prog:
                 self.prog['u_colour'].value = resolver(self.style.colour)
@@ -397,8 +384,7 @@ class BackgroundRenderPass(RenderPass):
                 op = float(self.style.colour_opacity) if self.style.colour is not None else 0.0
                 self.prog['u_colour_opacity'].value = min(1.0, max(0.0, op))
 
-            # Texture (Strictly guarded against KeyError when optimized out by compiler)
-            if self.image.texture:
+            if self.image and self.image.texture:
                 self.image.texture.use(location=0)
                 if 'u_texture' in self.prog:
                     self.prog['u_texture'].value = 0
@@ -415,7 +401,6 @@ class BackgroundRenderPass(RenderPass):
                 if 'u_has_texture' in self.prog:
                     self.prog['u_has_texture'].value = False
 
-            # Vignette
             v = self.style.vignette
             if v and 'u_vignette_strength' in self.prog:
                 if not isinstance(v, VignetteStyle):
@@ -426,7 +411,6 @@ class BackgroundRenderPass(RenderPass):
             elif 'u_vignette_strength' in self.prog:
                 self.prog['u_vignette_strength'].value = 0.0
 
-            # Noise
             n = self.style.noise
             if n and 'u_noise_strength' in self.prog:
                 if not isinstance(n, NoiseStyle):
@@ -435,7 +419,6 @@ class BackgroundRenderPass(RenderPass):
             elif 'u_noise_strength' in self.prog:
                 self.prog['u_noise_strength'].value = 0.0
 
-            # Ambient Glow
             ag = self.style.ambient_glow
             if ag and 'u_ambient_opacity' in self.prog:
                 if not isinstance(ag, AmbientGlowStyle):
@@ -450,7 +433,6 @@ class BackgroundRenderPass(RenderPass):
             elif 'u_ambient_opacity' in self.prog:
                 self.prog['u_ambient_opacity'].value = 0.0
 
-            # Reactive Glow
             rg = self.style.reactive_glow
             if rg and 'u_reactive_intensity' in self.prog:
                 if not isinstance(rg, ReactiveGlowStyle):
@@ -461,7 +443,6 @@ class BackgroundRenderPass(RenderPass):
             elif 'u_reactive_intensity' in self.prog:
                 self.prog['u_reactive_intensity'].value = 0.0
 
-            # Peak Accent
             pa = self.style.peak_accent
             if pa and 'u_peak_intensity' in self.prog:
                 if not isinstance(pa, PeakAccentStyle):
@@ -472,7 +453,6 @@ class BackgroundRenderPass(RenderPass):
             elif 'u_peak_intensity' in self.prog:
                 self.prog['u_peak_intensity'].value = 0.0
 
-            # Starfield
             sf = self.style.starfield
             if isinstance(sf, StarfieldStyle) and 'u_starfield_density' in self.prog:
                 self.prog['u_starfield_density'].value = float(sf.density)
@@ -481,7 +461,6 @@ class BackgroundRenderPass(RenderPass):
             elif 'u_starfield_density' in self.prog:
                 self.prog['u_starfield_density'].value = 0.0
 
-            # Stardrive
             sd = self.style.stardrive
             if isinstance(sd, StardriveStyle) and 'u_stardrive_density' in self.prog:
                 self.prog['u_stardrive_density'].value = float(sd.density)
@@ -492,7 +471,6 @@ class BackgroundRenderPass(RenderPass):
             elif 'u_stardrive_density' in self.prog:
                 self.prog['u_stardrive_density'].value = 0.0
 
-            # Cloud
             cloud = self.style.cloud
             if cloud and 'u_cloud_opacity' in self.prog:
                 if not isinstance(cloud, CloudStyle):
@@ -501,7 +479,6 @@ class BackgroundRenderPass(RenderPass):
             elif 'u_cloud_opacity' in self.prog:
                 self.prog['u_cloud_opacity'].value = 0.0
 
-            # Panel Edge Lighting
             edge_style = self.style.edge_light
             if edge_style and 'u_edge_intensity' in self.prog:
                 self.prog['u_edge_intensity'].value = float(edge_style.intensity)
@@ -526,21 +503,21 @@ class BackgroundRenderPass(RenderPass):
 
 
 class BackgroundBase:
-    """Public background binding coordinating state, texture, and the render pass."""
+    """
+    Public background binding.
+    Defers OpenGL shader compilation and texture creation until the first draw()
+    call on the render thread, allowing screens to be built safely in background threads.
+    """
     def __init__(self, frame, style: BackgroundStyle):
         self.frame = frame
         self.style = style
         self.engine = frame.platform.gfx_driver
         self.artwork = None
-
-        if not hasattr(self.engine, 'render_context'):
-            print("BackgroundBase> Warning: OpenGL Backgrounds require GraphicsDriverGL.")
-            return
+        self.initialized = False
 
         self.lighting = BackgroundLighting(style)
-        self.image = BackgroundImage(frame, style, self.engine.render_context)
-        self.render_pass = BackgroundRenderPass(self.engine.render_context, style, self.image, self.lighting)
-        self.render_pass.colour_resolver = self._resolve_colour
+        self.image = None
+        self.render_pass = None
 
         has_shader_effect = bool(
             style.shader
@@ -558,11 +535,19 @@ class BackgroundBase:
         )
         self.is_simple_card = not has_shader_effect
 
+    def _ensure_gl_initialized(self):
+        """Thread-safe lazy initialization on the render thread."""
+        if self.initialized:
+            return
+        if not hasattr(self.engine, 'render_context') or not self.engine.render_context:
+            return
+
+        self.image = BackgroundImage(self.frame, self.style, self.engine.render_context)
+        self.render_pass = BackgroundRenderPass(self.engine.render_context, self.style, self.image, self.lighting)
+        self.render_pass.colour_resolver = self._resolve_colour
+        self.initialized = True
+
     def _resolve_colour(self, colour_token):
-        """
-        Resolves theme tokens, string names, or raw RGB to (0.0 - 1.0) GL float uniforms.
-        Respects the frame's local palette (self.frame.colours) before falling back to ProfileManager.
-        """
         if not colour_token:
             return (0.0, 0.0, 0.0)
 
@@ -575,12 +560,12 @@ class BackgroundBase:
         return ProfileManager.resolve_color_float(colour_token)
 
     def update(self, audio: Optional[AudioSnapshot] = None, media: Optional[MediaSnapshot] = None):
-        """Pass snapshots to lighting and image processors."""
         self.lighting.update(audio)
-        if hasattr(self, 'image') and self.image:
+        if self.image:
             self.image.update_dynamic_art(media)
 
     def draw(self, audio=None, media=None):
+        self._ensure_gl_initialized()
         self.update(audio=audio, media=media)
 
         x, y, w, h = self.frame.abs_background()
@@ -590,7 +575,6 @@ class BackgroundBase:
 
         is_fullscreen = (x <= 0 and y <= 0 and w >= screen_w and h >= screen_h)
 
-        # 1. Drop Shadow / Additive Glow
         if self.style.shadow is not None and hasattr(self.engine, 'geometry_pass'):
             rect_coords = self.frame.abs_background()
             radius = 0
@@ -635,7 +619,6 @@ class BackgroundBase:
                     softness=max(0.01, self.style.shadow.softness),
                 )
 
-        # 2. Render Card Surface (GeometryPass for simple solid/translucent cards)
         if self.is_simple_card and not is_fullscreen and hasattr(self.engine, 'geometry_pass') and self.style.colour_opacity > 0:
             rect_coords = self.frame.abs_background()
             radius = 0
@@ -653,8 +636,7 @@ class BackgroundBase:
             )
             return
 
-        # 3. Procedural Shader Pass (Compositor pre-pass)
-        if hasattr(self.engine, 'compositor'):
+        if hasattr(self.engine, 'compositor') and self.render_pass:
             if is_fullscreen:
                 self.render_pass.viewport = None
             else:
@@ -669,7 +651,6 @@ class BackgroundBase:
 
 
 class ParticleSystem:
-    """Drifting particulate dust for atmospheric depth."""
     def __init__(self, frame, config):
         self.frame = frame
         self.count = config.get('count', 50)

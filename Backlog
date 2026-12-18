@@ -66,3 +66,15 @@ git pull origin refactor/unified-engine
 │ STEP 8: Final Baseline Freeze                                          │
 │         Merge to main and tag v2.3.0-unified.                          │
 └────────────────────────────────────────────────────────────────────────┘
+
+
+
+----------------------------
+# 1. Check if the Pi detected undervoltage / throttling
+vcgencmd get_throttled
+
+# 2. Check the previous boot's kernel log right before the shutdown
+journalctl -b -1 -e
+
+# 3. Check for low-voltage or out-of-memory kernel events
+dmesg | grep -iE "under|voltage|cma|oom|kill|v3d"
