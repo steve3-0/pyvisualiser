@@ -88,6 +88,8 @@ from .modules.spectrum_modules import *
 from .modules.vua_modules import *
 from .modules.metadata_modules import MetaDataFrame
 
+from .screens import *
+
 # Style System
 # Style System & Presets
 from .styles.styles import (

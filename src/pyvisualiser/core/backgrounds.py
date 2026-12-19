@@ -3,7 +3,7 @@ Background system supporting both full-screen and localized sub-frame
 GPU-accelerated procedural backgrounds, edge lighting, shaders, and textures.
 
 v1.0 baloothebear4 Mar 2026   Original ModernGL backgrounds
-v2.4 baloothebear4 Dec 2026   Thread-Safe Deferred GPU Resource Allocation
+v2.4 baloothebear4 Dec 2026   Universal Injected Shader Adapter & Color Fallback
 '''
 import os
 import re
@@ -45,7 +45,6 @@ class Background:
 
 
 class BackgroundLighting:
-    """Manages audio-reactive state for background shaders using AudioSnapshot."""
     def __init__(self, style: BackgroundStyle):
         self.style = style
         self.reactive_intensity = 0.0
@@ -95,7 +94,6 @@ class BackgroundLighting:
 
 
 class BackgroundImage:
-    """Manages static background textures and dynamic live artwork as GPU textures."""
     def __init__(self, parent, style: BackgroundStyle, context: RenderContext):
         self.style = style
         self.context = context
@@ -179,10 +177,6 @@ class BackgroundImage:
 
 
 class BackgroundRenderPass(RenderPass):
-    """
-    Dedicated pass rendering procedural background layers, edge lighting,
-    and modular GLSL shaders compiled from standalone asset files.
-    """
     DEFAULT_VERT = """
         in vec2 in_vert;
         in vec2 in_uv;
@@ -229,6 +223,7 @@ class BackgroundRenderPass(RenderPass):
         self.quad_vao = self.ctx.simple_vertex_array(self.prog, context.get_quad_buffer(), 'in_vert', 'in_uv')
 
     def _load_shader_pattern(self, shader_name: str) -> str:
+        """Loads and adapts external shaders (effect, main, mainImage) into the composite pipeline."""
         if hasattr(shader_name, 'shader_name'):
             shader_name = shader_name.shader_name
 
@@ -277,7 +272,28 @@ class BackgroundRenderPass(RenderPass):
                 lines.append(line)
             clean_src = "\n".join(lines)
 
+            # CRITICAL FIX 1: ALWAYS rename any void main() in clean_src to void pattern_main()
+            # This prevents Balatro's dummy main() from colliding with background_composite's main()
+            clean_src = re.sub(r'\bvoid\s+main\s*\(\s*(void)?\s*\)', 'void pattern_main()', clean_src)
+
+            # Detect entry point type
+            has_effect = 'vec4 effect(' in clean_src
+            has_main_image = 'void mainImage(' in clean_src
+            has_pattern_main = 'void pattern_main()' in clean_src
+
+            pattern_macros = []
+            if has_effect:
+                pattern_macros.append("#define PATTERN_USES_EFFECT 1")
+            elif has_main_image:
+                pattern_macros.append("#define PATTERN_USES_MAIN_IMAGE 1")
+            elif not has_pattern_main:
+                # Fallback stub if neither exists
+                clean_src += "\nvoid pattern_main() { pattern_out = vec4(0.0); }\n"
+
+            macros_str = "\n".join(pattern_macros)
+
             pattern_wrapper = f"""
+            {macros_str}
             vec4 pattern_out = vec4(0.0);
             #define f_color pattern_out
             #define f_colour pattern_out
@@ -290,6 +306,8 @@ class BackgroundRenderPass(RenderPass):
                 vec2 iResolution = screenSize;
                 #ifdef PATTERN_USES_EFFECT
                     pattern_out = effect(screenSize, screen_coords);
+                #elif defined(PATTERN_USES_MAIN_IMAGE)
+                    mainImage(pattern_out, screen_coords);
                 #else
                     pattern_main();
                 #endif
@@ -299,12 +317,7 @@ class BackgroundRenderPass(RenderPass):
                 return pattern_out;
             }}
             """
-
-            if 'vec4 effect(' in clean_src:
-                return "#define PATTERN_USES_EFFECT 1\n" + pattern_wrapper
-            else:
-                pattern_wrapper = re.sub(r'\bvoid\s+main\s*\(\s*(void)?\s*\)', 'void pattern_main()', pattern_wrapper)
-                return pattern_wrapper
+            return pattern_wrapper
 
         except Exception as e:
             print(f"BackgroundRenderPass> Error loading shader '{shader_name}': {e}")
@@ -377,9 +390,15 @@ class BackgroundRenderPass(RenderPass):
                     if u_key in self.prog:
                         self.prog[u_key].value = int(val) if isinstance(val, bool) else float(val)
 
-            resolver = getattr(self, 'colour_resolver', lambda x: (0.0, 0.0, 0.0))
+            # CRITICAL FIX 2: Non-zero color resolution so palette shaders like pinkball don't multiply by (0,0,0)
+            resolver = getattr(self, 'colour_resolver', lambda x: (0.2, 0.6, 1.0))
+            col_token = self.style.colour if self.style.colour is not None else 'primary'
+            col_rgb = resolver(col_token)
+            if sum(col_rgb) < 0.05:
+                col_rgb = (0.2, 0.6, 1.0)
+
             if 'u_colour' in self.prog:
-                self.prog['u_colour'].value = resolver(self.style.colour)
+                self.prog['u_colour'].value = col_rgb
             if 'u_colour_opacity' in self.prog:
                 op = float(self.style.colour_opacity) if self.style.colour is not None else 0.0
                 self.prog['u_colour_opacity'].value = min(1.0, max(0.0, op))
@@ -501,13 +520,19 @@ class BackgroundRenderPass(RenderPass):
         finally:
             self.ctx.scissor = original_scissor
 
+    def close(self):
+        try:
+            if hasattr(self, 'quad_vao') and self.quad_vao:
+                self.quad_vao.release()
+            if hasattr(self, 'prog') and self.prog:
+                self.prog.release()
+        except Exception:
+            pass
+        self.quad_vao = None
+        self.prog = None
+
 
 class BackgroundBase:
-    """
-    Public background binding.
-    Defers OpenGL shader compilation and texture creation until the first draw()
-    call on the render thread, allowing screens to be built safely in background threads.
-    """
     def __init__(self, frame, style: BackgroundStyle):
         self.frame = frame
         self.style = style
@@ -536,7 +561,6 @@ class BackgroundBase:
         self.is_simple_card = not has_shader_effect
 
     def _ensure_gl_initialized(self):
-        """Thread-safe lazy initialization on the render thread."""
         if self.initialized:
             return
         if not hasattr(self.engine, 'render_context') or not self.engine.render_context:
@@ -549,7 +573,7 @@ class BackgroundBase:
 
     def _resolve_colour(self, colour_token):
         if not colour_token:
-            return (0.0, 0.0, 0.0)
+            return (0.2, 0.6, 1.0)
 
         frame_colours = getattr(self.frame, 'colours', None)
         if frame_colours and isinstance(frame_colours, dict) and colour_token in frame_colours:
@@ -648,6 +672,13 @@ class BackgroundBase:
                 self.render_pass.viewport = (phys_x, phys_y, phys_w, phys_h)
 
             self.engine.compositor.add_pre_pass(self.render_pass)
+
+    def close(self):
+        if self.image and hasattr(self.image, 'close') and callable(self.image.close):
+            self.image.close()
+        if self.render_pass and hasattr(self.render_pass, 'close') and callable(self.render_pass.close):
+            self.render_pass.close()
+        self.initialized = False
 
 
 class ParticleSystem:

@@ -368,3 +368,18 @@ class BackgroundStarsScreen(Frame):
             config=FrameConfig(background=s4),
             visuals=SpectrumStyle(barsize_pc=0.5,bar_style=BarStyle(led_gap=0), barw_min=2)
         )
+
+
+class BackgroundShaderScreen(Frame):
+    """Background procedural effects combined with textures."""
+    @property
+    def title(self):
+        return 'Background Effects 2: With Texture'
+
+    @property
+    def type(self):
+        return 'Test'
+
+    def __init__(self, platform):
+        super().__init__(platform, config=FrameConfig(background=BackgroundPresets.BALATROBACKGROUND))
+

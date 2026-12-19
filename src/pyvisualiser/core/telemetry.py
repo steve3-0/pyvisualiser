@@ -1,10 +1,13 @@
 """
 Real-time instrumentation and performance telemetry engine for pyvisualiser.
-Tracks frame cadence, subsystem execution budgets, dropped frames, and hardware thermals.
+Fork-free design: safe to query from concurrent web server threads without deadlocking.
 """
 import os
+import sys
 import time
+import glob
 import psutil
+
 
 class TelemetryEngine:
     def __init__(self, sample_window: int = 60):
@@ -17,15 +20,23 @@ class TelemetryEngine:
         self._dropped_frames = 0
         self._total_frames = 0
         self._start_time = time.time()
-        
-        # Check thermal zone availability on Linux/Pi
+
         self._thermal_path = "/sys/class/thermal/thermal_zone0/temp"
         self._has_thermal = os.path.exists(self._thermal_path)
+        self._is_linux = sys.platform.startswith("linux")
+
+        # Cache hwmon path to avoid disk traversal on every poll
+        self._hwmon_alarm_path = None
+        if self._is_linux:
+            for p in glob.glob("/sys/class/hwmon/hwmon*/in0_lcrit_alarm"):
+                if os.path.exists(p):
+                    self._hwmon_alarm_path = p
+                    break
 
     def record_frame(self, audio_ms: float, draw_ms: float, render_ms: float, target_fps: float, current_fps: float):
         loop_ms = audio_ms + draw_ms + render_ms
         self._total_frames += 1
-        
+
         budget_ms = 1000.0 / max(1.0, target_fps)
         if loop_ms > budget_ms * 1.15:
             self._dropped_frames += self._calc_dropped_count(loop_ms, budget_ms)
@@ -45,23 +56,39 @@ class TelemetryEngine:
         return max(1, int(loop_ms // budget_ms) - 1)
 
     def get_temperature(self) -> float:
-        """Reads SoC temperature from Pi thermal zone or falls back to psutil cpu temp."""
         if self._has_thermal:
             try:
                 with open(self._thermal_path, "r") as f:
                     return float(f.read().strip()) / 1000.0
             except Exception:
                 pass
-        
+
         try:
             temps = psutil.sensors_temperatures()
             if temps:
-                for name, entries in temps.items():
+                for entries in temps.values():
                     if entries:
                         return float(entries[0].current)
         except Exception:
             pass
         return 0.0
+
+    def get_system_uptime(self) -> int:
+        """Returns seconds since OS hardware boot without forking."""
+        try:
+            return int(time.time() - psutil.boot_time())
+        except Exception:
+            return int(time.time() - self._start_time)
+
+    def get_undervoltage_count(self) -> int:
+        """Reads hardware PMIC low-voltage status directly from sysfs (zero fork)."""
+        if not self._is_linux or not self._hwmon_alarm_path:
+            return 0
+        try:
+            with open(self._hwmon_alarm_path, "r") as f:
+                return int(f.read().strip())
+        except Exception:
+            return 0
 
     def get_metrics(self) -> dict:
         def avg(lst):
@@ -79,18 +106,24 @@ class TelemetryEngine:
             "ram_percent": round(psutil.virtual_memory().percent, 1),
             "temp_c": round(self.get_temperature(), 1),
             "uptime_sec": int(time.time() - self._start_time),
+            "system_uptime_sec": self.get_system_uptime(),
+            "undervoltage_count": self.get_undervoltage_count(),
         }
 
     def print_console_report(self):
         m = self.get_metrics()
-        print("\n" + "═" * 50)
-        print("         PYVISUALISER PERFORMANCE DIAGNOSTICS")
-        print("═" * 50)
-        print(f"  Frame Rate (FPS)   : {m['fps']} FPS")
-        print(f"  Average Loop Time  : {m['avg_loop_ms']} ms (Audio: {m['audio_ms']}ms | Draw: {m['draw_ms']}ms | Render: {m['render_ms']}ms)")
-        print(f"  Dropped Frames     : {m['dropped_frames']} / {m['total_frames']} total")
-        print(f"  SoC Temperature    : {m['temp_c']} °C")
-        print(f"  CPU Utilization    : {m['cpu_percent']} %")
-        print(f"  RAM Usage          : {m['ram_percent']} %")
-        print(f"  Engine Uptime      : {m['uptime_sec']} seconds")
-        print("═" * 50 + "\n")
+        uptime_h = m['system_uptime_sec'] // 3600
+        uptime_m = (m['system_uptime_sec'] % 3600) // 60
+        uptime_s = m['system_uptime_sec'] % 60
+
+        print("\n" + "═" * 55)
+        print("          PYVISUALISER HARDWARE & DSP TELEMETRY")
+        print("═" * 55)
+        print(f"  Frame Cadence       : {m['fps']} FPS (Target Budget)")
+        print(f"  Average Loop Time   : {m['avg_loop_ms']} ms (Audio: {m['audio_ms']}ms | Draw: {m['draw_ms']}ms | Render: {m['render_ms']}ms)")
+        print(f"  Frame Drops         : {m['dropped_frames']} / {m['total_frames']} total frames")
+        print(f"  SoC Temperature     : {m['temp_c']} °C")
+        print(f"  CPU / RAM Load      : {m['cpu_percent']}% CPU | {m['ram_percent']}% RAM")
+        print(f"  System Uptime       : {uptime_h}h {uptime_m}m {uptime_s}s (App: {m['uptime_sec']}s)")
+        print(f"  Low Voltage Alarm   : {m['undervoltage_count']}")
+        print("═" * 55 + "\n")

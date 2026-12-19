@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""
+Analogue & Digital VU Meter Test Screens
+Part of pyvisualiser v2.1.0 (Refactored to pristine dataclass API)
+"""
+
+from pyvisualiser.visualisers.vumeters import *
+from pyvisualiser.modules import *
+from pyvisualiser.styles.styles import *
+from pyvisualiser.styles.base_defs import Channel
+from pyvisualiser.core.framecore import Frame, ColFramer, RowFramer
+from pyvisualiser.core.frame_config import FrameConfig
+from pyvisualiser.visualisers.metadata import PlayProgressFrame, TextFrame
+from pyvisualiser.presets.vua_presets import *
+from pyvisualiser.presets.background_presets import *
+from pyvisualiser.presets.outline_presets import *
+from pyvisualiser.modules.vua_modules import *
+
+
+
+class VU1(Frame):
+
+    @property
+    def title(self):
+        return 'Art, Visualiser, Metadata and progress bar'
+
+    @property
+    def type(self):
+        return 'Test'
+
+    def __init__(self, platform):
+        super().__init__(platform)
+    
+        colframe = ColFramer(self, padpc=0.1, config=FrameConfig(padding=30))
+
+        colframe += VUDialMeterFrame1(self, channel='left')
+        colframe += VUDialMeterFrame1(self, channel='right')
+
+class VU2(Frame):
+
+    @property
+    def title(self):
+        return 'Art, Visualiser, Metadata and progress bar'
+
+    @property
+    def type(self):
+        return 'Test'
+
+    def __init__(self, platform):
+        super().__init__(platform)
+    
+        colframe = ColFramer(self, padpc=0.1, config=FrameConfig(padding=30))
+
+        colframe += VUDialMeterFrame2(self, channel='left')
+        colframe += VUDialMeterFrame2(self, channel='right')
+
+class VU3(Frame):
+
+    @property
+    def title(self):
+        return 'Art, Visualiser, Metadata and progress bar'
+
+    @property
+    def type(self):
+        return 'Test'
+
+    def __init__(self, platform):
+        super().__init__(platform)
+    
+        colframe = ColFramer(self, padpc=0.1, config=FrameConfig(padding=30))
+
+        colframe += VUDialMeterFrame3(self, channel='left')
+        colframe += VUDialMeterFrame3(self, channel='right')
+
+class VU4(Frame):
+
+    @property
+    def title(self):
+        return 'Art, Visualiser, Metadata and progress bar'
+
+    @property
+    def type(self):
+        return 'Test'
+
+    def __init__(self, platform):
+        super().__init__(platform)
+    
+        colframe = ColFramer(self, padpc=0.1, config=FrameConfig(padding=30))
+
+        colframe += VUDialMeterFrame4(self, channel='left')
+        colframe += VUDialMeterFrame4(self, channel='right')
+
+class VU5(Frame):
+
+    @property
+    def title(self):
+        return 'Art, Visualiser, Metadata and progress bar'
+
+    @property
+    def type(self):
+        return 'Test'
+
+    def __init__(self, platform):
+        super().__init__(platform)
+    
+        colframe = ColFramer(self, padpc=0.1, config=FrameConfig(padding=30))
+
+        colframe += VUImageFrame(self, channel='left', meter_ref='blueVU')
+        colframe += VUImageFrame(self, channel='right', meter_ref='blueVU')

@@ -1,18 +1,17 @@
 """
 Audio Visualiser Screen and Platform Coordinator
 Manages event distribution, screen lifecycles, profile switching,
-hardware thermal governance, performance telemetry, and instant-boot background screen loading.
+hardware thermal governance, performance telemetry, and lazy screen caching.
 
 v1.0 baloothebear4 Dec 2023   Original mockups
 v2.0 baloothebear4 Feb 2026   ModernGL integration
-v2.4 baloothebear4 Dec 2026   Threaded Asynchronous Screen Loader & Thermal Governor
+v2.4 baloothebear4 Dec 2026   Instant Lazy Profile Switching & Fork-Free Telemetry
 """
 import sys
 import os
 import time
 import select
 import queue
-import threading
 import numpy as np
 from events import Events
 from pygame.locals import *
@@ -26,6 +25,14 @@ from pyvisualiser.core.web_control import WebControlServer
 from pyvisualiser.styles.snapshots import AudioSnapshot, MediaSnapshot
 from pyvisualiser.core.profile import ProfileManager
 from pyvisualiser.profiles.standard_profiles import *
+
+try:
+    from pyvisualiser.screens.screensaver import ScreenSaver
+except ImportError:
+    try:
+        from pyvisualiser.screens import ScreenSaver
+    except ImportError:
+        ScreenSaver = None
 
 EVENTS = ('Control', 'Audio', 'KeyPress', 'Metadata', 'Screen')
 
@@ -120,6 +127,7 @@ class Platform:
             treble=getattr(self.audio, 'treble', 0.0),
             bpm=getattr(self.audio, 'bpm', 0.0),
             is_beat='beat' in getattr(self.audio, 'trigger_detected', []),
+            is_silent=getattr(self.audio, 'is_silent', False),
             sample_rate=getattr(self.audio, 'rate', 44100),
             bin_bandwidth=getattr(self.audio, 'bin_bandwidth', 43.066),
             floor_db=getattr(self.audio, 'floor_db', 72.0),
@@ -159,8 +167,7 @@ class Platform:
 class ScreenController:
     """
     Master runtime coordinator.
-    Features instant boot (first screen ready immediately), background threaded
-    screen compilation, and dynamic screen/profile hierarchy resolution.
+    Instant-boot and zero-lag profile switching via lazy on-demand screen compilation.
     """
     def __init__(self, screens=None, hw_platform=None):
         self.events = Events(EVENTS)
@@ -168,22 +175,24 @@ class ScreenController:
         self.platform = Platform(self.events, self.hw_platform)
         self.telemetry = TelemetryEngine()
 
-        # Preserve explicit test suite injections; if None, resolve from profile
-        self._explicit_screens = tuple(screens) if screens is not None else None
-
-        self._screens_lock = threading.Lock()
-        self._bg_thread = None
+        self._explicit_screens = tuple(screens) if (screens is not None and len(screens) > 0) else None
 
         self.event_handler = EventHandler(self.events, self.platform, self.screenEvents, self.keyEvents)
         self._web_commands = queue.Queue()
         self.web_server = None
 
         self.screen_classes = ()
-        self.screen_index = 0
         self.screens = {}
         self.startScreen = ""
         self.activeScreen = ""
         self.active_screen = None
+
+        # Automation Modes
+        self.profile_chain = False
+
+        # Modal Temporary Screen Stack
+        self.temporary_screen = None
+        self.pre_temporary_screen = None
 
         # Thermal Governor State
         self.thermal_tier = 0
@@ -193,25 +202,38 @@ class ScreenController:
         self.reload_screens()
 
     def _resolve_screen_classes(self) -> tuple:
-        """Resolution order: Explicit caller parameter > Active Profile.screens > Default Archetypes."""
+        classes = []
+
         if self._explicit_screens is not None:
-            return self._explicit_screens
+            classes = list(self._explicit_screens)
+        else:
+            prof_name = self.active_profile.name
+            override = ProfileManager.get_screens_override(prof_name)
+            if override:
+                classes = list(override)
+            elif self.active_profile.screens:
+                classes = list(self.active_profile.screens)
+            else:
+                try:
+                    from pyvisualiser.screens.archetypes import Arch1
+                    classes = [Arch1]
+                except Exception:
+                    try:
+                        from tests.suite.test_archetypes import Arch1
+                        classes = [Arch1]
+                    except Exception:
+                        classes = []
 
-        profile_screens = getattr(self.active_profile, 'screens', None)
-        if profile_screens:
-            return tuple(profile_screens)
+        if ScreenSaver is not None and ScreenSaver not in classes:
+            classes.append(ScreenSaver)
 
-        # Fallback to test archetypes if available
-        try:
-            from tests.suite.test_archetypes import Arch1, Arch2, Arch3, Arch4, Arch5, Arch6
-            return (Arch1, Arch2, Arch3, Arch4, Arch5, Arch6)
-        except Exception:
-            return ()
+        return tuple(classes)
 
     def reload_screens(self) -> None:
-        """Instantiates Screen 1 immediately, then threads remaining screens."""
+        """Instant profile reload: clears screen cache and builds only the active screen."""
         self.active_profile = ProfileManager.get_active()
 
+        # Update driver clear color
         gfx = getattr(self.platform, 'gfx', None)
         driver = getattr(gfx, 'driver', None) if gfx else None
         if driver is None:
@@ -225,71 +247,88 @@ class ScreenController:
             print("ScreenController.WARNING> No screens available to load.")
             return
 
-        with self._screens_lock:
-            self.screens.clear()
+        # Clear cached screens cleanly without destroying shared driver resources
+        self.screens.clear()
 
-        # 1. Build FIRST screen synchronously for instant boot
-        first_cls = self.screen_classes[0]
-        first_name = first_cls.__name__
-        print(f"[*] Fast Boot: Loading initial screen -> <{first_name}>")
-        t0 = time.perf_counter()
-        first_instance = first_cls(self.platform)
-        init_ms = (time.perf_counter() - t0) * 1000
-        print(f"[*] Initial screen ready in {init_ms:.1f}ms")
-
-        with self._screens_lock:
-            self.screens[first_name] = first_instance
-
-        self.startScreen = first_name
-        self.activeScreen = first_name
-        self.active_screen = first_instance
-
+        # Determine target screen name
         all_names = [cls.__name__ for cls in self.screen_classes]
-        self.screenmenu = ListNext(all_names, self.startScreen)
+        menu_names = [name for name in all_names if name != 'ScreenSaver']
+        if not menu_names:
+            menu_names = all_names
 
-        # 2. Asynchronously build remaining screens in background thread
-        remaining = self.screen_classes[1:]
-        if remaining:
-            self._bg_thread = threading.Thread(
-                target=self._background_load_screens,
-                args=(remaining,),
-                daemon=True,
-                name="ScreenLoaderThread"
-            )
-            self._bg_thread.start()
+        target_name = self.activeScreen if self.activeScreen in all_names else menu_names[0]
 
-    def _background_load_screens(self, screen_classes):
-        """Asynchronously instantiates screens in the background."""
-        for screen_cls in screen_classes:
-            name = screen_cls.__name__
-            with self._screens_lock:
-                if name in self.screens:
-                    continue
+        # Instant compilation: instantiate ONLY the active screen (25ms)
+        target_cls = next(cls for cls in self.screen_classes if cls.__name__ == target_name)
+        t0 = time.perf_counter()
+        active_inst = target_cls(self.platform)
+        load_ms = (time.perf_counter() - t0) * 1000
 
-            try:
-                t0 = time.perf_counter()
-                instance = screen_cls(self.platform)
-                load_ms = (time.perf_counter() - t0) * 1000
-                with self._screens_lock:
-                    self.screens[name] = instance
-                print(f"[*] Background loaded screen -> <{name}> ({load_ms:.1f}ms)")
-            except Exception as e:
-                print(f"ScreenController.ERROR> Failed to background load <{name}>: {e}")
+        self.screens[target_name] = active_inst
+        self.startScreen = target_name
+        self.activeScreen = target_name
+        self.active_screen = active_inst
+
+        self.screenmenu = ListNext(menu_names, self.startScreen)
+        print(f"[*] Active Screen Loaded -> <{target_name}> ({load_ms:.1f}ms) under Profile [{self.active_profile.name}]")
 
     def _get_or_build_screen(self, screen_name: str):
-        """Returns the loaded screen or builds it on-demand if background thread hasn't finished."""
-        with self._screens_lock:
-            if screen_name in self.screens:
-                return self.screens[screen_name]
+        """Lazy on-demand screen loader: builds and caches on first navigation."""
+        if screen_name in self.screens:
+            return self.screens[screen_name]
 
         for screen_cls in self.screen_classes:
             if screen_cls.__name__ == screen_name:
-                print(f"[*] On-demand loading screen -> <{screen_name}>")
+                t0 = time.perf_counter()
                 instance = screen_cls(self.platform)
-                with self._screens_lock:
-                    self.screens[screen_name] = instance
+                load_ms = (time.perf_counter() - t0) * 1000
+                self.screens[screen_name] = instance
+                print(f"[*] On-demand screen built -> <{screen_name}> ({load_ms:.1f}ms)")
                 return instance
         return None
+
+    def push_temporary_screen(self, screen_name: str) -> bool:
+        if self.temporary_screen == screen_name:
+            return True
+
+        print(f"ScreenController> Pushing temporary modal screen: [{screen_name}]")
+        self.pre_temporary_screen = self.activeScreen
+        target = self._get_or_build_screen(screen_name)
+        if target:
+            self.temporary_screen = screen_name
+            self.activeScreen = screen_name
+            self.active_screen = target
+            return True
+
+        return False
+
+    def pop_temporary_screen(self) -> None:
+        if self.temporary_screen is None:
+            return
+
+        print(f"ScreenController> Popping temporary screen, restoring [{self.pre_temporary_screen}]")
+        restore_name = self.pre_temporary_screen or self.startScreen
+        self.temporary_screen = None
+        self.pre_temporary_screen = None
+        self.activeScreen = restore_name
+        self.active_screen = self._get_or_build_screen(restore_name)
+
+    def advance_profile_chain(self) -> None:
+        menu_names = [cls.__name__ for cls in self.screen_classes if cls.__name__ != 'ScreenSaver']
+        if not menu_names:
+            menu_names = [cls.__name__ for cls in self.screen_classes]
+
+        try:
+            curr_idx = menu_names.index(self.activeScreen)
+        except ValueError:
+            curr_idx = 0
+
+        if curr_idx + 1 < len(menu_names):
+            next_name = menu_names[curr_idx + 1]
+            self.events.Screen('set', next_name)
+        else:
+            print("[*] Profile Chain: completed screens for profile, advancing to next profile...")
+            self.shift_profile(+1)
 
     def shift_profile(self, delta: int = 1) -> None:
         new_prof = ProfileManager.cycle_profile(delta)
@@ -319,6 +358,10 @@ class ScreenController:
             elif command == 'chain_mode':
                 self.event_handler.track_rotate = bool(value)
                 print("Web control> chain mode", self.event_handler.track_rotate)
+            elif command == 'profile_chain':
+                self.profile_chain = bool(value)
+                self.event_handler.profile_chain = self.profile_chain
+                print("Web control> profile chain mode", self.profile_chain)
 
     def get_web_state(self):
         metrics = self.telemetry.get_metrics()
@@ -328,6 +371,7 @@ class ScreenController:
             'screen': str(self.activeScreen),
             'profile': str(getattr(self.active_profile, 'name', 'Unknown')),
             'chain_mode': bool(self.event_handler.track_rotate),
+            'profile_chain': bool(self.profile_chain),
             'telemetry': metrics,
         }
 
@@ -336,9 +380,12 @@ class ScreenController:
             self.activeScreen = option
             self.active_screen = self._get_or_build_screen(self.activeScreen)
         elif e == 'next':
-            self.baseScreen = self.screenmenu.next
-            self.activeScreen = self.baseScreen
-            self.active_screen = self._get_or_build_screen(self.activeScreen)
+            if self.profile_chain:
+                self.advance_profile_chain()
+            else:
+                self.baseScreen = self.screenmenu.next
+                self.activeScreen = self.baseScreen
+                self.active_screen = self._get_or_build_screen(self.activeScreen)
         elif e == 'previous':
             self.baseScreen = self.screenmenu.prev
             self.activeScreen = self.baseScreen
@@ -367,6 +414,10 @@ class ScreenController:
             print("RenderStage> EXTRACTED GLOW BUFFER")
         elif key in (K_d, ord('d'), ord('D'), 'd', 'D'):
             self.telemetry.print_console_report()
+        elif key in (ord('p'), ord('P')):
+            self.profile_chain = not self.profile_chain
+            self.event_handler.profile_chain = self.profile_chain
+            print("[*] Profile Chain Mode toggled:", self.profile_chain)
         elif self.active_screen:
             self.active_screen.handle_key(key)
         else:
@@ -381,6 +432,10 @@ class ScreenController:
                 char = sys.stdin.read(1)
                 if char in ('d', 'D'):
                     self.telemetry.print_console_report()
+                elif char in ('p', 'P'):
+                    self.profile_chain = not self.profile_chain
+                    self.event_handler.profile_chain = self.profile_chain
+                    print("[*] Profile Chain Mode toggled via SSH:", self.profile_chain)
                 elif char == ' ':
                     print("\nConsole> Exiting via SSH spacebar...")
                     self.events.Screen('exit')
@@ -396,11 +451,11 @@ class ScreenController:
         if temp_c <= 0.0:
             return
 
-        base_fps = int(getattr(self.active_profile, 'fps_limit', 60))
+        base_fps = max(10, int(getattr(self.active_profile, 'fps_limit', 60) or 60))
 
         if temp_c >= 80.0:
             if self.thermal_tier != 3:
-                print(f"\n[!] ThermalGovernor: CRITICAL ({temp_c:.1f}°C) - Throttling to 20 FPS to prevent reboot.")
+                print(f"\n[!] ThermalGovernor: CRITICAL ({temp_c:.1f}°C) - Throttling to 20 FPS.")
                 self.thermal_tier = 3
             self.effective_fps = 20
         elif temp_c >= 74.0:
@@ -444,6 +499,12 @@ class ScreenController:
                 audio = self.platform.get_audio_snapshot()
                 media = self.platform.get_media_snapshot()
                 processing_time_ms = (time.perf_counter() - start_audio) * 1000
+
+                # Silence-driven Modal Temporary Screen management
+                if audio.is_silent:
+                    self.push_temporary_screen('ScreenSaver')
+                elif self.temporary_screen == 'ScreenSaver':
+                    self.pop_temporary_screen()
 
                 start_draw = time.perf_counter()
                 screen = self.active_screen or self._get_or_build_screen(self.activeScreen)
@@ -494,6 +555,7 @@ class EventHandler:
     def __init__(self, events, platform, screen_handler, key_handler=None):
         self.platform = platform
         self.track_rotate = False
+        self.profile_chain = False
         self.events = events
         self.events.KeyPress += self.KeyAction
         self.events.Audio += self.AudioAction
@@ -543,7 +605,7 @@ class EventHandler:
         elif key == K_DOWN:
             self.events.Screen('next_profile')
             print("EventHandler.KeyAction> DOWN: profile change down")
-        elif key in (K_d, ord('d'), ord('D'), 'd', 'D'):
+        elif key in (K_d, ord('d'), ord('D'), 'd', 'D', ord('p'), ord('P')):
             if self.key_handler:
                 self.key_handler(key)
         elif key == 'exit':
@@ -561,7 +623,7 @@ class EventHandler:
         elif key == 'new_track':
             print("EventHandler.MetadataAction> new track - pop up display ", key)
             self.events.Screen('new_track')
-            if self.track_rotate:
+            if self.profile_chain or self.track_rotate:
                 self.events.Screen('next')
         elif key == 'stop':
             print("EventHandler.MetadataAction> track stopped")

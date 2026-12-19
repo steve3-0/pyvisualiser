@@ -145,10 +145,11 @@ class BackgroundPresets:
         ambient_glow=AmbientGlowPresets.BIGGLOW
     )
 
-    BALTROBACKGROUND = BackgroundStyle(
+    BALATROBACKGROUND = BackgroundStyle(
             colour='background', 
             colour_opacity=0.1, 
-            shader='balatro',
+            # shader='balatro',
+            shader='pinkball',
             edge_light=EdgeLightPresets.DEFAULT,
             ambient_glow=AmbientGlowPresets.BIGGLOW
     )

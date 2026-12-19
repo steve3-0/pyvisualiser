@@ -3,7 +3,7 @@ Core rendering abstractions, DisplayMetrics, and Compositor pipeline.
 Unified coordinate architecture supporting High-DPI (Retina) and embedded Linux.
 
 v1.0 baloothebear4 Mar 2026   Original ModernGL core rendering pipeline
-v2.3 baloothebear4 Dec 2026   Virtual GLSL Preamble, Panel Rotation, & Embedded TBDR Tuning
+v2.4 baloothebear4 Dec 2026   Shader Program Caching & TBDR VideoCore VII Tuning
 '''
 import os
 import re
@@ -14,28 +14,15 @@ import numpy as np
 
 from pyvisualiser.core.framecore import get_asset_path
 
-BACKGROUND_colour = (10, 10, 20)  # Dark Blue/Grey, standard Hi-Fi background
+BACKGROUND_colour = (10, 10, 20)
 
-
-# ==============================================================================
-# 1. DISPLAY METRICS (Single Source of Truth)
-# ==============================================================================
 
 @dataclass
 class DisplayMetrics:
-    """
-    Central specification of display coordinate spaces.
-    
-    Invariants:
-    - Logical: Fixed UI layout space (e.g., 1280x400) used by Frames and Components.
-    - Physical: Logical resolution scaled by DPI factor (logical * dpi_scale).
-    - Drawable: Actual hardware screen framebuffer size (e.g. 400x1280 on portrait KMSDRM).
-    - Aspect Ratio: Always calculated from logical coordinates.
-    """
     logical_w: int = 1280
     logical_h: int = 400
     dpi_scale: float = 1.0
-    rotation: int = 0  # 0, 90, 180, 270 degrees for panel rotation
+    rotation: int = 0
     drawable_w: int = 1280
     drawable_h: int = 400
 
@@ -64,47 +51,35 @@ class DisplayMetrics:
         return (self.drawable_w, self.drawable_h)
 
 
-# ==============================================================================
-# 2. CONTEXT & BUFFER MANAGEMENT
-# ==============================================================================
-
 class RenderContext:
-    """
-    Wraps the ModernGL context, DisplayMetrics, shared geometry, and 
-    provides dynamic virtual GLSL preamble injection.
-    """
     def __init__(self, ctx: moderngl.Context, metrics: DisplayMetrics | tuple[int, int], platform=None, dpi_scale: float = 1.0):
         self.ctx = ctx
         self.platform = platform
-        
+
         if isinstance(metrics, DisplayMetrics):
             self.metrics = metrics
         else:
             self.metrics = DisplayMetrics(logical_w=metrics[0], logical_h=metrics[1], dpi_scale=dpi_scale)
 
-        # Full-screen Quad in Clip Space (-1.0 to 1.0)
         self.quad_data = np.array([
-            -1.0, -1.0, 0.0, 0.0,  # Bottom-Left
-             1.0, -1.0, 1.0, 0.0,  # Bottom-Right
-            -1.0,  1.0, 0.0, 1.0,  # Top-Left
-             1.0,  1.0, 1.0, 1.0,  # Top-Right
+            -1.0, -1.0, 0.0, 0.0,
+             1.0, -1.0, 1.0, 0.0,
+            -1.0,  1.0, 0.0, 1.0,
+             1.0,  1.0, 1.0, 1.0,
         ], dtype='f4')
         self.quad_buffer = self.ctx.buffer(self.quad_data)
 
-        # 1x1 Dummy texture to keep texture unit 0 valid and prevent feedback loops
         self.empty_texture = self.ctx.texture((1, 1), 4)
         self.empty_texture.write(b'\x00\x00\x00\x00')
 
+        # Global program cache to prevent recompiling identical shaders across cards and profiles
+        self._program_cache = {}
+
     def is_gles(self) -> bool:
-        """Determines whether the underlying OpenGL context is OpenGL ES."""
         gl_ver = self.ctx.info.get("GL_VERSION", "")
         return "OpenGL ES" in gl_ver or (hasattr(self.ctx, "version_code") and self.ctx.version_code < 330)
 
     def clean_glsl(self, source: str) -> str:
-        """
-        Injects the appropriate virtual GLSL preamble and strips any hardcoded #version line.
-        Ensures uniform behavior across Desktop OpenGL 3.3 Core and VideoCore VII GLES 3.1.
-        """
         cleaned = re.sub(r'^\s*#version\s+.*$', '', source, flags=re.MULTILINE).lstrip()
 
         if self.is_gles():
@@ -124,10 +99,23 @@ class RenderContext:
         return f"{preamble}\n{cleaned}"
 
     def compile_program(self, vertex_shader: str, fragment_shader: str) -> moderngl.Program:
-        """Centralized shader compiler applying virtual preambles to both shader stages."""
+        """Centralized shader compiler with program caching."""
         vs = self.clean_glsl(vertex_shader)
         fs = self.clean_glsl(fragment_shader)
-        return self.ctx.program(vertex_shader=vs, fragment_shader=fs)
+        cache_key = (vs, fs)
+
+        if cache_key in self._program_cache:
+            prog = self._program_cache[cache_key]
+            # Verify program is still valid in driver
+            try:
+                if type(prog.mglo).__name__ != 'InvalidObject':
+                    return prog
+            except Exception:
+                pass
+
+        prog = self.ctx.program(vertex_shader=vs, fragment_shader=fs)
+        self._program_cache[cache_key] = prog
+        return prog
 
     def resize(self, size: tuple[int, int], dpi_scale: float | None = None):
         self.metrics.logical_w = size[0]
@@ -182,10 +170,6 @@ class RenderContext:
 
 
 class RenderTarget:
-    """
-    Manages an off-screen Texture and Framebuffer Object (FBO).
-    Allocates at native physical resolution: int(logical * dpi_scale * scale).
-    """
     def __init__(self, context_or_ctx, size: tuple[int, int] | None = None, scale: float = 1.0, components: int = 4, dtype: str = 'f1'):
         if isinstance(context_or_ctx, RenderContext):
             self.context = context_or_ctx
@@ -262,7 +246,6 @@ class RenderTarget:
 
 
 class PingPongBuffer:
-    """Helper for iterative passes like Gaussian blur."""
     def __init__(self, context_or_ctx, size: tuple[int, int] | None = None, scale: float = 1.0, dtype: str = 'f2'):
         self.read = RenderTarget(context_or_ctx, size=size, scale=scale, dtype=dtype)
         self.write = RenderTarget(context_or_ctx, size=size, scale=scale, dtype=dtype)
@@ -275,12 +258,7 @@ class PingPongBuffer:
         self.write.resize(size)
 
 
-# ==============================================================================
-# 3. PASS ABSTRACTIONS & POST-PROCESSING
-# ==============================================================================
-
 class RenderPass(ABC):
-    """Abstract base class for all shader and geometry passes."""
     def __init__(self, context: RenderContext):
         self.context = context
         self.ctx = context.ctx
@@ -294,7 +272,6 @@ class RenderPass(ABC):
 
 
 class TextureBlitPass(RenderPass):
-    """Blits an input texture directly onto the target or screen."""
     def __init__(self, context: RenderContext):
         super().__init__(context)
         self.prog = self.context.compile_program(
@@ -337,11 +314,6 @@ class TextureBlitPass(RenderPass):
 
 
 class PresentationPass(RenderPass):
-    """
-    Final display presentation pass.
-    Blits the completed scene target onto the hardware framebuffer (ctx.screen),
-    applying hardware panel rotation (0, 90, 180, 270 degrees) dynamically on the GPU.
-    """
     def __init__(self, context: RenderContext):
         super().__init__(context)
         self.prog = self.context.compile_program(
@@ -349,7 +321,7 @@ class PresentationPass(RenderPass):
                 in vec2 in_vert;
                 in vec2 in_uv;
                 out vec2 v_uv;
-                uniform int u_rotation; // 0, 90, 180, 270
+                uniform int u_rotation;
 
                 void main() {
                     vec2 pos = in_vert;
@@ -396,7 +368,6 @@ class PresentationPass(RenderPass):
 
 
 class BlurPass(RenderPass):
-    """Separable 5-tap Gaussian Blur with GLES 3.1 compliant vector math."""
     def __init__(self, context: RenderContext, iterations: int = 2):
         super().__init__(context)
         self.iterations = iterations
@@ -461,7 +432,6 @@ class BlurPass(RenderPass):
 
 
 class CompositePass(RenderPass):
-    """Combines emissive HDR scene and blurred bloom texture with dithering and color grade."""
     def __init__(self, context: RenderContext):
         super().__init__(context)
         self.prog = self.context.compile_program(
@@ -549,7 +519,6 @@ class CompositePass(RenderPass):
 
 
 class GlowExtractionPass(RenderPass):
-    """Extracts HDR highlights with a smooth knee curve for natural bloom onset."""
     def __init__(self, context: RenderContext, threshold: float = 1.0):
         super().__init__(context)
         self.threshold = threshold
@@ -596,7 +565,6 @@ class GlowExtractionPass(RenderPass):
 
 
 class ToneMappingPass(RenderPass):
-    """Reinhard tone mapping + sRGB gamma correction for final display."""
     def __init__(self, context: RenderContext):
         super().__init__(context)
         self.prog = self.context.compile_program(
@@ -647,7 +615,6 @@ class ToneMappingPass(RenderPass):
 
 
 class FXAAPass(RenderPass):
-    """Fast Approximate Anti-Aliasing (FXAA) pass with UI mask exclusion."""
     def __init__(self, context: RenderContext):
         super().__init__(context)
         self.prog = self.context.compile_program(
@@ -743,7 +710,6 @@ class FXAAPass(RenderPass):
 
 
 class MaskPass(RenderPass):
-    """Renders frame interior areas to a mask texture."""
     def __init__(self, context: RenderContext):
         super().__init__(context)
         self.prog = self.context.compile_program(
@@ -781,7 +747,6 @@ class MaskPass(RenderPass):
 
 
 class OutlineBlurPass(RenderPass):
-    """Renders blurred card outlines and glow masks."""
     def __init__(self, context: RenderContext, frame, blur_radius: float = 10.0, glow_color=(1.0, 1.0, 1.0, 0.5)):
         super().__init__(context)
         self.frame = frame
@@ -819,11 +784,11 @@ class OutlineBlurPass(RenderPass):
     def render(self, **kwargs):
         x, y, w, h = self.frame.abs_rect()
         scale = self.context.dpi_scale
-        
+
         self.prog['u_resolution'].value = (float(self.context.physical_width), float(self.context.physical_height))
         self.prog['u_blur_radius'].value = float(self.blur_radius * scale)
         self.prog['u_glow_color'].value = self.glow_color
-        
+
         gl_y = self.context.height - (y + h)
         self.prog['u_mask_rect'].value = (float(x * scale), float(gl_y * scale), float(w * scale), float(h * scale))
 
@@ -834,30 +799,19 @@ class OutlineBlurPass(RenderPass):
 
 
 # ==============================================================================
-# 4. MASTER COMPOSITOR PIPELINE (Optimized for VideoCore VII TBDR)
+# 4. MASTER COMPOSITOR PIPELINE
 # ==============================================================================
 
 class Compositor:
-    """
-    Orchestrates the 6-Stage Rendering Pipeline:
-    1. Emissive Pass (Backgrounds, Shaders, Spectrum Bars) -> emissive_target (HDR)
-    2. Bloom Extraction -> glow_buffer (Downsampled 0.25x on embedded Pi)
-    3. Gaussian Ping-Pong Blur (Bandwidth-optimized iterations)
-    4. Composite Emissive + Bloom -> scene_target (Logical 1280x400)
-    5. Sharp UI Pass (Vector Outlines, Needles, Text, Images) directly into scene_target
-    6. Hardware Presentation Pass -> blits scene_target onto physical screen (with GPU rotation)
-    """
     def __init__(self, context: RenderContext):
         self.context = context
         self.metrics = context.metrics
 
-        # On embedded VideoCore VII, downsampling bloom buffer to 0.25x slashes
-        # TBDR tile buffer resolves by >85% while keeping glow soft and artifact-free.
         glow_scale = 0.25 if self.context.is_gles() else 0.5
 
         self.emissive_target = RenderTarget(context, scale=1.0, dtype='f2')
         self.glow_buffer = PingPongBuffer(context, scale=glow_scale, dtype='f2')
-        self.scene_target = RenderTarget(context, scale=1.0, dtype='f2')
+        self.scene_target = RenderTarget(context, scale=1.0, dtype='f1')
         self.ui_target = RenderTarget(context, scale=1.0, dtype='f1')
         self.mask_target = RenderTarget(context, scale=1.0, dtype='f1')
 
@@ -913,7 +867,6 @@ class Compositor:
 
         if hasattr(self, 'blur_pass'):
             if self.context.is_gles():
-                # Strictly clamp to 2 iterations (4 passes) on VideoCore VII to preserve 60 FPS
                 self.blur_pass.iterations = 2
                 self.blur_spread = max(1.2, 0.8 + sft * 1.5)
             else:
@@ -923,7 +876,7 @@ class Compositor:
         if hasattr(self, 'glow_extraction_pass'):
             self.glow_extraction_pass.threshold = thr
 
-        # --- STAGE 1: Render Emissive Pass ---
+        # STAGE 1: Render Emissive Pass
         self.emissive_target.use()
         bg = [c / 255.0 for c in BACKGROUND_colour]
         self.emissive_target.clear(colour=(bg[0], bg[1], bg[2], 1.0))
@@ -936,17 +889,17 @@ class Compositor:
         for p in self.emissive_passes:
             p.render(target=self.emissive_target)
 
-        # --- STAGE 2: Glow Extraction ---
+        # STAGE 2: Glow Extraction
         self.glow_extraction_pass.render(
             input_target=self.emissive_target,
             output_target=self.glow_buffer.read,
             energy=nrg
         )
 
-        # --- STAGE 3: Separable Ping-Pong Blur ---
+        # STAGE 3: Ping-Pong Blur
         self.blur_pass.render(ping_pong=self.glow_buffer, spread=self.blur_spread)
 
-        # --- STAGE 4: Composite Bloom into scene_target ---
+        # STAGE 4: Composite Bloom into scene_target
         self.scene_target.use()
         self.context.ctx.viewport = (0, 0, self.context.physical_width, self.context.physical_height)
 
@@ -965,7 +918,7 @@ class Compositor:
                 warmth=wrm
             )
 
-        # --- STAGE 5: Render Sharp UI Pass (Vectors, Text, Album Art) into scene_target ---
+        # STAGE 5: Sharp UI Pass directly into scene_target
         self.scene_target.use()
         self.context.ctx.viewport = (0, 0, self.context.physical_width, self.context.physical_height)
         self.context.ctx.enable(moderngl.BLEND)
@@ -974,7 +927,7 @@ class Compositor:
         for p in self.ui_passes:
             p.render()
 
-        # --- STAGE 6: Hardware Presentation Pass (Rotated blit onto ctx.screen) ---
+        # STAGE 6: Hardware Presentation Pass (Rotated blit onto ctx.screen)
         self.presentation_pass.render(
             input_target=self.scene_target,
             rotation=self.metrics.rotation

@@ -124,7 +124,8 @@ from suite.test_back import (
     BackgroundEffectsScreen2,
     ShadowTestScreen,
     BackgroundEffectsScreen3,
-    BackgroundStarsScreen
+    BackgroundStarsScreen,
+    BackgroundShaderScreen
 
 )
 from suite.test_geo import (
@@ -161,7 +162,9 @@ from suite.test_osc import (
     # TrackOscScreen1
 )
 
-from suite.test_archetypes import *
+from pyvisualiser.screens.test_archetypes import *
+from pyvisualiser.screens.test_hero import *
+
 
 from pyvisualiser import ScreenController
 from pyvisualiser.core.profile import ProfileManager
@@ -288,7 +291,8 @@ BACKGROUND_SCREENS = (
     F9,
     ShadowTestScreen,
     BackgroundEffectsScreen3,
-    BackgroundStarsScreen
+    BackgroundStarsScreen,
+    BackgroundShaderScreen
 
 )
 
@@ -454,16 +458,6 @@ if __name__ == "__main__":
     )
 
     args = parser.parse_args()
-
-    # Apply selected profile
-    # if args.profile == "d":
-    #     ProfileManager.set_active(DesktopWidgetProfile)
-    #     print("[*] Active Profile: Desktop Widget Profile")
-    # elif args.profile == "e":
-    #     ProfileManager.set_active(EmbeddedHiFiProfile)
-    #     print("[*] Active Profile: Embedded HiFi Profile")
-
-    # else:
 
     ProfileManager.register(ArchetypesProfile(), set_active=True)    
     ProfileManager.register(Test1Profile(), set_active=False)

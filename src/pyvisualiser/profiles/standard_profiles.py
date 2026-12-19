@@ -23,6 +23,13 @@ from pyvisualiser.presets.text_presets import TextPresets
 from pyvisualiser.presets.vua_presets import VUAnalogPresets
 from pyvisualiser.presets.vud_presets import VUDigitalPresets
 
+
+# temp code
+from pyvisualiser.screens.archetypes import Arch1, Arch2, Arch3, Arch4, Arch5, Arch6
+from pyvisualiser.screens.hero import *
+from pyvisualiser.screens.meters import *
+
+
 # -----------------------------------------------------------------------------
 # 1. Embedded Hi-Fi Console Profile (1280x400 Ultrawide Panel)
 # -----------------------------------------------------------------------------
@@ -35,6 +42,7 @@ class EmbeddedHiFiProfile(VisualiserProfile):
             fps_limit=60,
             clear_color=(0.015, 0.015, 0.02, 1.0),
             active_theme_name="HiFi",   # Resolves via ThemeRegistry.get("MCINTOSH") in colour_palette.py
+            screens=(H1,),
             defaults={
                 "VUBar": VUDigitalPresets.DEFAULT,
                 "VUDialMeter": VUAnalogPresets.MCINTOSH_BLUE_VU,
@@ -64,6 +72,7 @@ class StudioMeterProfile(VisualiserProfile):
             fps_limit=60,
             clear_color=(0.04, 0.04, 0.04, 1.0),
             active_theme_name="meter1",  # High-contrast white/red/grey theme
+            screens=(VU1, VU2,VU3,VU4,VU5),
             defaults={
                 "VUBar": VUDigitalPresets.DEFAULT,
                 "VUDialMeter": VUAnalogPresets.MCINTOSH,
@@ -207,6 +216,7 @@ class ArchetypesProfile(VisualiserProfile):
             target_resolution=(1280, 400),
             fullscreen=True,
             fps_limit=60,
+            screens=(Arch1, Arch2,Arch3,Arch4,Arch5,Arch6),
             clear_color=(0.015, 0.015, 0.02, 1.0),
             active_theme_name="HiFi",   # Resolves via ThemeRegistry.get("MCINTOSH") in colour_palette.py
             defaults={
