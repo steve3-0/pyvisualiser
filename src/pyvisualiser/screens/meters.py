@@ -16,7 +16,18 @@ from pyvisualiser.presets.background_presets import *
 from pyvisualiser.presets.outline_presets import *
 from pyvisualiser.modules.vua_modules import *
 
-
+"""
+   METERS_THEME = { 'blueVU' :  'blue',
+                    'goldVU' :  'white',
+                    'blackVU': 'meter1',
+                    'rainVU' : 'meter1',
+                    'redVU'  : 'meter1',
+                    'vintVU' : 'meter1',
+                    'whiteVU': 'meter1',
+                    'OldVU': 'meter2',
+                    'ModVU': 'meter1',
+                    'greenVU': 'meter1'}
+"""
 
 class VU1(Frame):
 

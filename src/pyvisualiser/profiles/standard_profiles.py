@@ -216,7 +216,7 @@ class ArchetypesProfile(VisualiserProfile):
             target_resolution=(1280, 400),
             fullscreen=True,
             fps_limit=60,
-            screens=(Arch1, Arch2,Arch3,Arch4,Arch5,Arch6),
+            screens=(H1, H2, H4, H5, H6, H7, H8, H9, Arch1, Arch2,Arch3,Arch4,Arch5,Arch6),
             clear_color=(0.015, 0.015, 0.02, 1.0),
             active_theme_name="HiFi",   # Resolves via ThemeRegistry.get("MCINTOSH") in colour_palette.py
             defaults={

@@ -251,7 +251,7 @@ class VUDialMeterFrame4(Frame):
     STYLE_TYPE = VUMeterStyle
     DEFAULT_PRESET = VUAnalogPresets.DIAL4
 
-    def __init__(self, parent, config=FrameConfig(theme='meter1'), channel=Channel.MONO, visuals=None):
+    def __init__(self, parent, config=None, channel=Channel.MONO, visuals=None):
 
         super().__init__(parent, config=config, visuals=visuals)
         self.channel = channel

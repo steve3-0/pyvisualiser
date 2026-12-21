@@ -648,9 +648,10 @@ class Image:
             if 'http' in resolved_ref:
                 path = self.download_image(resolved_ref) 
                 if path is None: 
-                    fallback = self._get_fallback_surface(target_wh)
-                    self.image_cache.add(cache_key, fallback)
-                    return fallback
+                #    fallback = self._get_fallback_surface(target_wh)
+                #    self.image_cache.add(cache_key, fallback)
+                #    return fallback
+                    return None
             else:
                 path = resolved_ref
 

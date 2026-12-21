@@ -554,7 +554,7 @@ class ScreenController:
 class EventHandler:
     def __init__(self, events, platform, screen_handler, key_handler=None):
         self.platform = platform
-        self.track_rotate = False
+        self.track_rotate = True
         self.profile_chain = False
         self.events = events
         self.events.KeyPress += self.KeyAction

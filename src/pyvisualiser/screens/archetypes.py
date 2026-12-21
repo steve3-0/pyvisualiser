@@ -54,14 +54,14 @@ class Arch1(Frame):
     def __init__(self, platform):
         super().__init__(platform)
     
-        colframe = ColFramer(self, padpc=0.0, col_ratios=(3, 4, 4, 1), patch_config=FrameConfig(padding=10))
+        colframe = ColFramer(self, padpc=0.0, col_ratios=(3, 4, 1), patch_config=FrameConfig(padding=10))
 
         colframe += MetaImages(colframe, key=MetadataKey.ALBUM, 
                             config=FrameConfig(margin=30,background=BackgroundStyle(shadow=ShadowPresets.BACK_GLOW, colour_opacity=0.8),
                                                outline=True), 
                             visuals=ImageStyle(reflection=True))
         colframe += MetaDataFrame(colframe, config=FrameConfig(margin=20))
-        colframe += ShaderFrame(colframe, shader='pinkball')
+#        colframe += ShaderFrame(colframe, shader='pinkball')
         colframe += VU2chFrame(colframe, config=FrameConfig(margin=20))
 
 

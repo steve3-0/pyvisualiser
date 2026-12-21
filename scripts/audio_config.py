@@ -1,49 +1,41 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 """
- 
- Creates the asound.config file for audio output configuration.  This changes dynamically according to which cards are available.
- The configuration is created for use with preDAC hardware, but can be adapted for other hardware by changing the card names.
+Creates the /etc/asound.conf file for audio output configuration.
+Changes dynamically according to which cards are available.
 
-
- v1.0 Baloothebear4 Oct 25 2025 - Original version (aided by Gemini v2.5)
-
+v1.1 - Adapted for Chord Qutest + Loopback while preserving HAT DAC/ADC and
+       ARCAM USB DAC support without regressions.
 """
 
-import subprocess
 import os
 import re
-from typing import Optional, Dict
+import subprocess
+import tempfile
+from typing import Dict, Optional
 
 # --- Configuration ---
-# File path for the ALSA configuration file
-ASOUND_CONF_PATH = '/etc/asound.conf'
-# Card identification names to search for a USB DAC (case-insensitive)
+ASOUND_CONF_PATH = "/etc/asound.conf"
 
-
-# Sets asound.conf with routes and slaves to ensure that the ouput from streameed devices all go to:
-# 1. Permanent internal devices (HAT DAC/ADC, Loopback)
-# 2. Conditional external device (USB DAC) if/when plugged in on startup
-#
-LOOPBACK_KEYWORDS   = ['loopback', 'snd_aloop']
-HAT_DAC_KEYWORDS    = ['HiFiBerry DAC+ADC HiFi', 'snd_rpi_hifiberry_dacplusadc']
-USB_DAC_KEYWORDS    = ['usb audio', 'ARCAM USB Audio 2.0']
+# Card identification keywords (matched case-insensitively against aplay -l names)
+LOOPBACK_KEYWORDS = ["loopback", "snd_aloop"]
+HAT_DAC_KEYWORDS = ["hifiberry dac+adc hifi", "snd_rpi_hifiberry_dacplusadc"]
+USB_DAC_KEYWORDS = ["qutest", "arcam usb audio 2.0", "usb audio"]
 
 
 def get_sound_card_info() -> Dict[int, str]:
     """
     Executes 'aplay -l' and parses the output to get card index and name.
-    
+
     Returns:
         A dictionary mapping card index (int) to card name (str).
     """
     print("--- Checking for available sound cards (via 'aplay -l') ---")
     try:
-        # Run aplay -l to list sound cards
         result = subprocess.run(
-            ['aplay', '-l'], 
-            capture_output=True, 
-            text=True, 
-            check=True
+            ["aplay", "-l"],
+            capture_output=True,
+            text=True,
+            check=True,
         )
         output = result.stdout
     except subprocess.CalledProcessError as e:
@@ -53,65 +45,71 @@ def get_sound_card_info() -> Dict[int, str]:
         print("Error: 'aplay' command not found. Is ALSA installed?")
         return {}
 
-    card_info = {}
-    # Regex to capture the card index and the name in the first line of each block
-    # Example line: "card 0: b1 [bcm2835 HDMI 1], device 0: bcm2835 HDMI 1 [bcm2835 HDMI 1]"
-    card_pattern = re.compile(r'^card (\d+): [^[]+ \[(.+?)\],', re.MULTILINE)
-    
-    matches = card_pattern.findall(output)
-    
-    for index_str, name in matches:
+    card_info: Dict[int, str] = {}
+    card_pattern = re.compile(r"^card (\d+): [^[]+ \[(.+?)\],", re.MULTILINE)
+
+    for index_str, name in card_pattern.findall(output):
         card_index = int(index_str)
-        # Clean up the name (remove extra spaces/tabs)
         card_name = name.strip()
         card_info[card_index] = card_name
         print(f"Detected Card {card_index}: {card_name}")
-        
+
     return card_info
 
 
-def detect_cards(card_info: Dict[int, str]) -> Dict['str','str']:
+def detect_cards(card_info: Dict[int, str]) -> Dict[str, Optional[int]]:
     """
-    Checks the detected cards for names matching USB DAC keywords.
-    
-    Args:
-        card_info: Dictionary of detected card indices and names.
-        
-    Returns:
-        The index (int) of the first matching USB DAC card, or None if not found.
+    Checks detected cards for Loopback, HAT DAC/ADC, and USB DAC matches.
+    Prefers specific USB DAC names ('qutest', 'arcam usb audio 2.0') over generic 'usb audio'.
     """
-
-    cards_found = {'loopback': None, 'adc_dac': None, 'usb_dac': None}
+    cards_found: Dict[str, Optional[int]] = {
+        "loopback": None,
+        "adc_dac": None,
+        "usb_dac": None,
+    }
+    usb_fallback: Optional[int] = None
 
     for index, name in card_info.items():
+        lowered = name.lower()
 
-        for keyword in LOOPBACK_KEYWORDS:
-            if keyword in name.lower():
-                print(f"Loopback detected on Card {index}: {name}")
-                cards_found['loopback'] = index
-                continue
+        if cards_found["loopback"] is None and any(k.lower() in lowered for k in LOOPBACK_KEYWORDS):
+            print(f"Loopback detected on Card {index}: {name}")
+            cards_found["loopback"] = index
 
-        for keyword in USB_DAC_KEYWORDS:
-            if keyword in name.lower():
+        if cards_found["adc_dac"] is None and any(k.lower() in lowered for k in HAT_DAC_KEYWORDS):
+            print(f"HAT ADC/DAC detected on Card {index}: {name}")
+            cards_found["adc_dac"] = index
+
+        if "usb audio" == lowered or "usb audio" in lowered:
+            if any(k.lower() in lowered for k in USB_DAC_KEYWORDS if k != "usb audio"):
                 print(f"USB DAC detected on Card {index}: {name}")
-                cards_found['usb_dac'] = index
-                continue
+                cards_found["usb_dac"] = index
+            elif usb_fallback is None:
+                usb_fallback = index
+        elif cards_found["usb_dac"] is None and any(k.lower() in lowered for k in USB_DAC_KEYWORDS):
+            print(f"USB DAC detected on Card {index}: {name}")
+            cards_found["usb_dac"] = index
 
-        for keyword in HAT_DAC_KEYWORDS:
-            if keyword in name.lower():
-                print(f"HAT ADC/DAC detected on Card {index}: {name}")
-                cards_found['adc_dac'] = index
-                continue
-                
+    if cards_found["usb_dac"] is None and usb_fallback is not None:
+        print(f"USB DAC (fallback) detected on Card {usb_fallback}: {card_info[usb_fallback]}")
+        cards_found["usb_dac"] = usb_fallback
+
     return cards_found
 
 
-def generate_asound_conf(dac_index: Optional[int]) -> str:
+def generate_asound_conf(card_indices: Dict[str, Optional[int]]) -> str:
     """
-    Generates the content for /etc/asound.conf.
+    Generates /etc/asound.conf content from detected card indices.
+    Preserves HAT DAC/ADC ('dac'/'adc'), USB DAC ('usb'), loopback ('loopin'/'loopout'),
+    'multi_out', and 'pcm.!default'.
     """
-    
-    # Standard definitions for permanent devices (HAT and Loopback)
+    loopback_idx = card_indices.get("loopback")
+    usb_idx = card_indices.get("usb_dac")
+    hat_idx = card_indices.get("adc_dac")
+
+    if loopback_idx is None:
+        raise RuntimeError("Loopback card not detected; cannot build loopin/loopout/multi_out.")
+
     config_lines = [
         "# --- Dynamic ALSA Configuration generated by audio_configurator.py ---",
         "",
@@ -120,28 +118,27 @@ def generate_asound_conf(dac_index: Optional[int]) -> str:
         "    type plug  # plug handles rate conversion",
         "    slave {",
         "        pcm {",
-        f"            type hw",
-        f"            card {dac_index['loopback']}",
-        f"            device 1",
+        "            type hw",
+        f"            card {loopback_idx}",
+        "            device 1",
         "        }",
         "    }",
         "}",
         "",
         "pcm.loopout {",
         "    type hw",
-        f"    card {dac_index['loopback']}",
+        f"    card {loopback_idx}",
         "    device 0",
         "}",
         "",
     ]
-    
-    # Conditional definition for HAT ADC/DACs
-    if dac_index['adc_dac'] is not None:
+
+    if hat_idx is not None:
         config_lines.extend([
-            "#HiFi Berry DAC ADC device",
+            "# HiFiBerry DAC+ADC device",
             "pcm.dac {",
             "    type hw",
-            f"    card {dac_index['adc_dac']}",
+            f"    card {hat_idx}",
             "    device 0",
             "}",
             "",
@@ -150,112 +147,129 @@ def generate_asound_conf(dac_index: Optional[int]) -> str:
             "    type plug  # plug handles rate conversion",
             "    slave {",
             "        pcm {",
-            f"            type hw",
-            f"            card {dac_index['adc_dac']}",
-            f"            device 0",
+            "            type hw",
+            f"            card {hat_idx}",
+            "            device 0",
             "        }",
             "    }",
             "}",
             "",
         ])
 
-    # Conditional definition for USB DACs
-    if dac_index['usb_dac'] is not None:
+    if usb_idx is not None:
         config_lines.extend([
-            "#USB attached DAC device",
+            "# USB attached DAC device",
             "pcm.usb {",
             "    type hw",
-            f"    card {dac_index['usb_dac']}",
+            f"    card {usb_idx}",
             "    device 0",
             "}",
             "",
         ])
 
-# Create a multi-device that sends to both DAC and loopback
+    # Build slave list for multi_out
+    slaves = [("a", "loopout")]
+    if usb_idx is not None:
+        slaves.append(("b", "usb"))
+    if hat_idx is not None:
+        slave_key = "c" if usb_idx is not None else "b"
+        slaves.append((slave_key, "dac"))
+
     config_lines.extend([
+        "# Multi-device that duplicates stereo to loopback and connected DAC(s)",
         "pcm.multi_out {",
         "    type plug",
         "    slave.pcm {",
         "        type multi",
         "        slaves {",
-        "            a { channels 2 pcm \"loopout\" }",])
-    if dac_index['usb_dac'] is not None and dac_index['adc_dac'] is None:
-        config_lines.extend([
-        "            b { channels 2 pcm \"usb\" }",])
-    elif dac_index['adc_dac'] is not None and dac_index['usb_dac'] is None:
-        config_lines.extend([
-        "            b { channels 2 pcm \"dac\" }",])
-    elif dac_index['usb_dac'] is not None and dac_index['adc_dac'] is not None:
-        config_lines.extend([
-        "            b { channels 2 pcm \"usb\" }",
-        "            c { channels 2 pcm \"dac\" }",])   
+    ])
+    for key, pcm_name in slaves:
+        config_lines.append(f'            {key} {{ channels 2 pcm "{pcm_name}" }}')
+
     config_lines.extend([
         "        }",
         "        bindings {",
-        "            0 { slave a channel 0 }",
-        "            1 { slave a channel 1 }",
-        "            2 { slave b channel 0 }",
-        "            3 { slave b channel 1 }", ])
-    if dac_index['usb_dac'] is not None and dac_index['adc_dac'] is not None:
-        config_lines.extend([
-        "            4 { slave c channel 0 }",
-        "            5 { slave c channel 1 }",])
+    ])
+    channel_idx = 0
+    for key, _ in slaves:
+        config_lines.append(f"            {channel_idx} {{ slave {key} channel 0 }}")
+        config_lines.append(f"            {channel_idx + 1} {{ slave {key} channel 1 }}")
+        channel_idx += 2
+
+    total_channels = len(slaves) * 2
+    left_row = " ".join("1" if i % 2 == 0 else "0" for i in range(total_channels))
+    right_row = " ".join("0" if i % 2 == 0 else "1" for i in range(total_channels))
+
     config_lines.extend([
         "        }",
         "    }",
-        "    ttable [",])
-    if dac_index['usb_dac'] is not None and dac_index['adc_dac'] is not None:
-        config_lines.extend([
-        "        [ 1 0 1 0 1 0 ]  # Left channel to both outputs",
-        "        [ 0 1 0 1 0 1 ]  # Right channel to both outputs",])
-    else:
-        config_lines.extend([
-        "        [ 1 0 1 0 ]  # Left channel to both outputs",
-        "        [ 0 1 0 1 ]  # Right channel to both outputs",])
-
-    config_lines.extend([
+        "    ttable [",
+        f"        [ {left_row} ]  # Left channel to all outputs",
+        f"        [ {right_row} ]  # Right channel to all outputs",
         "    ]",
-        "}", 
+        "}",
         "",
         "# Make this the default",
         "pcm.!default {",
-        "    type plug",
-        "    slave.pcm \"multi_out\"",
+        '    type plug',
+        '    slave.pcm "multi_out"',
         "}",
     ])
 
-    return '\n'.join(config_lines)
+    # Control default: prefer USB DAC, then HAT DAC, else Loopback
+    ctl_card = usb_idx if usb_idx is not None else (hat_idx if hat_idx is not None else loopback_idx)
+    config_lines.extend([
+        "",
+        "ctl.!default {",
+        "    type hw",
+        f"    card {ctl_card}",
+        "}",
+    ])
+
+    return "\n".join(config_lines) + "\n"
 
 
-def write_asound_conf(content: str):
+def write_asound_conf(content: str, path: str = ASOUND_CONF_PATH) -> None:
     """
-    Writes the generated content to the /etc/asound.conf file.
+    Writes the generated content to /etc/asound.conf (atomic replace when possible).
     """
+    target_dir = os.path.dirname(path) or "."
+    tmp_path = None
     try:
-        with open(ASOUND_CONF_PATH, 'w') as f:
-            f.write(content)
-        print(f"\nSuccessfully wrote updated configuration to {ASOUND_CONF_PATH}.")
-        print(f"Default PCM is now multi_out")
+        with tempfile.NamedTemporaryFile("w", dir=target_dir, delete=False) as tf:
+            tf.write(content)
+            tmp_path = tf.name
+        os.chmod(tmp_path, 0o644)
+        os.replace(tmp_path, path)
+        print(f"\nSuccessfully wrote updated configuration to {path}.")
+        print("Default PCM is now multi_out")
     except PermissionError:
-        print(f"\nERROR: Permission denied. Must run as root (or via sudo/systemd) to write to {ASOUND_CONF_PATH}.")
-    except Exception as e:
-        print(f"\nAn unexpected error occurred while writing the file: {e}")
+        if tmp_path and os.path.exists(tmp_path):
+            os.unlink(tmp_path)
+        print(f"\nERROR: Permission denied. Must run as root (or via sudo/systemd) to write to {path}.")
+    except OSError:
+        if tmp_path and os.path.exists(tmp_path):
+            os.unlink(tmp_path)
+        try:
+            with open(path, "w") as f:
+                f.write(content)
+            print(f"\nSuccessfully wrote updated configuration to {path}.")
+        except Exception as e:
+            print(f"\nAn unexpected error occurred while writing the file: {e}")
 
 
 if __name__ == "__main__":
-    # 1. Detect all cards
     all_cards = get_sound_card_info()
-    
-    # 2. Check for USB DAC
-    usb_dac_index = detect_cards(all_cards)
-    
-    # 3. Generate the configuration
-    conf_content = generate_asound_conf(usb_dac_index)
+    detected = detect_cards(all_cards)
+
+    try:
+        conf_content = generate_asound_conf(detected)
+    except RuntimeError as e:
+        print(f"\nERROR: {e}")
+        raise SystemExit(1)
+
     print("\nGenerated /etc/asound.conf content:\n")
-    print(conf_content) 
+    print(conf_content)
 
-    # 4. Write the file
     write_asound_conf(conf_content)
-    
     print("\nConfiguration complete. Proceeding to startup services...")
-
