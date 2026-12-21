@@ -72,12 +72,13 @@ class StudioMeterProfile(VisualiserProfile):
             fps_limit=60,
             clear_color=(0.04, 0.04, 0.04, 1.0),
             active_theme_name="meter1",  # High-contrast white/red/grey theme
-            screens=(VU1, VU2,VU3,VU4,VU5),
+            screens=(VU1, VU2,VU3,VU4,VU5,VU6,VU7,VU8,VU9),
             defaults={
                 "VUBar": VUDigitalPresets.DEFAULT,
                 "VUDialMeter": VUAnalogPresets.MCINTOSH,
                 "BarVisualiser": BarPresets.SEGMENTED_LED,
                 "SpectrumFrame": SpectrumPresets.REFLECTIVE_HORIZON,
+                "BackgroundFrame" : BackgroundPresets.OLED_PURE_BLACK,
             },
         )
 

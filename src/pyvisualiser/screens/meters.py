@@ -113,8 +113,92 @@ class VU5(Frame):
 
     def __init__(self, platform):
         super().__init__(platform)
+
+        METER = 'blueVU'
     
         colframe = ColFramer(self, padpc=0.1, config=FrameConfig(padding=30))
 
-        colframe += VUImageFrame(self, channel='left', meter_ref='blueVU')
-        colframe += VUImageFrame(self, channel='right', meter_ref='blueVU')
+        colframe += VUImageFrame(self, channel='left', meter_ref=METER)
+        colframe += VUImageFrame(self, channel='right', meter_ref=METER)
+
+
+class VU6(Frame):
+
+    @property
+    def title(self):
+        return 'Art, Visualiser, Metadata and progress bar'
+
+    @property
+    def type(self):
+        return 'Test'
+
+    def __init__(self, platform):
+        super().__init__(platform)
+
+        METER = 'goldVU'
+    
+        colframe = ColFramer(self, padpc=0.1, config=FrameConfig(padding=30))
+
+        colframe += VUImageFrame(self, channel='left', meter_ref=METER)
+        colframe += VUImageFrame(self, channel='right', meter_ref=METER)
+
+
+class VU7(Frame):
+
+    @property
+    def title(self):
+        return 'Art, Visualiser, Metadata and progress bar'
+
+    @property
+    def type(self):
+        return 'vintVU'
+
+    def __init__(self, platform):
+        super().__init__(platform)
+
+        METER = 'vintVU'
+    
+        colframe = ColFramer(self, padpc=0.1, config=FrameConfig(padding=30))
+
+        colframe += VUImageFrame(self, channel='left', meter_ref=METER)
+        colframe += VUImageFrame(self, channel='right', meter_ref=METER)
+
+class VU8(Frame):
+
+    @property
+    def title(self):
+        return 'Art, Visualiser, Metadata and progress bar'
+
+    @property
+    def type(self):
+        return 'OldVU'
+
+    def __init__(self, platform):
+        super().__init__(platform)
+
+        METER = 'OldVU'
+    
+        colframe = ColFramer(self, padpc=0.1, config=FrameConfig(padding=30))
+
+        colframe += VUImageFrame(self, channel='left', meter_ref=METER)
+        colframe += VUImageFrame(self, channel='right', meter_ref=METER)
+
+class VU9(Frame):
+
+    @property
+    def title(self):
+        return 'Art, Visualiser, Metadata and progress bar'
+
+    @property
+    def type(self):
+        return 'Test'
+
+    def __init__(self, platform):
+        super().__init__(platform)
+
+        METER = 'blackVU'
+    
+        colframe = ColFramer(self, padpc=0.1, config=FrameConfig(padding=30))
+
+        colframe += VUImageFrame(self, channel='left', meter_ref=METER)
+        colframe += VUImageFrame(self, channel='right', meter_ref=METER)

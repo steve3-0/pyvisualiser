@@ -1,10 +1,13 @@
 '''
+Mar 2026 Baloothebear4 v1
+
 Background system supporting both full-screen and localized sub-frame
 GPU-accelerated procedural backgrounds, edge lighting, shaders, and textures.
 
 v1.0 baloothebear4 Mar 2026   Original ModernGL backgrounds
-v2.4 baloothebear4 Dec 2026   Universal Injected Shader Adapter & Color Fallback
+v2.4 baloothebear4 Dec 2026   Pristine 770-Line Multi-Layer Composite & Universal Shader Injection
 '''
+
 import os
 import re
 import time
@@ -33,7 +36,7 @@ class Background:
         elif isinstance(background, BackgroundStyle):
             self.background_base = BackgroundBase(frame, background)
         else:
-            print("WARNING> Background class using legacy API:", type(frame).__name__, type(frame.platform).__name__, background)
+            print("WARNING>Background class using legacy API ", type(frame).__name__, type(frame.platform).__name__, background)
             self.background_base = BackgroundBase(frame, BackgroundStyle())
 
     def draw(self, audio=None, media=None):
@@ -45,6 +48,7 @@ class Background:
 
 
 class BackgroundLighting:
+    """Manages audio-reactive state for background shaders using AudioSnapshot."""
     def __init__(self, style: BackgroundStyle):
         self.style = style
         self.reactive_intensity = 0.0
@@ -56,6 +60,7 @@ class BackgroundLighting:
         self.last_update = time.time()
 
     def update(self, audio: Optional[AudioSnapshot] = None):
+        """Update reactive state strictly from AudioSnapshot."""
         if audio is None:
             return
 
@@ -65,6 +70,7 @@ class BackgroundLighting:
 
         vu_mono = audio.get_vu('mono')
 
+        # 1. Reactive Glow
         rg = self.style.reactive_glow
         if rg:
             threshold = getattr(rg, 'threshold', 0.2)
@@ -77,6 +83,7 @@ class BackgroundLighting:
             rate = attack if target > self.reactive_intensity else decay
             self.reactive_intensity += (target - self.reactive_intensity) * rate
 
+        # 2. Peak Accent
         pa = self.style.peak_accent
         if pa:
             threshold = getattr(pa, 'threshold', 0.9)
@@ -87,6 +94,7 @@ class BackgroundLighting:
             rate = attack if target_peak > self.peak_intensity else decay
             self.peak_intensity += (target_peak - self.peak_intensity) * rate
 
+        # 3. Direct Metrics from Snapshot
         self.audio_vu = vu_mono
         self.bass = float(audio.bass)
         self.treble = float(audio.treble)
@@ -94,6 +102,7 @@ class BackgroundLighting:
 
 
 class BackgroundImage:
+    """Manages static background textures and dynamic live artwork (album/artist) as GPU textures."""
     def __init__(self, parent, style: BackgroundStyle, context: RenderContext):
         self.style = style
         self.context = context
@@ -177,6 +186,10 @@ class BackgroundImage:
 
 
 class BackgroundRenderPass(RenderPass):
+    """
+    Dedicated pass rendering procedural background layers, edge lighting,
+    and injected custom GLSL pattern shaders.
+    """
     DEFAULT_VERT = """
         in vec2 in_vert;
         in vec2 in_uv;
@@ -184,6 +197,259 @@ class BackgroundRenderPass(RenderPass):
         void main() {
             gl_Position = vec4(in_vert, 0.0, 1.0);
             v_uv = in_uv;
+        }
+    """
+
+    FRAGMENT_TEMPLATE = """
+        in vec2 v_uv;
+        out vec4 o_frag_color;
+
+        uniform vec3 u_colour;
+        uniform float u_colour_opacity;
+        uniform float iTime;
+        uniform vec2 iResolution;
+
+        // Texture
+        uniform bool u_has_texture;
+        uniform sampler2D u_texture;
+        uniform float u_texture_opacity;
+
+        // Audio Analysis Uniforms (Available to all background shaders)
+        uniform float u_volume;
+        uniform float u_centroid;
+        uniform float u_flux;
+        uniform bool  u_beat;
+        uniform float u_kurtosis;
+        uniform float u_vu;
+        uniform float u_bass;
+        uniform float u_treble;
+
+        // Vignette
+        uniform float u_vignette_strength;
+        uniform float u_vignette_radius;
+        uniform float u_vignette_softness;
+
+        // Noise
+        uniform float u_noise_strength;
+
+        // Ambient Glow
+        uniform vec3 u_ambient_colour;
+        uniform float u_ambient_opacity;
+        uniform float u_ambient_radius;
+        uniform float u_ambient_softness;
+
+        // Reactive Glow
+        uniform vec3 u_reactive_colour;
+        uniform float u_reactive_intensity;
+
+        // Peak Accent
+        uniform vec3 u_peak_accent_colour;
+        uniform float u_peak_intensity;
+
+        // Starfield
+        uniform float u_starfield_density;
+        uniform float u_starfield_speed;
+
+        // Stardrive
+        uniform float u_stardrive_density;
+        uniform float u_stardrive_speed;
+        uniform float u_comet_length;
+
+        // Cloud
+        uniform float u_cloud_opacity;
+
+        // Panel Edge Lighting
+        uniform vec3  u_edge_colour;
+        uniform float u_edge_intensity;
+        uniform float u_edge_width;
+        uniform float u_edge_softness;
+        uniform float u_edge_audio_reactivity;
+        uniform float u_aspect_ratio;
+        uniform float u_audio_vu;
+
+        // Dynamic Pattern Support
+        uniform bool u_use_pattern;
+        uniform vec2 u_frame_offset;
+        uniform vec2 u_frame_size;
+        uniform vec2 u_screen_size;
+
+        float random(vec2 st) {
+            return fract(sin(dot(st.xy, vec2(12.9898, 78.233))) * 43758.5453123);
+        }
+
+        float hash(vec2 p) {
+            return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+        }
+
+        float noise(vec2 p) {
+            vec2 i = floor(p);
+            vec2 f = fract(p);
+            float a = hash(i);
+            float b = hash(i + vec2(1.0, 0.0));
+            float c = hash(i + vec2(0.0, 1.0));
+            float d = hash(i + vec2(1.0, 1.0));
+            vec2 u = f * f * (3.0 - 2.0 * f);
+            return mix(a, b, u.x) + (c - a) * u.y * (1.0 - u.x) + (d - b) * u.x * u.y;
+        }
+
+        float edge_mask(vec2 uv) {
+            vec2 d = min(uv, 1.0 - uv);
+            d.x *= u_aspect_ratio;
+            float edge_dist = min(d.x, d.y);
+            float edge = smoothstep(max(u_edge_width, 0.001) * 0.1, 0.0, edge_dist);
+            return pow(edge, max(u_edge_softness, 0.001));
+        }
+
+        // --- INJECTED PATTERN CODE START ---
+        %s
+        // --- INJECTED PATTERN CODE END ---
+
+        // Helper for star positioning
+        float hashstar(vec2 p) {
+            return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+        }
+
+        void main() {
+            vec4 colour = vec4(u_colour, u_colour_opacity);
+
+            // 1. Dynamic Pattern Shader (Updates both RGB and Alpha)
+            if (u_use_pattern) {
+                vec2 screen_coords = u_frame_offset + v_uv * u_frame_size;
+                vec4 pattern_col = run_pattern(u_screen_size, screen_coords);
+                colour.rgb = mix(colour.rgb, pattern_col.rgb, pattern_col.a);
+                colour.a = max(colour.a, pattern_col.a);
+            }
+
+            // 2. Texture Layer
+            if (u_has_texture) {
+                vec4 texcolour = texture(u_texture, v_uv);
+                colour = mix(colour, texcolour, u_texture_opacity);
+            }
+
+            // 3. Film Grain Noise
+            if (u_noise_strength > 0.0) {
+                float noise_val = random(v_uv + iTime * 0.1);
+                colour.rgb += (noise_val - 0.5) * u_noise_strength;
+            }
+
+            // 4. Ambient Radial Glow
+            if (u_ambient_opacity > 0.0) {
+                vec2 centered_uv = v_uv - vec2(0.5, 0.0);
+                centered_uv.x *= u_aspect_ratio;
+                float dist = length(centered_uv);
+                float glow = 1.0 - smoothstep(u_ambient_radius - u_ambient_softness, u_ambient_radius + u_ambient_softness, dist);
+                colour.rgb = mix(colour.rgb, u_ambient_colour, clamp(glow * u_ambient_opacity, 0.0, 1.0));
+                colour.a = max(colour.a, glow * u_ambient_opacity);
+            }
+
+            // 5. Reactive Center Pulse
+            if (u_reactive_intensity > 0.0) {
+                vec2 centered = v_uv - vec2(0.5);
+                centered.x *= u_aspect_ratio;
+                float dist = length(centered);
+                float glow = 1.0 - smoothstep(0.0, 0.6, dist);
+                colour.rgb += u_reactive_colour * glow * u_reactive_intensity;
+                colour.a = max(colour.a, glow * u_reactive_intensity);
+            }
+
+            // 6. Peak Flash Accent
+            if (u_peak_intensity > 0.0) {
+                vec2 centered = v_uv - vec2(0.5);
+                centered.x *= u_aspect_ratio;
+                float peak_dist = length(centered);
+                float peak_glow = (1.0 - smoothstep(0.05, 0.2, peak_dist)) * u_peak_intensity;
+                colour.rgb += u_peak_accent_colour * peak_glow;
+                colour.a = max(colour.a, peak_glow);
+            }
+
+            // 7. Vignette
+            if (u_vignette_strength > 0.0) {
+                vec2 centered = v_uv - vec2(0.5);
+                centered.x *= u_aspect_ratio;
+                float d = length(centered);
+                float v = smoothstep(u_vignette_radius, u_vignette_radius + u_vignette_softness, d);
+                colour.rgb = mix(colour.rgb, vec3(0.0), clamp(v * u_vignette_strength, 0.0, 1.0));
+            }
+
+            // 8. Procedural Starfield
+            if (u_starfield_density > 0.0) {
+                for (float i = 1.0; i <= 3.0; i += 1.0) {
+                    float speed = u_starfield_speed * 0.05 * i;
+                    vec2 shift = vec2(iTime * speed, 0.0);
+                    vec2 uv_scaled = v_uv * 10.0 * i + shift;
+                    vec2 id = floor(uv_scaled);
+                    vec2 pos = fract(uv_scaled) - 0.5;
+                    float n = random(id);
+                    if (n > (1.0 - u_starfield_density * 0.002)) {
+                        float size = 0.1 * n;
+                        float star = 1.0 - smoothstep(0.0, size, length(pos));
+                        colour.rgb += vec3(star * n);
+                        colour.a = max(colour.a, star * n);
+                    }
+                }
+            }
+
+            // 9. StarDrive
+            if (u_stardrive_density > 0.0) {
+                float warp = u_bass * 10.0 * 0.25;
+                float t = iTime * (u_stardrive_speed * 0.02 + warp);
+
+                for (float layer = 0.0; layer < 4.0; layer += 1.0) {
+                    float depth = fract(layer * 0.25 + t);
+                    float scale = mix(28.0, 8.0, depth);
+
+                    vec2 centered = v_uv - vec2(0.5);
+                    centered.x *= u_aspect_ratio;
+
+                    float r = max(length(centered), 0.001);
+                    float angle = atan(centered.y, centered.x);
+                    vec2 cell_uv = vec2(angle * scale, r * scale * 0.35 - depth * 12.0);
+                    vec2 cell_id = floor(cell_uv);
+                    vec2 cell_f = fract(cell_uv) - 0.5;
+
+                    float rnd = hashstar(cell_id);
+                    float density_thresh = clamp(1.0 - (u_stardrive_density * 0.0015), 0.70, 0.995);
+                    if (rnd > density_thresh) {
+                        float streak_len = mix(0.02, 0.25, clamp(u_comet_length, 0.0, 2.0)) * (0.3 + depth);
+                        float angular_dist = abs(cell_f.x);
+                        float radial_streak = smoothstep(streak_len * 2.0, 0.0, abs(cell_f.y)) * smoothstep(0.18, 0.01, angular_dist);
+                        float fade = smoothstep(0.0, 0.15, depth) * (1.0 - smoothstep(0.85, 1.0, depth));
+                        vec3 streak_col = vec3(0.85, 0.93, 1.0) * radial_streak * fade * (0.4 + 0.6 * rnd);
+                        colour.rgb += streak_col;
+                        colour.a = max(colour.a, radial_streak * fade);
+                    }
+                }
+            }
+            
+            // 10. Procedural Vapor Clouds
+            if (u_cloud_opacity > 0.0) {
+                vec2 center = v_uv - 0.5;
+                center.x *= u_aspect_ratio;
+                float dist = length(center);
+                float vig = 1.0 - smoothstep(0.3, 0.9, dist);
+                float t = iTime * 0.05;
+                float n = noise(v_uv * 4.0 + vec2(t, t * 0.3));
+                float n2 = noise(v_uv * 2.0 - vec2(t * 0.2, t * 0.5));
+                float blend = mix(n, n2, 0.5);
+                float brightness = pow(blend, 1.5) * 0.6 + 0.15 + pow(max(0.0, u_audio_vu), 0.5) * 0.05;
+                vec3 col1 = max(u_colour * 4.0, vec3(0.01));
+                vec3 col2 = u_colour * 25.0 + 0.05;
+                vec3 cloud_rgb = mix(col1, col2, pow(blend, 1.4));
+                colour.rgb = mix(colour.rgb, cloud_rgb * brightness * vig, u_cloud_opacity);
+                colour.a = max(colour.a, u_cloud_opacity * vig);
+            }
+
+            // 11. Panel Edge Ambient Lighting
+            if (u_edge_intensity > 0.0) {
+                float edge = edge_mask(v_uv);
+                float audio_boost = 1.0 + pow(max(0.0, u_audio_vu), 0.5) * u_edge_audio_reactivity;
+                vec3 edge_col = mix(u_colour, vec3(1.0), 0.7) + 0.05;
+                colour.rgb += edge_col * edge * u_edge_intensity * audio_boost;
+                colour.a = max(colour.a, edge * u_edge_intensity);
+            }
+
+            // Write definitively to the fragment output register
+            o_frag_color = colour;
         }
     """
 
@@ -195,10 +461,6 @@ class BackgroundRenderPass(RenderPass):
         self.start_time = time.time()
         self.viewport: tuple[int, int, int, int] | None = None
 
-        bg_shader_path = get_asset_path('shaders', 'background_composite.frag')
-        with open(bg_shader_path, 'r', encoding='utf-8') as f:
-            composite_src = f.read()
-
         raw_shader = style.shader
         if hasattr(raw_shader, 'shader_name'):
             shader_name = raw_shader.shader_name
@@ -207,50 +469,56 @@ class BackgroundRenderPass(RenderPass):
         else:
             shader_name = raw_shader
 
+        self.has_shader = bool(shader_name and shader_name is not False)
+
         pattern_code = ""
-        if shader_name:
+        if self.has_shader:
             pattern_code = self._load_shader_pattern(str(shader_name))
 
         if not pattern_code:
             pattern_code = "vec4 run_pattern(vec2 s, vec2 c) { return vec4(0.0); }"
 
-        composite_src = composite_src.replace("// __INJECTED_PATTERN__", pattern_code)
+        full_frag_src = self.FRAGMENT_TEMPLATE % pattern_code
 
         self.prog = self.context.compile_program(
             vertex_shader=self.DEFAULT_VERT,
-            fragment_shader=composite_src
+            fragment_shader=full_frag_src
         )
         self.quad_vao = self.ctx.simple_vertex_array(self.prog, context.get_quad_buffer(), 'in_vert', 'in_uv')
 
     def _load_shader_pattern(self, shader_name: str) -> str:
-        """Loads and adapts external shaders (effect, main, mainImage) into the composite pipeline."""
+        """Adapts external shaders (effect, main, mainImage) with safe isolated output macros."""
         if hasattr(shader_name, 'shader_name'):
             shader_name = shader_name.shader_name
 
-        shaders_dir = os.path.dirname(get_asset_path('shaders', 'background_composite.frag'))
-        target = str(shader_name).lower().replace(" ", "").replace("_", "")
         path = None
-        if os.path.exists(shaders_dir):
-            for fname in os.listdir(shaders_dir):
-                base, ext = os.path.splitext(fname)
-                cleaned_base = base.lower().replace(" ", "").replace("_", "")
-                if cleaned_base == target and ext in ('.frag', '.glsl'):
-                    path = os.path.join(shaders_dir, fname)
+        for ext in ['.frag', '.frag.glsl', '.glsl']:
+            try:
+                p = get_asset_path('shaders', f"{shader_name}{ext}")
+                if os.path.exists(p):
+                    path = p
                     break
+            except Exception:
+                pass
 
         if not path or not os.path.exists(path):
-            for ext in ['.frag', '.frag.glsl', '.glsl']:
-                try:
-                    p = get_asset_path('shaders', f"{shader_name}{ext}")
-                    if os.path.exists(p):
-                        path = p
-                        break
-                except Exception:
-                    pass
+            try:
+                dummy_path = get_asset_path('shaders', 'balatro.frag')
+                shaders_dir = os.path.dirname(dummy_path)
+                target = str(shader_name).lower().replace(" ", "").replace("_", "")
+                if os.path.exists(shaders_dir):
+                    for fname in os.listdir(shaders_dir):
+                        base, ext = os.path.splitext(fname)
+                        cleaned_base = base.lower().replace(" ", "").replace("_", "")
+                        if cleaned_base == target and ext in ('.frag', '.glsl'):
+                            path = os.path.join(shaders_dir, fname)
+                            break
+            except Exception:
+                pass
 
         if not path or not os.path.exists(path):
-            print(f"BackgroundRenderPass> Warning: Pattern shader '{shader_name}' not found in {shaders_dir}")
-            return ""
+            print(f"BackgroundRenderPass> Warning: Pattern shader '{shader_name}' not found.")
+            return "vec4 run_pattern(vec2 s, vec2 c) { return vec4(0.0); }"
 
         try:
             with open(path, 'r', encoding='utf-8') as f:
@@ -260,68 +528,72 @@ class BackgroundRenderPass(RenderPass):
             duplicate_uniforms = {
                 'iTime', 'iResolution', 'u_colour', 'u_colour_opacity',
                 'u_volume', 'u_centroid', 'u_flux', 'u_beat', 'u_kurtosis',
-                'u_vu', 'u_bass', 'u_treble', 'v_uv', 'f_colour', 'f_color', 'fragColor'
+                'u_vu', 'u_bass', 'u_treble', 'v_uv', 'f_colour', 'f_color', 'fragColor', 'o_frag_color'
             }
             for line in src.splitlines():
                 stripped = line.strip()
                 if stripped.startswith('#version'):
                     continue
                 if stripped.startswith('uniform ') or stripped.startswith('in ') or stripped.startswith('out '):
-                    if any(f" {u}" in stripped or f"\t{u}" in stripped for u in duplicate_uniforms):
+                    tokens = stripped.replace(';', ' ').split()
+                    if len(tokens) >= 3 and tokens[2] in duplicate_uniforms:
                         continue
                 lines.append(line)
             clean_src = "\n".join(lines)
 
-            # CRITICAL FIX 1: ALWAYS rename any void main() in clean_src to void pattern_main()
-            # This prevents Balatro's dummy main() from colliding with background_composite's main()
+            # CRITICAL 1: Unconditionally rename any void main() in clean_src to void pattern_main()
+            # This completely avoids Function 'main' redefinition collisions
             clean_src = re.sub(r'\bvoid\s+main\s*\(\s*(void)?\s*\)', 'void pattern_main()', clean_src)
 
-            # Detect entry point type
             has_effect = 'vec4 effect(' in clean_src
             has_main_image = 'void mainImage(' in clean_src
             has_pattern_main = 'void pattern_main()' in clean_src
 
-            pattern_macros = []
+            macro_lines = []
             if has_effect:
-                pattern_macros.append("#define PATTERN_USES_EFFECT 1")
+                macro_lines.append("#define PATTERN_USES_EFFECT 1")
             elif has_main_image:
-                pattern_macros.append("#define PATTERN_USES_MAIN_IMAGE 1")
+                macro_lines.append("#define PATTERN_USES_MAIN_IMAGE 1")
             elif not has_pattern_main:
-                # Fallback stub if neither exists
                 clean_src += "\nvoid pattern_main() { pattern_out = vec4(0.0); }\n"
 
-            macros_str = "\n".join(pattern_macros)
+            macros_str = "\n".join(macro_lines)
 
-            pattern_wrapper = f"""
-            {macros_str}
-            vec4 pattern_out = vec4(0.0);
-            #define f_color pattern_out
-            #define f_colour pattern_out
-            #define fragColor pattern_out
+            # CRITICAL 2: Define redirection macros for the injected code, then #undef them
+            # so they can NEVER shadow the template's final output write (o_frag_color = colour;)
+            code = f"""
+{macros_str}
+vec4 pattern_out = vec4(0.0);
+#define f_color pattern_out
+#define f_colour pattern_out
+#define fragColor pattern_out
 
-            {clean_src}
+{clean_src}
 
-            vec4 run_pattern(vec2 screenSize, vec2 screen_coords) {{
-                pattern_out = vec4(0.0, 0.0, 0.0, 1.0);
-                vec2 iResolution = screenSize;
-                #ifdef PATTERN_USES_EFFECT
-                    pattern_out = effect(screenSize, screen_coords);
-                #elif defined(PATTERN_USES_MAIN_IMAGE)
-                    mainImage(pattern_out, screen_coords);
-                #else
-                    pattern_main();
-                #endif
-                if (pattern_out.a <= 0.001) {{
-                    pattern_out.a = 1.0;
-                }}
-                return pattern_out;
-            }}
-            """
-            return pattern_wrapper
+#undef f_color
+#undef f_colour
+#undef fragColor
 
+vec4 run_pattern(vec2 screenSize, vec2 screen_coords) {{
+    pattern_out = vec4(0.0, 0.0, 0.0, 1.0);
+    vec2 iResolution = screenSize;
+    #ifdef PATTERN_USES_EFFECT
+        pattern_out = effect(screenSize, screen_coords);
+    #elif defined(PATTERN_USES_MAIN_IMAGE)
+        mainImage(pattern_out, screen_coords);
+    #else
+        pattern_main();
+    #endif
+    if (pattern_out.a <= 0.001) {{
+        pattern_out.a = 1.0;
+    }}
+    return pattern_out;
+}}
+"""
+            return code
         except Exception as e:
-            print(f"BackgroundRenderPass> Error loading shader '{shader_name}': {e}")
-            return ""
+            print(f"BackgroundRenderPass> Error compiling pattern '{shader_name}': {e}")
+            return "vec4 run_pattern(vec2 s, vec2 c) { return vec4(0.0); }"
 
     def render(self, target: RenderTarget | None = None, **kwargs):
         if target:
@@ -360,160 +632,142 @@ class BackgroundRenderPass(RenderPass):
                 moderngl.ONE, moderngl.ONE_MINUS_SRC_ALPHA
             )
 
-            if 'iTime' in self.prog:
-                self.prog['iTime'].value = float(time.time() - self.start_time)
-            if 'iResolution' in self.prog:
-                self.prog['iResolution'].value = (float(eff_w), float(eff_h))
-            if 'u_screen_size' in self.prog:
-                self.prog['u_screen_size'].value = (float(target_w), float(target_h))
-            if 'u_frame_offset' in self.prog:
-                self.prog['u_frame_offset'].value = frame_off
-            if 'u_frame_size' in self.prog:
-                self.prog['u_frame_size'].value = frame_sz
-            if 'u_aspect_ratio' in self.prog:
-                self.prog['u_aspect_ratio'].value = aspect
+            prog = self.prog
 
-            if 'u_volume' in self.prog:
-                self.prog['u_volume'].value = float(self.lighting.audio_vu)
-            if 'u_vu' in self.prog:
-                self.prog['u_vu'].value = float(self.lighting.audio_vu)
-            if 'u_audio_vu' in self.prog:
-                self.prog['u_audio_vu'].value = float(self.lighting.audio_vu)
-            if 'u_bass' in self.prog:
-                self.prog['u_bass'].value = float(self.lighting.bass)
-            if 'u_treble' in self.prog:
-                self.prog['u_treble'].value = float(self.lighting.treble)
+            if 'iTime' in prog:
+                prog['iTime'].value = float(time.time() - self.start_time)
+            if 'iResolution' in prog:
+                prog['iResolution'].value = (float(eff_w), float(eff_h))
+            if 'u_screen_size' in prog:
+                prog['u_screen_size'].value = (float(target_w), float(target_h))
+            if 'u_frame_offset' in prog:
+                prog['u_frame_offset'].value = frame_off
+            if 'u_frame_size' in prog:
+                prog['u_frame_size'].value = frame_sz
+            if 'u_aspect_ratio' in prog:
+                prog['u_aspect_ratio'].value = aspect
+
+            vu = float(self.lighting.audio_vu)
+            bass = float(self.lighting.bass)
+            treble = float(self.lighting.treble)
+            if 'u_volume' in prog: prog['u_volume'].value = vu
+            if 'u_vu' in prog: prog['u_vu'].value = vu
+            if 'u_audio_vu' in prog: prog['u_audio_vu'].value = vu
+            if 'u_bass' in prog: prog['u_bass'].value = bass
+            if 'u_treble' in prog: prog['u_treble'].value = treble
 
             if hasattr(self.lighting, 'audio_analysis'):
                 for key, val in self.lighting.audio_analysis.items():
                     u_key = f"u_{key}"
-                    if u_key in self.prog:
-                        self.prog[u_key].value = int(val) if isinstance(val, bool) else float(val)
+                    if u_key in prog:
+                        prog[u_key].value = int(val) if isinstance(val, bool) else float(val)
 
-            # CRITICAL FIX 2: Non-zero color resolution so palette shaders like pinkball don't multiply by (0,0,0)
+            # CRITICAL 3: Non-zero theme fallback so palette multiplication (e.g. pinkball) is never 0
             resolver = getattr(self, 'colour_resolver', lambda x: (0.2, 0.6, 1.0))
             col_token = self.style.colour if self.style.colour is not None else 'primary'
-            col_rgb = resolver(col_token)
-            if sum(col_rgb) < 0.05:
-                col_rgb = (0.2, 0.6, 1.0)
+            c_rgb = resolver(col_token)
+            if sum(c_rgb) < 0.05:
+                c_rgb = (0.2, 0.6, 1.0)
 
-            if 'u_colour' in self.prog:
-                self.prog['u_colour'].value = col_rgb
-            if 'u_colour_opacity' in self.prog:
+            if 'u_colour' in prog:
+                prog['u_colour'].value = c_rgb
+            if 'u_colour_opacity' in prog:
                 op = float(self.style.colour_opacity) if self.style.colour is not None else 0.0
-                self.prog['u_colour_opacity'].value = min(1.0, max(0.0, op))
+                if op > 1.0: op = 1.0
+                prog['u_colour_opacity'].value = op
 
             if self.image and self.image.texture:
                 self.image.texture.use(location=0)
-                if 'u_texture' in self.prog:
-                    self.prog['u_texture'].value = 0
-                if 'u_texture_opacity' in self.prog:
+                if 'u_texture' in prog:
+                    prog['u_texture'].value = 0
+                if 'u_texture_opacity' in prog:
                     img_style = self.style.effective_image_style
                     op = min(1.0, max(0.0, float(img_style.opacity)))
-                    self.prog['u_texture_opacity'].value = op
-                if 'u_has_texture' in self.prog:
-                    self.prog['u_has_texture'].value = True
+                    prog['u_texture_opacity'].value = op
+                if 'u_has_texture' in prog:
+                    prog['u_has_texture'].value = True
             else:
                 self.context.empty_texture.use(location=0)
-                if 'u_texture' in self.prog:
-                    self.prog['u_texture'].value = 0
-                if 'u_has_texture' in self.prog:
-                    self.prog['u_has_texture'].value = False
+                if 'u_texture' in prog:
+                    prog['u_texture'].value = 0
+                if 'u_has_texture' in prog:
+                    prog['u_has_texture'].value = False
 
             v = self.style.vignette
-            if v and 'u_vignette_strength' in self.prog:
-                if not isinstance(v, VignetteStyle):
-                    v = VignetteStyle()
-                self.prog['u_vignette_strength'].value = float(v.strength)
-                self.prog['u_vignette_radius'].value = float(v.radius)
-                self.prog['u_vignette_softness'].value = float(v.softness)
-            elif 'u_vignette_strength' in self.prog:
-                self.prog['u_vignette_strength'].value = 0.0
+            if v and 'u_vignette_strength' in prog:
+                if not isinstance(v, VignetteStyle): v = VignetteStyle()
+                prog['u_vignette_strength'].value = float(v.strength)
+                prog['u_vignette_radius'].value = float(v.radius)
+                prog['u_vignette_softness'].value = float(v.softness)
+            elif 'u_vignette_strength' in prog:
+                prog['u_vignette_strength'].value = 0.0
 
             n = self.style.noise
-            if n and 'u_noise_strength' in self.prog:
-                if not isinstance(n, NoiseStyle):
-                    n = NoiseStyle()
-                self.prog['u_noise_strength'].value = float(n.strength)
-            elif 'u_noise_strength' in self.prog:
-                self.prog['u_noise_strength'].value = 0.0
+            if n and 'u_noise_strength' in prog:
+                if not isinstance(n, NoiseStyle): n = NoiseStyle()
+                prog['u_noise_strength'].value = float(n.strength)
+            elif 'u_noise_strength' in prog:
+                prog['u_noise_strength'].value = 0.0
 
             ag = self.style.ambient_glow
-            if ag and 'u_ambient_opacity' in self.prog:
-                if not isinstance(ag, AmbientGlowStyle):
-                    ag = AmbientGlowStyle()
-                if 'u_ambient_colour' in self.prog:
-                    self.prog['u_ambient_colour'].value = resolver(ag.colour)
-                self.prog['u_ambient_opacity'].value = float(ag.opacity)
-                if 'u_ambient_radius' in self.prog:
-                    self.prog['u_ambient_radius'].value = float(ag.radius)
-                if 'u_ambient_softness' in self.prog:
-                    self.prog['u_ambient_softness'].value = float(ag.softness)
-            elif 'u_ambient_opacity' in self.prog:
-                self.prog['u_ambient_opacity'].value = 0.0
+            if ag and 'u_ambient_opacity' in prog:
+                if not isinstance(ag, AmbientGlowStyle): ag = AmbientGlowStyle()
+                if 'u_ambient_colour' in prog: prog['u_ambient_colour'].value = resolver(ag.colour)
+                prog['u_ambient_opacity'].value = float(ag.opacity)
+                if 'u_ambient_radius' in prog: prog['u_ambient_radius'].value = float(ag.radius)
+                if 'u_ambient_softness' in prog: prog['u_ambient_softness'].value = float(ag.softness)
+            elif 'u_ambient_opacity' in prog:
+                prog['u_ambient_opacity'].value = 0.0
 
             rg = self.style.reactive_glow
-            if rg and 'u_reactive_intensity' in self.prog:
-                if not isinstance(rg, ReactiveGlowStyle):
-                    rg = ReactiveGlowStyle()
-                if 'u_reactive_colour' in self.prog:
-                    self.prog['u_reactive_colour'].value = resolver(rg.colour)
-                self.prog['u_reactive_intensity'].value = float(self.lighting.reactive_intensity)
-            elif 'u_reactive_intensity' in self.prog:
-                self.prog['u_reactive_intensity'].value = 0.0
+            if rg and 'u_reactive_intensity' in prog:
+                if not isinstance(rg, ReactiveGlowStyle): rg = ReactiveGlowStyle()
+                if 'u_reactive_colour' in prog: prog['u_reactive_colour'].value = resolver(rg.colour)
+                prog['u_reactive_intensity'].value = float(self.lighting.reactive_intensity)
+            elif 'u_reactive_intensity' in prog:
+                prog['u_reactive_intensity'].value = 0.0
 
             pa = self.style.peak_accent
-            if pa and 'u_peak_intensity' in self.prog:
-                if not isinstance(pa, PeakAccentStyle):
-                    pa = PeakAccentStyle()
-                if 'u_peak_accent_colour' in self.prog:
-                    self.prog['u_peak_accent_colour'].value = resolver(pa.colour)
-                self.prog['u_peak_intensity'].value = float(self.lighting.peak_intensity)
-            elif 'u_peak_intensity' in self.prog:
-                self.prog['u_peak_intensity'].value = 0.0
+            if pa and 'u_peak_intensity' in prog:
+                if not isinstance(pa, PeakAccentStyle): pa = PeakAccentStyle()
+                if 'u_peak_accent_colour' in prog: prog['u_peak_accent_colour'].value = resolver(pa.colour)
+                prog['u_peak_intensity'].value = float(self.lighting.peak_intensity)
+            elif 'u_peak_intensity' in prog:
+                prog['u_peak_intensity'].value = 0.0
 
             sf = self.style.starfield
-            if isinstance(sf, StarfieldStyle) and 'u_starfield_density' in self.prog:
-                self.prog['u_starfield_density'].value = float(sf.density)
-                if 'u_starfield_speed' in self.prog:
-                    self.prog['u_starfield_speed'].value = float(sf.speed)
-            elif 'u_starfield_density' in self.prog:
-                self.prog['u_starfield_density'].value = 0.0
+            if isinstance(sf, StarfieldStyle) and 'u_starfield_density' in prog:
+                prog['u_starfield_density'].value = float(sf.density)
+                if 'u_starfield_speed' in prog: prog['u_starfield_speed'].value = float(sf.speed)
+            elif 'u_starfield_density' in prog:
+                prog['u_starfield_density'].value = 0.0
 
             sd = self.style.stardrive
-            if isinstance(sd, StardriveStyle) and 'u_stardrive_density' in self.prog:
-                self.prog['u_stardrive_density'].value = float(sd.density)
-                if 'u_stardrive_speed' in self.prog:
-                    self.prog['u_stardrive_speed'].value = float(sd.speed)
-                if 'u_comet_length' in self.prog:
-                    self.prog['u_comet_length'].value = float(sd.comet_length)
-            elif 'u_stardrive_density' in self.prog:
-                self.prog['u_stardrive_density'].value = 0.0
+            if isinstance(sd, StardriveStyle) and 'u_stardrive_density' in prog:
+                prog['u_stardrive_density'].value = float(sd.density)
+                if 'u_stardrive_speed' in prog: prog['u_stardrive_speed'].value = float(sd.speed)
+                if 'u_comet_length' in prog: prog['u_comet_length'].value = float(sd.comet_length)
+            elif 'u_stardrive_density' in prog:
+                prog['u_stardrive_density'].value = 0.0
 
             cloud = self.style.cloud
-            if cloud and 'u_cloud_opacity' in self.prog:
-                if not isinstance(cloud, CloudStyle):
-                    cloud = CloudStyle()
-                self.prog['u_cloud_opacity'].value = float(cloud.opacity)
-            elif 'u_cloud_opacity' in self.prog:
-                self.prog['u_cloud_opacity'].value = 0.0
+            if cloud and 'u_cloud_opacity' in prog:
+                if not isinstance(cloud, CloudStyle): cloud = CloudStyle()
+                prog['u_cloud_opacity'].value = float(cloud.opacity)
+            elif 'u_cloud_opacity' in prog:
+                prog['u_cloud_opacity'].value = 0.0
 
             edge_style = self.style.edge_light
-            if edge_style and 'u_edge_intensity' in self.prog:
-                self.prog['u_edge_intensity'].value = float(edge_style.intensity)
-                if 'u_edge_width' in self.prog:
-                    self.prog['u_edge_width'].value = float(edge_style.width)
-                if 'u_edge_softness' in self.prog:
-                    self.prog['u_edge_softness'].value = float(edge_style.softness)
-                if 'u_edge_audio_reactivity' in self.prog:
-                    self.prog['u_edge_audio_reactivity'].value = float(edge_style.audio_reactivity)
-            elif 'u_edge_intensity' in self.prog:
-                self.prog['u_edge_intensity'].value = 0.0
+            if edge_style and 'u_edge_intensity' in prog:
+                prog['u_edge_intensity'].value = float(edge_style.intensity)
+                if 'u_edge_width' in prog: prog['u_edge_width'].value = float(edge_style.width)
+                if 'u_edge_softness' in prog: prog['u_edge_softness'].value = float(edge_style.softness)
+                if 'u_edge_audio_reactivity' in prog: prog['u_edge_audio_reactivity'].value = float(edge_style.audio_reactivity)
+            elif 'u_edge_intensity' in prog:
+                prog['u_edge_intensity'].value = 0.0
 
-            raw_shader = self.style.shader
-            has_shader = bool(raw_shader and (getattr(raw_shader, 'shader_name', None) or raw_shader is not False))
-            if 'u_use_pattern' in self.prog:
-                self.prog['u_use_pattern'].value = has_shader
+            if 'u_use_pattern' in prog:
+                prog['u_use_pattern'].value = self.has_shader
 
             self.quad_vao.render(moderngl.TRIANGLE_STRIP)
 
@@ -524,8 +778,6 @@ class BackgroundRenderPass(RenderPass):
         try:
             if hasattr(self, 'quad_vao') and self.quad_vao:
                 self.quad_vao.release()
-            if hasattr(self, 'prog') and self.prog:
-                self.prog.release()
         except Exception:
             pass
         self.quad_vao = None
@@ -533,6 +785,7 @@ class BackgroundRenderPass(RenderPass):
 
 
 class BackgroundBase:
+    """Public background binding coordinating state, texture, and the render pass."""
     def __init__(self, frame, style: BackgroundStyle):
         self.frame = frame
         self.style = style
@@ -585,7 +838,7 @@ class BackgroundBase:
 
     def update(self, audio: Optional[AudioSnapshot] = None, media: Optional[MediaSnapshot] = None):
         self.lighting.update(audio)
-        if self.image:
+        if hasattr(self, 'image') and self.image:
             self.image.update_dynamic_art(media)
 
     def draw(self, audio=None, media=None):
@@ -598,14 +851,18 @@ class BackgroundBase:
         dpi_scale = getattr(self.engine.render_context, 'dpi_scale', 1.0)
 
         is_fullscreen = (x <= 0 and y <= 0 and w >= screen_w and h >= screen_h)
-
+        # -----------------------------------------------------------------
+        # 1. ALWAYS render Drop Shadow / Additive Glow first (if configured)
+        # -----------------------------------------------------------------
         if self.style.shadow is not None and hasattr(self.engine, 'geometry_pass'):
             rect_coords = self.frame.abs_background()
             radius = 0
             if hasattr(self.frame, 'outline_frame') and self.frame.outline_frame:
                 radius = getattr(self.frame.outline_frame.style, 'radius', 0) or 0
 
+            from pyvisualiser.core.profile import ProfileManager
             resolved_shadow_color = ProfileManager.resolve_color(self.style.shadow.colour)
+
             raw_opacity = self.style.shadow.opacity
             resolved_opacity = int(raw_opacity * 255) if isinstance(raw_opacity, float) and raw_opacity <= 1.0 else int(raw_opacity)
             offset_x, offset_y = self.style.shadow.offset
@@ -643,12 +900,16 @@ class BackgroundBase:
                     softness=max(0.01, self.style.shadow.softness),
                 )
 
+        # -----------------------------------------------------------------
+        # 2. Render Card Surface (Simple Solid Color vs. GPU Shader Pass)
+        # -----------------------------------------------------------------
         if self.is_simple_card and not is_fullscreen and hasattr(self.engine, 'geometry_pass') and self.style.colour_opacity > 0:
             rect_coords = self.frame.abs_background()
             radius = 0
             if hasattr(self.frame, 'outline_frame') and self.frame.outline_frame:
                 radius = getattr(self.frame.outline_frame.style, 'radius', 0) or 0
 
+            from pyvisualiser.core.profile import ProfileManager
             bg_color = ProfileManager.resolve_color(self.style.colour)
             alpha = int(self.style.colour_opacity * 255)
             bg_rgba = list(bg_color[:3]) + [alpha]
@@ -660,6 +921,9 @@ class BackgroundBase:
             )
             return
 
+        # -----------------------------------------------------------------
+        # 3. Procedural Shader Pass (Compositor pre-pass)
+        # -----------------------------------------------------------------
         if hasattr(self.engine, 'compositor') and self.render_pass:
             if is_fullscreen:
                 self.render_pass.viewport = None
@@ -682,6 +946,7 @@ class BackgroundBase:
 
 
 class ParticleSystem:
+    """Drifting particulate dust for atmospheric depth."""
     def __init__(self, frame, config):
         self.frame = frame
         self.count = config.get('count', 50)
@@ -707,7 +972,7 @@ class ParticleSystem:
     def draw(self, audio: Optional[AudioSnapshot] = None):
         w, h = self.frame.abs_wh
         origin_x, origin_y = self.frame.abs_origin()
-
+        
         col = ProfileManager.resolve_color(self.colour)
 
         speed_mult = 1.0

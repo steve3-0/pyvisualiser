@@ -148,8 +148,9 @@ class BackgroundPresets:
     BALATROBACKGROUND = BackgroundStyle(
             colour='background', 
             colour_opacity=0.1, 
-            # shader='balatro',
-            shader='pinkball',
+            shader='balatro',
+            # shader='pinkball',
+            # shader='milkdrop',
             edge_light=EdgeLightPresets.DEFAULT,
             ambient_glow=AmbientGlowPresets.BIGGLOW
     )
