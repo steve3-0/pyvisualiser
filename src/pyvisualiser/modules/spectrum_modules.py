@@ -110,7 +110,7 @@ class SpectrumStereoFrame(Frame):
     def configure(self):
         bar = BarStyle(flip=False, led_gap=2, peak_h=2, led_h=2,radius=2, colour_mode='vert')
         col = ColFramer(self)
-        col += SpectrumFrame(col, 'left', config=FrameConfig(outline=False), visuals=SpectrumStyle(colour_mode='horz',barw_min=12, barsize_pc=0.5, flip=True, bar_style=bar))
+        col += SpectrumFrame(col, 'left', config=FrameConfig(outline=False, align=('right','middle')), visuals=SpectrumStyle(colour_mode='horz',barw_min=12, barsize_pc=0.5, flip=True, bar_style=bar))
         col += SpectrumFrame(col, 'right', config=FrameConfig(outline=False), visuals=SpectrumStyle(colour_mode='horz',barw_min=12, barsize_pc=0.5, bar_style=bar))
 
 class SpectrumStereoLRFrame(Frame):

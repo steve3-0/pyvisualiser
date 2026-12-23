@@ -185,28 +185,51 @@ class SpectrumFrame(Frame, Spectrum):
         right_offset = getattr(self.style.bar_style, 'right_offset', 0)
         total_w = max(1, self.width)
         num_cols = self.bar.colours.num_colours
+        n = len(self.current)
+        if n == 0:
+            return True
+
+        # Calculate exact geometry span of all bars combined
+        step = self.barw + self.bar_gap
+        total_bars_w = (n - 1) * step + self.barw
+        remaining_w = max(0, total_w - total_bars_w)
+
+        # Inspect alignment
+        align_horz = None
+        if hasattr(self.config, 'align') and self.config.align:
+            align_horz = self.config.align[0] if isinstance(self.config.align, (tuple, list)) else self.config.align
+
+        if is_flipped or align_horz == 'right':
+            start_x = remaining_w
+        elif align_horz == 'left':
+            start_x = 0
+        elif align_horz in ('centre', 'center', 'middle'):
+            start_x = remaining_w // 2
+        else:
+            # Default fallback: left-align for unflipped, right-align for flipped
+            start_x = remaining_w if is_flipped else 0
 
         if is_flipped:
-            n = len(self.current)
             for i, item in enumerate(reversed(self.current)):
-                x = i * (self.barw + self.bar_gap)
+                x = start_x + i * step
                 orig_idx = n - 1 - i
                 
                 if col_mode == 'horz':
-                    # Invert the color coordinate ratio so colors mirror horizontally when flipped
-                    flipped_ratio = (total_w - x) / total_w
-                    colour_index = int(flipped_ratio * num_cols)
+                    ratio = orig_idx / max(1, n - 1)
+                    colour_index = int(ratio * (num_cols - 1))
                 else:
                     colour_index = None
 
                 peak_val = self.peaks[orig_idx]
                 self.bar.draw(x + right_offset, item.smoothed(), self.barw, peak_val, colour_index=colour_index)
         else:
-            for i in range(len(self.current)):
-                x = i * (self.barw + self.bar_gap)
-                
+            for i in range(n):
+                x = start_x + i * step
+                orig_idx = i
+
                 if col_mode == 'horz':
-                    colour_index = int((x / total_w) * num_cols)
+                    ratio = orig_idx / max(1, n - 1)
+                    colour_index = int(ratio * (num_cols - 1))
                 else:
                     colour_index = None
 

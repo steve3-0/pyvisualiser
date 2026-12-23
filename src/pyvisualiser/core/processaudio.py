@@ -5,13 +5,13 @@ preDAC preamplifier project
 Process Audio class
    - provides a full audio interface (ALSA loopback & CoreAudio)
    - manipulates audio packages
-   - does Digital signal processing (FFT, octave bands, filtering)
+   - does Digital signal processing (4K Sliding Window FFT, octave bands, filtering)
    - manages real-time lock-free ring buffering and silence detection
 
 baloothebear4
 v1.0 April 2020
 v1.1 Sept 2022
-v2.4 Dec 2026   Phase 10 Timed Silence Detection & Instant Recovery
+v2.4 Dec 2026   Phase 10 High-Efficiency 4K Sliding Window FFT & Pink Noise Tilt
 """
 
 from scipy.stats import lognorm
@@ -43,7 +43,7 @@ SAMPLEPERIOD = FRAMESIZE / RATE
 SMOOTHFACTOR = 0
 AUDIO_QUEUE_MAXSIZE = 10
 
-SILENCE_TIMEOUT_SEC = 10.0  # 10 seconds of continuous silence sets is_silent flag
+SILENCE_TIMEOUT_SEC = 10.0  # 10s of continuous silence sets is_silent flag
 SILENCESAMPLES = 7 / SAMPLEPERIOD
 PEAKSAMPLES = 0.7 / SAMPLEPERIOD
 VUSAMPLES = 0.25 / SAMPLEPERIOD
@@ -59,7 +59,10 @@ FIRSTCENTREFREQ = 10
 LASTCENTREFREQ = RATE // 3
 OCTAVE = 3
 NUMPADS = FRAME
-BINBANDWIDTH = RATE / (FRAME + NUMPADS)
+
+# 4K FFT configuration (4096 samples sliding window)
+FFT_SIZE = 4096
+BINBANDWIDTH = RATE / FFT_SIZE
 DCOFFSETSAMPLES = 200
 TWOPI = 2 * 3.14152
 
@@ -68,7 +71,6 @@ RMSNOISEFLOOR = -70
 DYNAMICRANGE = 50
 SILENCETHRESHOLD = 0.001
 
-# VU calibration and scaling
 PeakRange = DYNAMICRANGE - 5
 VURange = DYNAMICRANGE - 20
 PeakOff = -(RMSNOISEFLOOR + 10)
@@ -116,12 +118,10 @@ class AudioAnalyser:
         self.thread = threading.Thread(target=self._analysis_loop, daemon=True)
 
     def start(self):
-        """Called by AudioProcessor.start_capture to kick off analysis thread."""
         if not self.thread.is_alive():
             self.thread.start()
 
     def stop(self):
-        """Signals the background thread to exit and joins it cleanly."""
         self._stop_event.set()
         if self.thread.is_alive():
             self.thread.join(timeout=1.0)
@@ -132,7 +132,6 @@ class AudioAnalyser:
             pass
 
     def add_samples(self, samples):
-        """Called by AudioProcessor.is_audio_available to feed the engine."""
         try:
             self.samples_queue.put_nowait(samples)
         except Full:
@@ -164,23 +163,22 @@ class AudioAnalyser:
                     self.audioanalysis["beat"] = True
                     self.raw_bpm = self.tempo.get_bpm()
 
-                vol = min(np.sqrt(np.mean(samples**2)) * 20, 1.0)
+                vol = min(np.sqrt(np.mean(samples**2)) * 20.0, 1.0)
                 norm_cent = min(cent / (self.rate / 80.0), 1.0)
                 norm_flat = min(flat / 120.0, 1.0)
                 norm_flux = min(flux / 120.0, 1.0)
                 norm_bpm = min(self.raw_bpm / 180.0, 1.0)
 
-                self.audioanalysis["centroid"] = (norm_cent * self.alpha) + (self.audioanalysis["centroid"] * (1 - self.alpha))
-                self.audioanalysis["kurtosis"] = (norm_flat * self.alpha) + (self.audioanalysis["kurtosis"] * (1 - self.alpha))
-                self.audioanalysis["flux"] = (norm_flux * self.alpha) + (self.audioanalysis["flux"] * (1 - self.alpha))
-                self.audioanalysis["volume"] = (vol * self.alpha) + (self.audioanalysis["volume"] * (1 - self.alpha))
-                self.audioanalysis["bpm"] = (norm_bpm * self.alpha) + (self.audioanalysis["bpm"] * (1 - self.alpha))
+                self.audioanalysis["centroid"] = (norm_cent * self.alpha) + (self.audioanalysis["centroid"] * (1.0 - self.alpha))
+                self.audioanalysis["kurtosis"] = (norm_flat * self.alpha) + (self.audioanalysis["kurtosis"] * (1.0 - self.alpha))
+                self.audioanalysis["flux"] = (norm_flux * self.alpha) + (self.audioanalysis["flux"] * (1.0 - self.alpha))
+                self.audioanalysis["volume"] = (vol * self.alpha) + (self.audioanalysis["volume"] * (1.0 - self.alpha))
+                self.audioanalysis["bpm"] = (norm_bpm * self.alpha) + (self.audioanalysis["bpm"] * (1.0 - self.alpha))
 
             except Exception as e:
                 print(f"AudioAnalyser._analysis_loop> Aubio error: {e}")
 
     def get_state(self):
-        """Returns the current smoothed metrics and resets the transient beat flag."""
         state = self.audioanalysis.copy()
         self.audioanalysis["beat"] = False
         return state
@@ -250,8 +248,20 @@ class AudioProcessor(AudioData):
         self.is_silent = False
         self.silence = WindowAve(SILENCESAMPLES)
 
-        self.window = np.kaiser(FRAME + 0, WINDOW)
+        # Ring buffer setup
         self.ring_buffer = AudioRingBuffer(capacity=32768, max_chunk=FRAMESIZE)
+
+        # 4K Sliding Window FFT Setup (In-place float32 buffers)
+        self.fft_size = FFT_SIZE
+        self.window = np.kaiser(self.fft_size, WINDOW).astype(np.float32)
+        
+        # Precomputed normalization denominator (coherent gain scale)
+        self.window_scale = float(max(np.sum(self.window) / 2.0, 1e-9) * maxValue)
+
+        self.fft_history = {
+            'left': np.zeros(self.fft_size, dtype=np.float32),
+            'right': np.zeros(self.fft_size, dtype=np.float32),
+        }
 
         dev_name = "Mock/None"
         if self.device is not None:
@@ -265,20 +275,15 @@ class AudioProcessor(AudioData):
 
     @property
     def bin_bandwidth(self) -> float:
-        """Dynamic bandwidth per FFT bin based on live sample rate and frame size."""
-        if hasattr(self, 'rate') and hasattr(self, 'framesize'):
-            numpads = getattr(self, 'numpads', self.framesize)
-            return float(self.rate / (self.framesize + numpads))
-        return float(BINBANDWIDTH)
+        """Dynamic bandwidth per FFT bin based on live sample rate and 4K FFT size."""
+        return float(RATE / self.fft_size)
 
     @property
     def floor_db(self) -> float:
-        """Dynamic noise floor dB level."""
         return float(-self.minC) if hasattr(self, 'minC') else 72.0
 
     @property
     def dyn_scale(self) -> float:
-        """Dynamic dB range scale."""
         if hasattr(self, 'peakC') and hasattr(self, 'minC'):
             return float(max(0.001, self.peakC - self.minC))
         return 112.0
@@ -333,22 +338,20 @@ class AudioProcessor(AudioData):
             print("AudioProcessor.Stop_capture> error", e)
 
     def callback(self, in_data, frame_count, time_info, status):
-        """High-priority audio callback: writes raw bytes into lock-free ring buffer."""
         if status & pyaudio.paInputOverflow:
             pass
         self.ring_buffer.write(in_data)
         return (None, pyaudio.paContinue)
 
     def get_analysis(self):
-        """Returns the latest spectral data from the analyser thread."""
         if hasattr(self, 'analysis'):
             return self.analysis.get_state()
         return None
 
     def is_audio_available(self):
         """
-        Pulls audio frames from the ring buffer.
-        Returns True if a full frame was read and processed.
+        Pulls audio frames from the ring buffer and slides new samples into the 4K history.
+        Uses in-place memory view shifts (zero heap reallocation).
         """
         self.audio_available = False
         data = self.ring_buffer.read(FRAMESIZE)
@@ -359,6 +362,17 @@ class AudioProcessor(AudioData):
                 mono_int16 = np.mean(data.reshape(-1, CHANNELS), axis=1).astype(np.int16)
                 self.samples['mono'] = mono_int16
                 mono_float32 = mono_int16.astype(np.float32) / 32768.0
+
+                # Zero-allocation in-place sliding buffer shift
+                for ch in ('left', 'right'):
+                    chunk = self.samples[ch].astype(np.float32)
+                    n = len(chunk)
+                    buf = self.fft_history[ch]
+                    if n >= self.fft_size:
+                        buf[:] = chunk[-self.fft_size:]
+                    else:
+                        buf[:-n] = buf[n:]
+                        buf[-n:] = chunk
 
                 hop_s = self.analysis.hop_s
                 for i in range(0, len(mono_float32), hop_s):
@@ -419,9 +433,10 @@ class AudioProcessor(AudioData):
         return path_pattern % b
 
     def process(self, bass=500, treble=5000):
-        self.bins['left'] = self.calcFFT(self.samples['left'])
-        self.bins['right'] = self.calcFFT(self.samples['right'])
-        self.bins['mono'] = (self.bins['left'] + self.bins['right']) / 2.0
+        # Pass channel names directly to trigger the 4K historical sliding window
+        self.bins['left'] = self.calcFFT('left')
+        self.bins['right'] = self.calcFFT('right')
+        self.bins['mono'] = (self.bins['left'] + self.bins['right']) * 0.5
 
         self.vu['left'] = self.VU('left')
         self.vu['right'] = self.VU('right')
@@ -434,14 +449,17 @@ class AudioProcessor(AudioData):
             if self.audioanalysis.get('beat', False):
                 self.trigger_detected.append('beat')
 
+        # Frequency energy extraction scaled for 4K bin resolution (bw ≈ 10.76 Hz)
         bins = self.bins['mono']
         if len(bins) > 1:
-            bass_cutoff_bin = 14
+            # Bass: up to ~300 Hz (300 / 10.76 ≈ 28 bins)
+            bass_cutoff_bin = min(len(bins), 28)
             bass_energy = np.mean(bins[1:bass_cutoff_bin])
             target_bass = np.clip(bass_energy * 4.0, 0.0, 1.0)
             self.bass = (self.bass * 0.8) + (target_bass * 0.2)
 
-            treble_cutoff_bin = 140
+            # Treble: above ~3 kHz (3000 / 10.76 ≈ 280 bins)
+            treble_cutoff_bin = min(len(bins) - 1, 280)
             treble_energy = np.mean(bins[treble_cutoff_bin:])
             target_treble = np.clip(treble_energy * 8.0, 0.0, 1.0)
             self.treble = (self.treble * 0.8) + (target_treble * 0.2)
@@ -449,12 +467,7 @@ class AudioProcessor(AudioData):
         self.trigger_detected = []
 
     def detectSilence(self):
-        """
-        Silence logic:
-        - Instant recovery: sound detected immediately resets is_silent to False.
-        - Timed dropout: 10 seconds of continuous silence sets is_silent to True.
-        """
-        signal_level = (self.vu['left'] + self.vu['right']) / 2.0
+        signal_level = (self.vu['left'] + self.vu['right']) * 0.5
         ave_level = self.silence.average(signal_level)
         now = time.time()
 
@@ -471,27 +484,23 @@ class AudioProcessor(AudioData):
                 self.events.Audio('silence_detected')
 
     def createBands(self, spacing, fcentre=FIRSTCENTREFREQ, flast=LASTCENTREFREQ):
-        '''
-        Create the upper bounds of each interval as an array that can be used to fill the fft data
-        - spacing is the octave spacing eg 3.0, 6.0
-        - fcentre is the lowest start frequency eg 31.25
-        '''
         flast = LASTCENTREFREQ if flast is None else flast
         intervalUpperF = []
         centres = []
         startbin = 1
         FFACTOR = math.pow(2, 1.0 / float(2 * spacing))
         intervalUpper = fcentre * FFACTOR
+        bw = self.bin_bandwidth
 
         while intervalUpper < flast:
             bincount = startbin
             fcentre = fcentre * math.pow(2, float(1.0 / spacing))
             intervalUpper = fcentre * FFACTOR
 
-            if bincount * BINBANDWIDTH > intervalUpper:
+            if bincount * bw > intervalUpper:
                 continue
             else:
-                while (bincount + 1) * BINBANDWIDTH <= intervalUpper:
+                while (bincount + 1) * bw <= intervalUpper:
                     bincount += 1
                 intervalUpperF.append(intervalUpper)
                 centres.append(fcentre)
@@ -536,27 +545,61 @@ class AudioProcessor(AudioData):
         self.dcoffset = sum(self.dc) / len(self.dc)
         return self.dcoffset
 
-    def calcFFT(self, data):
-        """Calculate the Real FFT and normalise to 0.0 - 1.0."""
-        windowed_data = data[:FRAMESIZE // 2] * self.window
-        padded_len = FRAMESIZE // 2 + NUMPADS
-        spectrum = np.fft.rfft(windowed_data, n=padded_len)
-        return np.abs(spectrum) / (maxValue * (FRAME / 2.0))
+    def calcFFT(self, channel_or_data):
+        """
+        4096-point sliding window rFFT running strictly in float32.
+        Uses precomputed coherent-gain denominator to avoid per-call summation.
+        """
+        if isinstance(channel_or_data, str) and channel_or_data in self.fft_history:
+            buf = self.fft_history[channel_or_data]
+        else:
+            raw = np.asarray(channel_or_data, dtype=np.float32)
+            if len(raw) >= self.fft_size:
+                buf = raw[-self.fft_size:]
+            else:
+                buf = np.zeros(self.fft_size, dtype=np.float32)
+                buf[-len(raw):] = raw
 
-    def packFFT(self, intervalUpperF, channel='left'):
-        """Pack bins into octave intervals and convert amplitude into dBs."""
+        # Fast float32 in-place windowing and rFFT
+        windowed = buf * self.window
+        spectrum = rfft(windowed)
+        return np.abs(spectrum) / self.window_scale
+
+    @staticmethod
+    def _pink_tilt_db(freq_hz: float, slope_db_per_oct: float = 3.0, anchor_hz: float = 1000.0) -> float:
+        if freq_hz <= 0.0:
+            return 0.0
+        return slope_db_per_oct * math.log2(freq_hz / anchor_hz)
+
+    def packFFT(self, intervalUpperF, channel='left', tilt_db_per_oct=1.0):
+        """
+        Calculates power per band via Root-Sum-Square (RSS), applies pink noise tilt,
+        and normalizes over dynamic range.
+        """
         bins = self.bins[channel]
+        power = np.square(bins)
+        bw = self.bin_bandwidth
         startbin = 1
         spectrumBands = []
+        num_bins = len(power)
 
         for band in intervalUpperF:
-            bincount = startbin
-            while bincount * BINBANDWIDTH <= band:
-                bincount += 1
+            endbin = startbin
+            while endbin < num_bins and (endbin * bw) <= band:
+                endbin += 1
 
-            level = 20 * np.log10((bins[startbin:bincount].mean() + 1e-7))
-            spectrumBands.append(self.normalise(level))
-            startbin = bincount
+            if endbin > startbin:
+                band_power = float(np.sum(power[startbin:endbin]))
+                f_centre = math.sqrt(max(startbin * bw, bw) * max(band, bw))
+            else:
+                band_power = float(power[min(startbin, num_bins - 1)])
+                f_centre = max(band, bw)
+
+            level_db = 10.0 * math.log10(band_power + 1e-14)
+            level_db += self._pink_tilt_db(f_centre, tilt_db_per_oct)
+            spectrumBands.append(self.normalise(level_db))
+            startbin = endbin
+
         return spectrumBands
 
     def normalise(self, level):

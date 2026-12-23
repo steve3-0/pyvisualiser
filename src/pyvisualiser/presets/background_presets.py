@@ -45,6 +45,22 @@ class EdgeLightPresets:
             audio_reactivity=0
     )
 
+    SUBTLE = EdgeLightStyle(
+            enabled=True,
+            intensity=0.4,
+            width=0.1,
+            softness=0.5,
+            audio_reactivity=0
+    )
+
+    STRONG = EdgeLightStyle(
+            enabled=True,
+            intensity=0.8,
+            width=0.3,
+            softness=1.8,
+            audio_reactivity=0
+        )
+
 class ShadowPresets:
     BACK_GLOW = ShadowStyle(colour="background", opacity=0.3, softness=0.5, offset=(0.0, 0.0))
 
@@ -61,14 +77,9 @@ class BackgroundPresets:
         texture_path="carbonfibre.jpg",
         ambient_glow=AmbientGlowStyle(colour="light",radius=0.3, softness=0.5),
         colour_opacity=0,
-        edge_light=EdgeLightStyle(
-            enabled=True,
-            intensity=0.8,
-            width=0.3,
-            softness=1.8,
-            audio_reactivity=0
-        )
+        edge_light=EdgeLightPresets.STRONG
     )
+
     VU_BACKLIGHT = BackgroundStyle(
         colour="background",
         ambient_glow=AmbientGlowPresets.VUGLOW,
