@@ -89,6 +89,7 @@ from .modules.vua_modules import *
 from .modules.metadata_modules import MetaDataFrame
 
 from .screens import *
+from .core.displaydriver import GraphicsDriverPi
 
 # Style System
 # Style System & Presets

@@ -43,6 +43,12 @@ dependencies = [
     "pyobjc-framework-Quartz>=10.0; sys_platform == 'darwin'",
 ]
 
+
+[tool.pytest.ini_options]
+testpaths = ["tests/phase10"]
+python_files = ["test_*.py"]
+addopts = "-ra"
+
 [project.optional-dependencies]
 dev = [
     "pytest>=7.0.0",
