@@ -15,28 +15,28 @@ class PlayProgressPresets:
     LINEAR_ENDS = PlayProgressStyle(
         format='linear_ends',
         radius=4,
-        colour='mid',
+        text_colour='mid', bar_colour='light',
         text_style=TextStyle(font_size=14, colour='light')
     )
 
     LINEAR_UNDER = PlayProgressStyle(
         format='linear_under',
         radius=6,
-        colour='light',
+        text_colour='light', bar_colour='light',
         text_style=TextStyle(font_size=12, colour='mid')
     )
 
     CIRCULAR_DIAL = PlayProgressStyle(
         format='circular',
         radius=30,
-        colour='mid',
+        text_colour='mid', bar_colour='light',
         text_style=TextStyle(font_size=16, colour='foreground', justify=('centre', 'middle'))
     )
 
     AUTO = PlayProgressStyle(
         format='auto',
         radius=4,
-        colour='mid',
+        text_colour='mid', bar_colour='light',
         text_style=TextStyle(colour='light')
     )
 

@@ -59,6 +59,24 @@ class OutlinePresets:
         glow_intensity=0.4, 
         softness=1.5)
 
+    CSSLIKE = OutlineStyle(
+        colour='mid', 
+        width=1, 
+        opacity=1.0, 
+        radius=25, 
+        glow_intensity=0.0, 
+        # softness=1.5)
+    )
+
+    BASIC = OutlineStyle(
+        width=1,
+        radius=0,
+        colour="foreground",
+        opacity=1.0,
+        glow_intensity=0.0,
+        softness=0.0
+    )
+
     # Aliases
     SUBTLE = SUBTLE_GLOW
     VU = VU_BEZEL

@@ -60,10 +60,12 @@ class AudioSnapshot:
         return float(val) if val is not None else 0.0
 
     def get_bins(self, channel: Union[Channel, str] = Channel.MONO) -> np.ndarray:
-        if not self.bins:
+        if self.bins is None:
             return np.array([], dtype=np.float32)
 
         if isinstance(self.bins, dict):
+            if not self.bins:
+                return np.array([], dtype=np.float32)
             key = channel.value if hasattr(channel, 'value') else str(channel).lower()
             raw = None
             for dict_key, val in self.bins.items():

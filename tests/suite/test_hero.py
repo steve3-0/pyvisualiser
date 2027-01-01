@@ -142,14 +142,14 @@ class H3(Frame):
 
     def __init__(self, platform):
         Frame.__init__(self, platform, config=FrameConfig(theme='hifi', padding=0, background=ScreenBackground))
-        colframe = ColFramer(self, padpc=0.0, col_ratios=(2, 8, 0.8), config=FrameConfig(padding=10, background=None))
+        colframe = ColFramer(self, padpc=0.0, col_ratios=(2, 8, 0.8, 2), config=FrameConfig(padding=10, background=None))
         vu_style = BarStyle(orient='vert', flip=False, tip=True, led_h=10)
         vu_frame = RowFramer(colframe)
         vu_frame += VUBar(vu_frame, 'left', visuals=VUBarStyle(bar_style=BarStyle(orient='vert', flip=False, tip=True, led_h=10)))
         vu_frame += VUBar(vu_frame, 'right', visuals=VUBarStyle(bar_style=BarStyle(orient='vert', flip=True, tip=True, led_h=10)))
         colframe += ShaderFrame(colframe, shader='liquidorb', visuals=ShaderStyle(colour='mid'))
         colframe += Frame(colframe)
-        self += VolumeSource(self)
+        colframe += VolumeSource(colframe)
 
 class H4(Frame):
 

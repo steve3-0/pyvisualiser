@@ -241,7 +241,8 @@ class PlayProgressStyle:
     format: str = "auto" # "linear_under", "linear_under", "circular", "auto"
     radius: int = 30 # rounded end type or - for straight
     text_style: TextStyle = field(default_factory=TextStyle) # formatting applied to the text represented
-    colour: str = 'mid' 
+    text_colour: str = 'mid' 
+    bar_colour: str = 'light'
     thickness_pc: float = 0.3
 
 

@@ -69,7 +69,7 @@ class ProgressShaderFrame(ShaderFrame):
         super().__init__(
             parent,
             shader=shader,
-            visuals=ShaderStyle(shader_name=shader, colour=progress_style.colour),
+            visuals=ShaderStyle(shader_name=shader, colour=progress_style.bar_colour),
             **kwargs
         )
 
@@ -112,7 +112,7 @@ class ProgressShaderFrame(ShaderFrame):
 
         # 4. Resolved foreground color with theme precedence
         if 'u_colour' in prog:
-            col_token = self.progress_style.colour
+            col_token = self.progress_style.bar_colour
             frame_colours = getattr(self, 'colours', None)
             if not frame_colours and hasattr(self, 'parent_frame') and self.parent_frame is not None:
                 frame_colours = getattr(self.parent_frame, 'colours', None)
@@ -174,7 +174,7 @@ class CircularProgress(TimecodeMixin, Frame):
             self,
             text=MAX_WIDTH_TEXT,
             patch_config=FrameConfig(scalers=(0.6, 0.6), align=('centre', 'middle')),
-            patch_visuals=TextStyle(justify=('centre', 'middle'), colour=self.style.colour),
+            patch_visuals=TextStyle(justify=('centre', 'middle'), colour=self.style.text_colour),
             update_fn=self._remaining_fn
         )
 
@@ -222,7 +222,7 @@ class LinearProgress(TimecodeMixin, Frame):
         cols += TextFrame(
             cols,
             text=MAX_WIDTH_TEXT,
-            patch_visuals=TextStyle(colour=self.style.colour),
+            patch_visuals=TextStyle(colour=self.style.text_colour),
             update_fn=self._elapsed_fn
         )
         cols += ProgressShaderFrame(
@@ -234,7 +234,7 @@ class LinearProgress(TimecodeMixin, Frame):
         cols += TextFrame(
             cols,
             text=MAX_WIDTH_TEXT,
-            visuals=TextStyle(colour=self.style.colour),
+            visuals=TextStyle(colour=self.style.text_colour),
             update_fn=self._remaining_fn
         )
 
@@ -248,7 +248,7 @@ class LinearProgress(TimecodeMixin, Frame):
             patch_config=FrameConfig(align=('centre', 'top'), scalers=(1.0, 0.5), outline=False)
         )
 
-        text_style_l = TextStyle(justify=('left', 'bottom'), colour=self.style.colour)
+        text_style_l = TextStyle(justify=('left', 'bottom'), colour=self.style.text_colour)
         self += TextFrame(
             self,
             text=MAX_WIDTH_TEXT,
@@ -257,7 +257,7 @@ class LinearProgress(TimecodeMixin, Frame):
             update_fn=self._elapsed_fn
         )
 
-        text_style_r = TextStyle(justify=('right', 'bottom'), colour=self.style.colour)
+        text_style_r = TextStyle(justify=('right', 'bottom'), colour=self.style.text_colour)
         self += TextFrame(
             self,
             text=MAX_WIDTH_TEXT,
@@ -269,7 +269,7 @@ class LinearProgress(TimecodeMixin, Frame):
     def _linear_above(self):
         # Format 3: [ elapsed time ]           [ remaining time ]
         #           [ ---------------- track ---------------- ]
-        text_style_l = TextStyle(justify=('left', 'top'), colour=self.style.colour)
+        text_style_l = TextStyle(justify=('left', 'top'), colour=self.style.text_colour)
         self += TextFrame(
             self,
             text=MAX_WIDTH_TEXT,
@@ -278,7 +278,7 @@ class LinearProgress(TimecodeMixin, Frame):
             update_fn=self._elapsed_fn
         )
 
-        text_style_r = TextStyle(justify=('right', 'top'), colour=self.style.colour)
+        text_style_r = TextStyle(justify=('right', 'top'), colour=self.style.text_colour)
         self += TextFrame(
             self,
             text=MAX_WIDTH_TEXT,

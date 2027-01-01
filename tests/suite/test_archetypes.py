@@ -203,3 +203,29 @@ class Arch6(Frame):
 
         rows += MetaTrackArtistFrame(rows)
         rows += MetaSourceFrame(rows)
+
+
+
+class Arch7(Frame):
+
+    @property
+    def title(self):
+        return 'Radius and filled spaces on baclground - CSS like '
+
+    @property
+    def type(self):
+        return 'Test'
+
+    def __init__(self, platform):
+        super().__init__(platform)    
+
+
+        # rows = RowFramer(self, ratios=(6,1,1), patch_config=FrameConfig(padding=10))
+        cols = ColFramer(rows,ratios=(3,3,1), pad_pc=0.2)
+        cols += BackGlowImageFrame(cols, key=MetadataKey.ARTIST)
+
+        cfg = config=FrameConfig(margin=0, outline=OutlinePresets.SUBTLE_GLOW, background=BackgroundPresets.CSSLIKE)
+        cols += StereoSpectrumFrame(cols, config=cfg)
+
+        rows += VU2chHorzFrame(rows, config = cfg)
+        # rows += MetaSourceFrame(rows)

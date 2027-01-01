@@ -63,11 +63,62 @@ class MetaDataFrame(Frame):
         rows += MetaText(rows, MetadataKey.ARTIST, visuals=TextStyle(colour='light',justify=CENTRED))
 
         # Composite frame shielding: internal progress bar does not take card outline
-        progress_style = PlayProgressStyle(format="linear_ends", colour="light")
+        progress_style = PlayProgressStyle(format="linear_ends", text_colour="light")
         rows += PlayProgressFrame(rows, visuals=progress_style, 
                                   config=None, 
                                   patch_config=FrameConfig(outline=False))
 
+
+class MetaTrackFrame(Frame):
+
+    STYLE_TYPE = TextStyle
+    DEFAULT_PRESET = TextPresets.DEFAULT
+
+    """
+    Structured simple Track control label
+    """
+    def __init__(
+        self,
+        parent: Any,
+        visuals: Optional[TextStyle] = None, 
+        config: Optional[FrameConfig] = None,
+        *,
+        patch_config:Optional[FrameConfig] = None,
+        patch_visuals: Optional[PlayProgressStyle] = None,
+    ) -> None:
+
+        super().__init__(parent=parent, config=config, visuals=visuals, 
+                            patch_config=FrameConfig(outline=False), patch_visuals=patch_visuals )
+        self.configure()
+
+    def configure(self) -> None:
+        self += MetaText(self, key=MetadataKey.TRACK, patch_visuals=TextStyle(justify='centre'))
+class MetaVolumeFrame(Frame):
+
+    STYLE_TYPE = TextStyle
+    DEFAULT_PRESET = TextPresets.DEFAULT
+
+    """
+    Structured simple Volume control label
+    """
+    def __init__(
+        self,
+        parent: Any,
+        visuals: Optional[TextStyle] = None, 
+        config: Optional[FrameConfig] = None,
+        *,
+        patch_config:Optional[FrameConfig] = None,
+        patch_visuals: Optional[PlayProgressStyle] = None,
+    ) -> None:
+
+        super().__init__(parent=parent, config=config, visuals=visuals, 
+                            patch_config=FrameConfig(outline=False), patch_visuals=patch_visuals )
+        self.configure()
+
+    def configure(self) -> None:
+        metacols = ColFramer(self, ratios=(1,1), padpc=0.0)
+        metacols += TextFrame(metacols, text="Vol ", patch_visuals=TextStyle(colour='mid'))
+        metacols += MetaText(metacols, key=MetadataKey.VOLUME, patch_visuals=TextStyle(colour='foreground'))
 
 class MetaSourceFrame(Frame):
 
@@ -93,12 +144,11 @@ class MetaSourceFrame(Frame):
         self.configure()
 
     def configure(self) -> None:
-        metacols = ColFramer(self, ratios=(1, 6, 1, 1), padpc=0.1)
+        metacols = ColFramer(self, ratios=(1, 10, 1), padpc=0.1)
 
         metacols += MetaText(metacols, key=MetadataKey.SOURCE, patch_visuals=TextStyle(colour='mid'))
         metacols += PlayProgressFrame(metacols, patch_config=FrameConfig(outline=False))
-        metacols += TextFrame(metacols, text="Vol", patch_visuals=TextStyle(colour='mid'))
-        metacols += MetaText(metacols, key=MetadataKey.VOLUME, patch_visuals=TextStyle(colour='mid'))
+        metacols += MetaVolumeFrame(metacols)
 
 class MetaTrackArtistFrame(Frame):
 

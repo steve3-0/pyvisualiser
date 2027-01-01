@@ -12,6 +12,7 @@ import os
 import time
 import select
 import queue
+import threading
 import numpy as np
 from events import Events
 from pygame.locals import *
@@ -177,6 +178,13 @@ class ScreenController:
 
         self._explicit_screens = tuple(screens) if (screens is not None and len(screens) > 0) else None
 
+        # Metadata callbacks may arrive on a Roon worker thread while the first
+        # screen (or a replacement profile screen) is still being constructed.
+        # Queue screen events until the controller's navigation state is ready.
+        self._screens_ready = False
+        self._pending_screen_events = queue.Queue()
+        self._screen_events_lock = threading.RLock()
+
         self.event_handler = EventHandler(self.events, self.platform, self.screenEvents, self.keyEvents)
         self._web_commands = queue.Queue()
         self.web_server = None
@@ -231,6 +239,9 @@ class ScreenController:
 
     def reload_screens(self) -> None:
         """Instant profile reload: clears screen cache and builds only the active screen."""
+        with self._screen_events_lock:
+            self._screens_ready = False
+
         self.active_profile = ProfileManager.get_active()
 
         # Update driver clear color
@@ -258,6 +269,10 @@ class ScreenController:
 
         target_name = self.activeScreen if self.activeScreen in all_names else menu_names[0]
 
+        # Establish navigation state BEFORE constructing a screen. Screen
+        # constructors can indirectly trigger metadata callbacks.
+        self.screenmenu = ListNext(menu_names, target_name)
+
         # Instant compilation: instantiate ONLY the active screen (25ms)
         target_cls = next(cls for cls in self.screen_classes if cls.__name__ == target_name)
         t0 = time.perf_counter()
@@ -269,8 +284,19 @@ class ScreenController:
         self.activeScreen = target_name
         self.active_screen = active_inst
 
-        self.screenmenu = ListNext(menu_names, self.startScreen)
         print(f"[*] Active Screen Loaded -> <{target_name}> ({load_ms:.1f}ms) under Profile [{self.active_profile.name}]")
+
+        # Release deferred callbacks only after the active screen, cache and
+        # navigation menu are all consistent. Hold the re-entrant lock while
+        # draining so callbacks from other threads cannot overtake queued ones.
+        with self._screen_events_lock:
+            self._screens_ready = True
+            while True:
+                try:
+                    event, option = self._pending_screen_events.get_nowait()
+                except queue.Empty:
+                    break
+                self._dispatch_screen_event(event, option)
 
     def _get_or_build_screen(self, screen_name: str):
         """Lazy on-demand screen loader: builds and caches on first navigation."""
@@ -376,6 +402,14 @@ class ScreenController:
         }
 
     def screenEvents(self, e, option=None):
+        """Serialize screen events and defer them during screen construction."""
+        with self._screen_events_lock:
+            if not self._screens_ready:
+                self._pending_screen_events.put((e, option))
+                return
+            self._dispatch_screen_event(e, option)
+
+    def _dispatch_screen_event(self, e, option=None):
         if e == 'set':
             self.activeScreen = option
             self.active_screen = self._get_or_build_screen(self.activeScreen)

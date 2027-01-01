@@ -48,12 +48,12 @@ class CircProgressScreen(Frame):
         super().__init__(platform, config=FrameConfig(theme='ocean', padding=0))
 
         cols = ColFramer(self, ratios=(6,3,1), padpc=0.1)
-        cols += PlayProgressFrame(cols, visuals=PlayProgressStyle(radius=30, format="auto", colour='foreground'))
+        cols += PlayProgressFrame(cols, visuals=PlayProgressStyle(radius=30, format="auto", bar_colour='foreground'))
         row = RowFramer(cols, ratios=(5,1))
-        row += PlayProgressFrame(row, visuals=PlayProgressStyle(radius=30, format="auto", colour='mid'))
-        row += PlayProgressFrame(row, visuals=PlayProgressStyle(radius=30, format="auto", colour='mid'))
+        row += PlayProgressFrame(row, visuals=PlayProgressStyle(radius=30, format="auto", bar_colour='mid'))
+        row += PlayProgressFrame(row, visuals=PlayProgressStyle(radius=30, format="auto", bar_colour='mid'))
 
-        cols += PlayProgressFrame(cols, visuals=PlayProgressStyle(radius=30, format="auto", colour='alert'))
+        cols += PlayProgressFrame(cols, visuals=PlayProgressStyle(radius=30, format="auto", bar_colour='alert'))
 
 
 class ProgressScreenTest(Frame):

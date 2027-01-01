@@ -166,6 +166,16 @@ class BackgroundPresets:
             ambient_glow=AmbientGlowPresets.BIGGLOW
     )
 
+    CSSLIKE = BackgroundStyle(
+            colour='dark', 
+            colour_opacity=0.3, 
+            # shader='balatro',
+            # shader='pinkball',
+            # shader='milkdrop',
+            # edge_light=EdgeLightPresets.DEFAULT,
+            # ambient_glow=AmbientGlowPresets.BIGGLOW
+    )
+
     # Aliases
     OLED = OLED_PURE_BLACK
     VIGNETTE = CINEMATIC_VIGNETTE

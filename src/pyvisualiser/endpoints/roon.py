@@ -3,7 +3,23 @@ from roonapi import RoonApi, RoonDiscovery
 # import pygame # Keeping imports minimal as requested in original file structure context
 import time
 import psutil
+import os
+import sys
+from pathlib import Path
 from typing import Tuple, Dict, Any, List, Optional
+
+
+# Stable per-user storage: independent of the application's working directory.
+if sys.platform == "darwin":
+    ROON_CONFIG_DIR = Path.home() / "Library" / "Application Support" / "PyVisualiser"
+else:
+    ROON_CONFIG_DIR = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "pyvisualiser"
+CORE_ID_FILE = ROON_CONFIG_DIR / "my_core_id_file"
+TOKEN_FILE = ROON_CONFIG_DIR / "my_token_file"
+SERVER_FILE = ROON_CONFIG_DIR / "my_server_cache_file"
+LEGACY_CORE_ID_FILE = Path.cwd() / "my_core_id_file"
+LEGACY_TOKEN_FILE = Path.cwd() / "my_token_file"
+LEGACY_SERVER_FILE = Path.cwd() / "my_server_cache_file"
 
 # Assuming Events is defined elsewhere and available for type hinting purposes
 # from events import Events 
@@ -349,68 +365,108 @@ class RoonEndpoint(MetaData):
         return servers[0] if servers else None
 
     def connect(self):
-        """Explicit connection method to handle network setup and retries."""
+        """Connect using persisted credentials; re-authorise only if rejected."""
         try:
             core_id, token = self._connect_to_roon()
-
-            # 1. Check for VPN
             is_vpn_active = any(
-                name.startswith('utun') and addr.family == 2 
-                for name, addrs in psutil.net_if_addrs().items() 
+                name.startswith('utun') and addr.family == 2
+                for name, addrs in psutil.net_if_addrs().items()
                 for addr in addrs
             )
-
-            # 2. If VPN is active, skip discovery entirely to avoid Errno 49
             if is_vpn_active:
-                server = self._get_cached_server() # ("192.168.1.131", 9330)
-                print(f"VPN detected: Skipping discovery. Connecting directly to Roon Core at cached roon server: '{server}'")
+                server = self._get_cached_server()
+                print(f"VPN detected: Skipping discovery. Connecting directly to cached Roon server: '{server}'")
             else:
-                # Normal discovery path
                 print(f"Connecting to Roon Core {core_id}...")
                 discover = RoonDiscovery(core_id)
-                # Debug: See what discovery returns
-                all_servers = discover.all()
-                # print(f"DEBUG: Discovered servers: {all_servers}")
-                server = self._find_best_server(all_servers)
-                self._cache_server(server)  # Cache the selected server for future runs
-                discover.stop()
-                # print(f"DEBUG: Selected server: {server}")
+                try:
+                    server = self._find_best_server(discover.all())
+                finally:
+                    discover.stop()
+                self._cache_server(server)
 
-            if server:
-                # Retry loop to handle Errno 49 / intermittent binding issues
+            if not server:
+                raise ConnectionError("Roon Core was not found on the network.")
+
+            try:
                 self.roon = self._connect_with_retry(server, token)
-                self._initialize_state()
-                self.set_target_zone(self._target_zone_name)
-                self.roon.register_state_callback(self.roon_callback)
-                print(f"Roon Initialization: Successfully connected to '{self._target_zone_name}'. @ {server}")
-            else:
-                print("Roon Initialization Warning: Cached Core not found on network.")
-                self.roon = None
-                self._initialize_state()
-                self._target_zone = ''
+                # Persist the token and Core ID returned by successful Roon registration.
+                registered_token = getattr(self.roon, "token", None)
+                registered_core_id = getattr(self.roon, "core_id", None)
+
+                if registered_token and registered_core_id:
+                    self._save_credentials(registered_core_id, registered_token)
+                    print("Roon Initialization: Registered authorization token saved.")
+                else:
+                    raise ConnectionError("Roon registration completed without returning credentials.")
+            except Exception as exc:
+                if not self._is_authorization_error(exc):
+                    raise
+                print(f"Cached Roon authorization was rejected ({exc}); requesting authorization again.")
+                self._delete_credentials()
+                core_id, token = self._authenticate()
+                self.roon = self._connect_with_retry(server, token)
+
+            self._initialize_state()
+            self.set_target_zone(self._target_zone_name)
+            self.roon.register_state_callback(self.roon_callback)
+            print(f"Roon Initialization: Successfully connected to '{self._target_zone_name}'. @ {server}")
         except Exception as e:
-            print(f"\n Roon failed to initialise: {e}")
+            self.roon = None
+            print(f"Roon failed to initialise: {e}")
+
+    @staticmethod
+    def _is_authorization_error(error: Exception) -> bool:
+        description = f"{type(error).__name__}: {error}".lower()
+        markers = ("authoriz", "unauthoriz", "unauthoris", "invalid token",
+                   "token expired", "access denied", "forbidden", "http 401", "http 403")
+        return any(marker in description for marker in markers)
+
+    @staticmethod
+    def _atomic_write(path: Path, value: str, mode: int = 0o600):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_name(path.name + ".tmp")
+        temporary.write_text(str(value).strip(), encoding="utf-8")
+        try:
+            temporary.chmod(mode)
+        except OSError:
+            pass
+        temporary.replace(path)
+
+    def _save_credentials(self, core_id: str, token: str):
+        self._atomic_write(CORE_ID_FILE, core_id)
+        self._atomic_write(TOKEN_FILE, token)
+
+    def _delete_credentials(self):
+        for path in (TOKEN_FILE, CORE_ID_FILE, LEGACY_TOKEN_FILE, LEGACY_CORE_ID_FILE):
+            try:
+                path.unlink()
+            except FileNotFoundError:
+                pass
+            except OSError as exc:
+                print(f"Roon credential cleanup warning for {path}: {exc}")
 
     def _cache_server(self, server: Optional[Tuple[str, int]]):
-        """Caches the selected server to a local file for future runs."""
+        """Cache the selected server in the stable per-user config directory."""
         if server:
-            with open("my_server_cache_file", "w") as f:
-                f.write(f"{server[0]}:{server[1]}") 
+            self._atomic_write(SERVER_FILE, f"{server[0]}:{server[1]}")
 
     def _get_cached_server(self) -> Optional[Tuple[str, int]]:
-        """Retrieves the cached server from local file if it exists."""
-        try:
-            with open("my_server_cache_file", "r") as f:
-                data = f.read().strip()
-                ip, port = data.split(":")
-                return (ip, int(port))
-        except FileNotFoundError:
-            print("Roon Initialization Warning: Server cache file not found. Switch off VPN to create cache.")
-            return None
-        except Exception as e:
-            print(f"Roon Initialization Error reading server cache: {e}")
-            return None
-
+        """Load the server cache, migrating the legacy working-directory file."""
+        for path in (SERVER_FILE, LEGACY_SERVER_FILE):
+            try:
+                ip, port = path.read_text(encoding="utf-8").strip().rsplit(":", 1)
+                server = (ip, int(port))
+                if path != SERVER_FILE:
+                    self._cache_server(server)
+                return server
+            except FileNotFoundError:
+                continue
+            except Exception as e:
+                print(f"Roon Initialization Error reading server cache {path}: {e}")
+                return None
+        print("Roon Initialization Warning: Server cache file not found. Switch off VPN to create cache.")
+        return None
 
     def _connect_with_retry(self, server, token, retries=3):
         # from roonapi import RoonApi # Local import to avoid circular if needed
@@ -423,24 +479,33 @@ class RoonEndpoint(MetaData):
                 if i == retries - 1: raise
                 print(f"Connection attempt {i+1} failed (OSError): {e}. Retrying...")
                 time.sleep(2)
-            except Exception as e: # Catch RoonApi.AuthorizationError, etc.
-                print(f"Authorization failed: {e}. Deleting stale token.")
-                # Nuke the bad token so next run forces re-auth
-                if TOKEN_FILE.exists(): TOKEN_FILE.unlink()
-                if CORE_ID_FILE.exists(): CORE_ID_FILE.unlink()
-                raise # Re-raise to trigger _authenticate flow
+            except Exception:
+                # connect() distinguishes rejected credentials from network failures.
+                raise
         return None
 
     def _load_credentials(self) -> Tuple[Optional[str], Optional[str]]:
-        """Safely attempts to read core ID and token from local files."""
-        try:
-            core_id = open("my_core_id_file").read().strip()
-            token = open("my_token_file").read().strip()
-            print("Roon Initialization: Credentials loaded successfully.")
-            return core_id, token
-        except FileNotFoundError:
-            print("Roon Initialization Warning: Credential files not found. Must authorize first.")
-            return None, None
+        """Load persisted credentials and migrate legacy CWD files when found."""
+        for core_path, token_path in (
+            (CORE_ID_FILE, TOKEN_FILE),
+            (LEGACY_CORE_ID_FILE, LEGACY_TOKEN_FILE),
+        ):
+            try:
+                core_id = core_path.read_text(encoding="utf-8").strip()
+                token = token_path.read_text(encoding="utf-8").strip()
+                if not core_id or not token:
+                    continue
+                if core_path != CORE_ID_FILE:
+                    self._save_credentials(core_id, token)
+                print(f"Roon Initialization: Credentials loaded from {core_path.parent}.")
+                return core_id, token
+            except FileNotFoundError:
+                continue
+            except OSError as exc:
+                print(f"Roon Initialization Warning: Could not read credentials: {exc}")
+                continue
+        print(f"Roon Initialization Warning: No usable credentials found in {ROON_CONFIG_DIR}; authorization required.")
+        return None, None
 
     def _authenticate(self) -> Tuple[Optional[str], Optional[str]]:
         """Handles the flow of discovering servers and obtaining authorization."""
@@ -489,11 +554,8 @@ class RoonEndpoint(MetaData):
             except Exception:
                 pass # Ignore stop errors on already stopped APIs
 
-        # Save credentials for next run
-        with open("my_core_id_file", "w") as f:
-            f.write(core_id)
-        with open("my_token_file", "w") as f:
-            f.write(token)
+        # Persist credentials for future launches, independent of working directory.
+        self._save_credentials(core_id, token)
 
         return core_id, token
 

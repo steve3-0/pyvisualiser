@@ -113,11 +113,52 @@ def test_zero_length_read_returns_empty_view():
     assert result.size == 0
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Known defect: AudioRingBuffer.read does not reject negative counts yet.",
-)
 def test_negative_read_count_is_rejected():
     ring = AudioRingBuffer(capacity=8, max_chunk=4)
     with pytest.raises(ValueError):
         ring.read(-1)
+
+
+def test_read_exact_capacity():
+    ring = AudioRingBuffer(capacity=8, max_chunk=4)
+    source = np.arange(8, dtype=np.int16)
+    ring.write(source)
+
+    np.testing.assert_array_equal(ring.read(8), source)
+    assert ring.available_read == 0
+
+
+def test_read_more_than_capacity_is_rejected_without_state_change():
+    ring = AudioRingBuffer(capacity=8, max_chunk=4)
+    source = np.arange(8, dtype=np.int16)
+    ring.write(source)
+
+    with pytest.raises(ValueError):
+        ring.read(9)
+
+    assert ring.available_read == 8
+    np.testing.assert_array_equal(ring.read(8), source)
+
+
+def test_zero_length_write_changes_nothing():
+    ring = AudioRingBuffer(capacity=8, max_chunk=4)
+    ring.write(np.array([1, 2, 3], dtype=np.int16))
+    before = ring.available_read
+
+    assert ring.write(np.array([], dtype=np.int16)) == 0
+    assert ring.available_read == before
+    np.testing.assert_array_equal(
+        ring.read(3), np.array([1, 2, 3], dtype=np.int16)
+    )
+
+
+def test_repeated_wraparound_preserves_order():
+    ring = AudioRingBuffer(capacity=8, max_chunk=4)
+
+    for i in range(100):
+        source = np.array([i * 2, i * 2 + 1], dtype=np.int16)
+        assert ring.write(source) == 2
+        result = ring.read(2)
+        np.testing.assert_array_equal(result, source)
+
+    assert ring.available_read == 0

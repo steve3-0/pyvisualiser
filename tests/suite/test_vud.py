@@ -8,6 +8,7 @@ from pyvisualiser.visualisers.spectrum import *
 from pyvisualiser.visualisers.oscillogramme import *
 
 from pyvisualiser.modules.vud_modules import *
+from pyvisualiser.presets.outline_presets import *
 
 class VUScreen(Frame):
     @property
@@ -29,9 +30,10 @@ class VU2Screen(Frame):
 
     def __init__(self, platform):
         background = BackgroundStyle(texture_path= 'particles.jpg', texture_style=ImageStyle(opacity= 0.7))
-        Frame.__init__(self, platform, config=FrameConfig(background=background))
-        self += VU2chHorzFrame(self, visuals=VUBarStyle(barsize_pc=0.7, 
-                                                        bar_style=BarStyle(effects=BarEffects(threshold=0.6, scale=1.0, blur=0.9))))
+        Frame.__init__(self, platform, config=FrameConfig(background=background,padding=20))
+        self += VU2chHorzFrame(self, config=FrameConfig(outline=OutlinePresets.BASIC))
+                            #    visuals=VUBarStyle(barsize_pc=0.7, 
+                            #                             bar_style=BarStyle(effects=BarEffects(threshold=0.6, scale=1.0, blur=0.9))))
 
 class VUVScreen(Frame):
 

@@ -103,8 +103,16 @@ class Spectrum:
         # Original DSP delegation to AudioProcessor
         if hasattr(self, 'platform') and self.platform is not None and hasattr(self.platform, 'packFFT'):
             fft = self.platform.packFFT(self.bar_freqs, chan_key)
-        elif audio_snapshot is not None and hasattr(audio_snapshot, 'pack_fft') and audio_snapshot.bins:
-            fft = audio_snapshot.pack_fft(self.bar_freqs, chan_key)
+        elif audio_snapshot is not None and hasattr(audio_snapshot, 'pack_fft'):
+            raw_bins = getattr(audio_snapshot, 'bins', None)
+            if isinstance(raw_bins, dict):
+                has_bins = bool(raw_bins)
+            else:
+                has_bins = raw_bins is not None and len(raw_bins) > 0
+            if has_bins:
+                fft = audio_snapshot.pack_fft(self.bar_freqs, chan_key)
+            else:
+                fft = [0.0] * self.bars
         else:
             fft = [0.0] * self.bars
 

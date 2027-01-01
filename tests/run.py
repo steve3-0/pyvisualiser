@@ -162,8 +162,8 @@ from suite.test_osc import (
     # TrackOscScreen1
 )
 
-from pyvisualiser.screens.test_archetypes import *
-from pyvisualiser.screens.test_hero import *
+from pyvisualiser.screens.archetypes import *
+from pyvisualiser.screens.hero import *
 
 
 from pyvisualiser import ScreenController
@@ -339,6 +339,7 @@ ARCHSCREENS = (
     Arch4,
     Arch5,
     Arch6,
+    Arch7
 )
 
 FULL_SCREENS = (

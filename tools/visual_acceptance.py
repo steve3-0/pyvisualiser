@@ -1,159 +1,196 @@
 #!/usr/bin/env python3
-"""Run pyvisualiser's real visual screens for independent human acceptance.
-
-This deliberately delegates rendering, screen lifecycle, navigation, and title
-handling to the project's existing ScreenController. It does not substitute a
-mock renderer or reimplement screen drawing.
+"""Independent visual acceptance runner (real GL renderer, synthetic inputs).
 
 Run from the repository root:
     python tools/visual_acceptance.py --list
     python tools/visual_acceptance.py --group all
-    python tools/visual_acceptance.py --group spectrum --group back
-    python tools/visual_acceptance.py --class H1 TrackScreen
+    python tools/visual_acceptance.py --group meters --group spectrum
+
+Use LEFT/RIGHT to change screen and SPACE to exit. UP/DOWN are left available
+for profile navigation, although this runner registers a single acceptance
+profile. Capture screenshots manually; the JSON manifest records the exact
+screen title and class corresponding to each suggested filename.
 """
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
+import math
+import os
 import sys
+import time
 from pathlib import Path
-from typing import Iterable
 
 ROOT = Path(__file__).resolve().parents[1]
-TEST_RUNNER = ROOT / "tests" / "run.py"
+SRC = ROOT / "src"
+TESTS = ROOT / "tests"
+for path in (str(ROOT), str(SRC), str(TESTS)):
+    if path not in sys.path:
+        sys.path.insert(0, path)
+
+from visual_acceptance.screens import VISUAL_ACCEPTANCE_SCREENS
+from tools.visual_acceptance_support import build_inventory
+
+GROUPS = {
+    "geometry": ("VA01GeometryScreen", "VA12StressAndBoundaryScreen"),
+    "typography": ("VA02TypographyScreen", "VA10MetadataLayoutScreen"),
+    "colour": ("VA03ColourPaletteScreen",),
+    "backgrounds": ("VA04BackgroundsScreen", "VA05OutlineAndGlowScreen"),
+    "meters": ("VA06AnalogueMetersScreen", "VA07DigitalMetersScreen"),
+    "spectrum": ("VA08SpectrumScreen", "VA09WaveformScreen"),
+    "composite": ("VA11CompositeScreen", "VA14ArtworkFallbackScreen"),
+    "progress": ("VA13ProgressScreen",),
+    "shaders": ("VA15ShaderScreen",),
+    "all": tuple(cls.__name__ for cls in VISUAL_ACCEPTANCE_SCREENS),
+}
 
 
-def load_existing_suite():
-    if not TEST_RUNNER.is_file():
-        raise FileNotFoundError(f"Expected existing interactive runner: {TEST_RUNNER}")
-    spec = importlib.util.spec_from_file_location("pyvisualiser_visual_suite", TEST_RUNNER)
-    if spec is None or spec.loader is None:
-        raise RuntimeError(f"Cannot load test runner: {TEST_RUNNER}")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
+class SyntheticAudioProcessor:
+    """Stable audio values: no microphone, loopback device or timing dependency."""
+    def __init__(self, events, device=None):
+        import numpy as np
+        self.events = events
+        self.rate = 44100
+        self.fft_size = 4096
+        self.bin_bandwidth = self.rate / self.fft_size
+        self.floor_db = 72.0
+        self.dyn_scale = 112.0
+        self.vu = {"left": 0.62, "right": 0.78, "mono": 0.70}
+        self.peak = {"left": 0.72, "right": 0.84, "mono": 0.78}
+        self.bass = 0.55
+        self.treble = 0.42
+        self.bpm = 96.0
+        self.is_silent = False
+        self.trigger_detected = []
+        t = np.arange(4096, dtype=np.float32) / self.rate
+        left = (np.sin(2 * math.pi * 110 * t) * 11000 + np.sin(2 * math.pi * 880 * t) * 3500).astype(np.int16)
+        right = (np.sin(2 * math.pi * 165 * t) * 9000 + np.sin(2 * math.pi * 1320 * t) * 5000).astype(np.int16)
+        self.samples = {"left": left, "right": right, "mono": ((left.astype(np.int32) + right.astype(np.int32)) // 2).astype(np.int16)}
+        bins = np.linspace(0.001, 0.8, self.fft_size // 2 + 1, dtype=np.float32)
+        self.bins = {"left": bins, "right": np.flip(bins).copy(), "mono": bins}
+        self._analysis = {"beat": False, "bpm": self.bpm, "centroid": 0.42, "kurtosis": 1.8, "flux": 0.16, "volume": 0.68}
+
+    def start_capture(self): pass
+    def stop_capture(self): pass
+    def is_audio_available(self): return False
+    def process(self): pass
+    def get_analysis(self): return dict(self._analysis)
 
 
-def unique(items: Iterable[type]) -> list[type]:
-    return list(dict.fromkeys(items))
+class SyntheticMediaEndpoint:
+    """Fixed metadata snapshot; deliberately no Roon connection or callback thread."""
+    def __init__(self, events, maxwh=None, target_name=None):
+        self.events = events
+        self.track = "Nocturne in E-flat major, Op. 9 No. 2"
+        self.artist = "Frédéric Chopin — Sample Performance"
+        self.album = "Piano Works | Reference Recording"
+        self.duration = 268.0
+        self.elapsed = 91.0
+        self.playing = True
+        self.album_art = None
+        self.artist_art = None
+    def metadata_stop(self): pass
 
 
-def screen_title(screen) -> str:
-    """Use the screen's @property title where present, without hiding failures."""
-    title = getattr(screen, "title", None)
-    if isinstance(title, str) and title.strip():
-        return title.strip()
-    return type(screen).__name__
+class NullWebControlServer:
+    """The visual test is local and keyboard-driven; no LAN port is opened."""
+    def __init__(self, *args, **kwargs): pass
+    def start(self): pass
+    def stop(self): pass
 
 
-def build_parser(groups: dict) -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--group", action="append", choices=sorted(groups),
-                   help="Screen group to run; repeat to combine groups. Defaults to all.")
-    p.add_argument("--class", dest="classes", nargs="+",
-                   help="Explicit screen class names exported by tests/run.py")
-    p.add_argument("--list", action="store_true", help="List registered groups and screens; do not start graphics/audio")
-    p.add_argument("--manifest", type=Path, help="Write the selected screen inventory as JSON")
-    p.add_argument("--profile", choices=("archetypes", "embedded", "desktop", "test1", "headless"),
-                   default="archetypes", help="Profile used for the run (default: archetypes)")
-    return p
+def parse_args():
+    parser = argparse.ArgumentParser(description="Independent pyvisualiser visual acceptance suite")
+    parser.add_argument("--group", action="append", choices=sorted(GROUPS), help="Screen family; repeat to combine")
+    parser.add_argument("--class", dest="classes", nargs="+", help="Exact screen class names")
+    parser.add_argument("--list", action="store_true", help="List tests without opening a display")
+    parser.add_argument("--gfx", choices=("gl", "mac_cpu"), default="gl", help="Graphics backend; default is production GL")
+    parser.add_argument("--manifest", default="artifacts/visual_acceptance.json", help="JSON screenshot manifest path")
+    return parser.parse_args()
 
 
-def main() -> int:
-    suite = load_existing_suite()
-    groups = suite.SCREEN_GROUPS
-    parser = build_parser(groups)
-    args = parser.parse_args()
-
-    selected: list[type] = []
+def select_screens(args):
+    by_name = {cls.__name__: cls for cls in VISUAL_ACCEPTANCE_SCREENS}
     if args.classes:
-        for name in args.classes:
-            cls = getattr(suite, name, None)
-            if not isinstance(cls, type):
-                parser.error(f"'{name}' is not an exported screen class in tests/run.py")
-            selected.append(cls)
+        missing = [name for name in args.classes if name not in by_name]
+        if missing:
+            raise SystemExit("Unknown screen class(es): " + ", ".join(missing))
+        names = args.classes
     else:
-        names = args.group or ["all"]
-        for name in names:
-            selected.extend(groups[name][0])
-    selected = unique(selected)
+        groups = args.group or ["all"]
+        names = []
+        for group in groups:
+            names.extend(GROUPS[group])
+    unique = list(dict.fromkeys(names))
+    return tuple(by_name[name] for name in unique)
 
-    # `--list` is intentionally metadata-only: it does not construct a GPU,
-    # audio capture device, Roon endpoint, or ScreenController.
+
+def main():
+    args = parse_args()
+    selected = select_screens(args)
+    print("VISUAL ACCEPTANCE INVENTORY")
+    for index, cls in enumerate(selected, 1):
+        # Class-level title is deliberately a property on an instance; use a
+        # harmless uninitialised instance because title must not depend on init.
+        title = cls.title.__get__(object.__new__(cls), cls) if isinstance(getattr(cls, "title", None), property) else cls.__name__
+        print(f"{index:02d}. {cls.__name__} | {title}")
     if args.list:
-        for group_name, (classes, description) in groups.items():
-            print(f"\n[{group_name}] {description}")
-            for cls in classes:
-                print(f"  {cls.__name__}")
         return 0
 
-    if not selected:
-        parser.error("No screens selected")
+    import numpy  # noqa: F401 - fail early with a clear dependency error
+    from pyvisualiser.core import screenhandler
+    from pyvisualiser.core.profile import ProfileManager, VisualiserProfile
 
-    from pyvisualiser import ScreenController
-    from pyvisualiser.core.profile import ProfileManager
-    from pyvisualiser.profiles.standard_profiles import (
-        ArchetypesProfile, DesktopWidgetProfile, EmbeddedHiFiProfile,
-        HeadlessTestProfile, Test1Profile,
+    # Keep the actual ScreenController and graphics driver, but replace external
+    # inputs. This isolates rendering from Roon/network/audio-device variability.
+    screenhandler.AudioProcessor = SyntheticAudioProcessor
+    screenhandler.RoonEndpoint = SyntheticMediaEndpoint
+    screenhandler.WebControlServer = NullWebControlServer
+    screenhandler.ScreenSaver = None
+
+    profile = VisualiserProfile(
+        name="VisualAcceptance",
+        target_resolution=(1280, 400),
+        fullscreen=False,
+        fps_limit=60,
+        clear_color=(0.008, 0.012, 0.02, 1.0),
+        active_theme_name="hifi",
+        screens=list(selected),
     )
+    ProfileManager.set_active(profile)
 
-    profiles = {
-        "archetypes": ArchetypesProfile,
-        "embedded": EmbeddedHiFiProfile,
-        "desktop": DesktopWidgetProfile,
-        "test1": Test1Profile,
-        "headless": HeadlessTestProfile,
-    }
-    # Match the profile registration used by tests/run.py, but make the
-    # selected profile explicit and deterministic for this acceptance run.
-    ordered_profiles = [ArchetypesProfile, Test1Profile, EmbeddedHiFiProfile,
-                        DesktopWidgetProfile, HeadlessTestProfile]
-    for profile_cls in ordered_profiles:
-        ProfileManager.register(profile_cls(), set_active=(profile_cls is profiles[args.profile]))
-
-    print("\nVISUAL ACCEPTANCE RUN")
-    print(f"Platform: {suite.machine()}")
-    print(f"Profile:  {args.profile}")
-    print(f"Screens:  {len(selected)}")
-    print("\nThe controller will use each screen's `title` property and append its Python class name.")
-    print("The existing graphics driver receives this as the display/window caption on each frame.")
-    print("\nSelected screen inventory:")
-
-    # Controller construction instantiates the actual screen classes against
-    # the real platform. Read the actual property values from those instances.
-    controller = ScreenController(tuple(selected), hw_platform=suite.machine())
-    inventory = []
-    for cls in selected:
-        instance = controller.screens[cls.__name__]
-        record = {
-            "class": cls.__name__,
-            "module": cls.__module__,
-            "title": screen_title(instance),
-            "display_caption": f"Profile -> [ {controller.active_profile.name} ] : {screen_title(instance)} > {cls.__name__}",
-        }
-        inventory.append(record)
-        print(f"  {record['class']:<36} | {record['title']}")
-
-    if args.manifest:
-        output = args.manifest if args.manifest.is_absolute() else ROOT / args.manifest
-        output.parent.mkdir(parents=True, exist_ok=True)
-        output.write_text(json.dumps({
-            "platform": suite.machine(),
-            "profile": args.profile,
-            "screens": inventory,
-        }, indent=2), encoding="utf-8")
-        print(f"\nWrote inventory: {output}")
-
-    print("\nNavigate with the same controls as the normal runner: LEFT/RIGHT change screens, UP/DOWN change profiles, SPACE exits.")
+    controller = None
+    completed = False
     try:
+        controller = screenhandler.ScreenController(selected, hw_platform={"gfx": args.gfx, "loopback": "synthetic", "roon_zone": "disabled"})
+        inventory = build_inventory(controller, selected)
+        manifest_path = (ROOT / args.manifest).resolve()
+        manifest_path.parent.mkdir(parents=True, exist_ok=True)
+        manifest = {
+            "suite": "pyvisualiser-independent-visual-acceptance",
+            "profile": profile.name,
+            "resolution": list(profile.target_resolution),
+            "graphics_backend": args.gfx,
+            "inputs": "synthetic deterministic audio; fixed metadata; no Roon/network/audio capture",
+            "created_unix": time.time(),
+            "screens": [
+                {"index": i + 1, **entry, "suggested_screenshot": f"{i + 1:02d}_{entry['class']}.png"}
+                for i, entry in enumerate(inventory)
+            ],
+        }
+        manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+        print(f"\nManifest: {manifest_path}")
+        print(f"Screens instantiated: {len(inventory)} / {len(selected)}")
+        print("Use LEFT/RIGHT to navigate; SPACE to exit. Capture screenshots using the manifest filenames.")
+        print("Each live window caption contains the screen title and Python class name.")
         controller.run()
-    except KeyboardInterrupt:
-        pass
+        completed = True
+        return 0
     finally:
-        controller.stop()
-    return 0
+        # ScreenController.run() performs the normal exit event and platform
+        # shutdown itself. Avoid calling stop() twice after a normal exit.
+        if controller is not None and not completed:
+            controller.stop()
 
 
 if __name__ == "__main__":

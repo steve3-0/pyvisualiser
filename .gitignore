@@ -5,3 +5,7 @@ __pycache__
 src/*.egg-info
 audit
 park
+trials
+my_core_id_file
+my_server_cache_file
+my_token_file

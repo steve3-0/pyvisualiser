@@ -183,16 +183,16 @@ class VUHorzFrame(Frame):
         self.configure()
 
     def configure(self):
-        cols = self.add_cols(ratios=(1, 3))
+        cols = self.add_cols(ratios=(1, 6))
 
-        channel_text = ' L' if self.channel == Channel.LEFT else ' R'
+        channel_text = 'L' if self.channel == Channel.LEFT else 'R'
         self.style = replace(self.style, bar_style=replace(self.style.bar_style, orient='horz'))
         
         # Add channel text label
         cols += TextFrame(
             cols,
             text=channel_text,
-            config=FrameConfig(align=(HorizontalAlign.CENTRE, VerticalAlign.MIDDLE)),
+            config=FrameConfig(align=(HorizontalAlign.LEFT, VerticalAlign.MIDDLE)),
             visuals=TextStyle(colour='light')
         )
         cols += VUBar(cols, channel=self.channel, visuals=self.style)
@@ -208,7 +208,7 @@ class VU2chHorzFrame(Frame):
         visuals: Optional[VUBarStyle] = None
     ):
 
-        self.style = super().__init__(parent, config=config, visuals=visuals, patch_config=FrameConfig(outline=False))
+        super().__init__(parent, config=config, visuals=visuals, patch_config=FrameConfig(outline=False,padding=2))
         self.configure()
 
     def configure(self):

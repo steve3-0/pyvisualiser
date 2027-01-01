@@ -1,78 +1,89 @@
-# Phase 10 — Visual acceptance
+# Phase 10 — Independent Visual Acceptance Suite
 
 ## Purpose
 
-This is a human visual acceptance pass over the real screen implementations. It is intentionally separate from the pytest unit/contract suite: a passing unit suite cannot establish that typography, composition, colour, shader output, bloom, or image placement looks right on a physical display.
+This suite is deliberately separate from `tests/suite`. The existing screens remain a useful application gallery, but they are not an independent acceptance specification. These new screens isolate rendering concerns and use repeatable inputs so visual changes are easier to identify.
 
-The runner delegates to the existing `tests/run.py` screen catalogue and the production `ScreenController`, `GraphicsDriver`, compositor, and screen classes. It does not use mock frames or a substitute rendering path.
+The suite uses the production `ScreenController` and production graphics backend. It replaces only external inputs:
+
+- Audio is a deterministic synthetic stereo signal (no BlackHole, ALSA, microphone or Roon audio capture).
+- Metadata is fixed test data (no Roon Core, network connection or callback thread).
+- The web-control server is disabled (no port 8765 listener).
+- The actual GL renderer, compositor, frame hierarchy, visualiser components and screen navigation remain in use.
+
+This isolates rendering from external services; it is not a substitute for end-to-end Roon, audio-device or Raspberry Pi hardware tests.
 
 ## Run
 
-From the repository root, with the project's normal virtual environment active:
+From the repository root, in the project's virtual environment:
 
 ```bash
 python tools/visual_acceptance.py --list
 python tools/visual_acceptance.py --group all
-python tools/visual_acceptance.py --group hero --group main
-python tools/visual_acceptance.py --class H1 TrackScreen
-python tools/visual_acceptance.py --group all --manifest artifacts/visual-acceptance-mac.json
 ```
 
-The default is the `all` group. `--group` can be repeated. `--class` selects explicitly exported classes from `tests/run.py`. `--list` is metadata-only and does not initialise graphics, audio capture, or Roon.
-
-Select the profile explicitly when useful:
+Run a subset:
 
 ```bash
-python tools/visual_acceptance.py --group all --profile embedded
-python tools/visual_acceptance.py --group all --profile desktop
+python tools/visual_acceptance.py --group geometry --group typography
+python tools/visual_acceptance.py --group meters --group spectrum
+python tools/visual_acceptance.py --class VA06AnalogueMetersScreen VA08SpectrumScreen
 ```
 
-## Title and screenshot identification
+The default window is 1280×400. `--gfx mac_cpu` is available for a CPU fallback diagnostic, but the normal acceptance run should use `--gfx gl`.
 
-Each screen's `title` property is read from the instantiated screen. The normal controller loop already composes the active profile, `screen.title`, and `type(screen).__name__`, then sends that string through the normal `loop_start` event. The graphics driver uses it as the display/window caption. The runner preserves this production path and prints the same class/title inventory before starting.
+Navigation uses LEFT/RIGHT; SPACE exits. The production controller sets the OS window caption on every frame using the screen's `title` property and appends the Python class name. The manifest repeats both fields. Window captions are not framebuffer pixels, so do not assume they will appear in a screenshot captured on a fullscreen display.
 
-**Important limitation:** a window caption is not part of the framebuffer. A screenshot cropped to the display pixels—especially on a fullscreen Pi/KMSDRM display—will not necessarily contain the caption. The JSON manifest gives an unambiguous mapping from screenshot filename to class and title. Use filenames such as `001_H1.png` and keep the manifest alongside the captures. Do not claim that a title-bar caption is burned into the rendered pixels.
+## Screens
 
-## Capture protocol
+| ID | Screen | Acceptance focus |
+|---|---|---|
+| VA-01 | Geometry | Alignment, margins, padding, nested layout, edge clipping |
+| VA-02 | Typography | Hierarchy, font sizes, long strings and text fit |
+| VA-03 | Colour | Theme tokens, contrast and consistency |
+| VA-04 | Backgrounds | Solid layers, vignette, noise and ambient glow |
+| VA-05 | Outlines/glow | Radius, width, softness, glow spread and clipping |
+| VA-06 | Analogue meters | Dial geometry, scale, needles and stereo symmetry |
+| VA-07 | Digital meters | Bar orientation, segment spacing and stereo channels |
+| VA-08 | Spectrum | FFT distribution, stereo separation and bar layout |
+| VA-09 | Waveform | Time-domain samples, channel alignment and decay |
+| VA-10 | Metadata | Text hierarchy, long names and missing-art fallback |
+| VA-11 | Composite | Multiple components sharing one layout |
+| VA-12 | Boundaries | 1280×400 edge behaviour and long labels |
+| VA-13 | Progress | Playback progress, elapsed/remaining time and shader bar |
+| VA-14 | Artwork fallback | Missing album art, default image and crop behaviour |
+| VA-15 | Shader | GLSL compilation, uniforms and compositing |
 
-1. Run the same selected screen group on the Mac and Pi, recording platform, profile, resolution, and date.
-2. Use a consistent capture method and native display resolution. Avoid scaling or image enhancement.
-3. Navigate in order with LEFT/RIGHT (UP/DOWN changes profile); press SPACE to exit. Allow each screen to settle before capture. For animated/audio-reactive screens, capture a representative moment and note whether the source was live audio, loopback, or silence.
-4. Name captures with the class name, not just the human title. Titles are sometimes intentionally shared by related variants.
-5. Keep Mac OpenGL and Pi GLES captures as separate reference sets. Do not demand pixel-identical output across different GPU drivers.
-6. Review the capture against the checklist below. A screenshot is not accepted merely because the application did not crash.
+## Screenshot protocol
 
-## Visual review checklist
+The runner writes `artifacts/visual_acceptance.json` by default. It records the profile, resolution, screen title, class name, window caption and suggested screenshot filename. Capture one screenshot per screen and use the exact suggested filename, e.g. `01_VA01GeometryScreen.png`.
 
-For every screen:
+For each screenshot, inspect:
 
-- [ ] Correct screen and intended content are visible.
-- [ ] No missing assets, placeholder blocks, unexpected blank areas, or stale content.
-- [ ] No clipping at the panel edges; margins and alignment are intentional.
-- [ ] Text is legible at the actual viewing distance and does not overlap.
-- [ ] Images preserve aspect ratio and crop/position correctly.
-- [ ] Colours, contrast, and hierarchy are balanced; no unintended colour shifts.
-- [ ] Gradients and backgrounds show no obvious banding, seams, or tiling.
-- [ ] Bloom/glow is controlled and does not wash out text or artwork.
-- [ ] Meters, spectrum bars, needles, and waveforms have plausible ranges and no stray geometry.
-- [ ] No flicker, tearing, transient artefacts, or unexplained frame-to-frame instability.
-- [ ] Overall result looks deliberate and production-quality on the target display.
+1. No exception, blank frame, missing component or stale previous frame.
+2. No clipping at the four display edges unless the test explicitly demonstrates a boundary.
+3. Text is legible, correctly aligned and not unintentionally truncated.
+4. Meter scales, needles, bars and stereo channels are balanced and proportionate.
+5. Spectrum and waveform are populated by the synthetic signal and remain stable.
+6. Backgrounds, outlines, glow and bloom have no unexpected halos, seams or banding.
+7. Layer order and transparency are correct.
+8. The window caption and manifest identify the same screen.
 
-For dynamic screens, also verify response, decay, symmetry, stereo separation, and behaviour at silence/low level/strong signal where applicable.
+Keep Mac and Pi reference captures separate. Different GPU drivers, OpenGL implementations, panel rotation and font rasterisation mean exact pixel equality across platforms is not a valid expectation. Compare geometry and appearance within each platform's own baseline.
 
-## Acceptance record
+## Automated checks
 
-For each platform/profile combination, retain:
+Run the independent contract tests:
 
-- `visual-acceptance-<platform>.json` manifest;
-- screenshots named by class;
-- a completed checklist or issue list;
-- any known exceptions, with the screen class and a screenshot reference.
+```bash
+python -m pytest -q tests/visual_acceptance
+```
 
-Do not replace an approved reference image until the change has been reviewed and explicitly accepted. Keep historical captures when a visual regression is being investigated.
+Two strict `xfail` checks are intentionally retained for issues visible in the supplied archive: the ScreenController startup race and the package-level `GraphicsDriverPi` export. Convert each to a normal passing regression test when the corresponding production issue is fixed. An unexpected XPASS means the working tree may already contain the fix and the marker should be removed.
 
-## Scope and known constraints
+## Scope and limitations
 
-- This tool inventories and runs the screen classes already exported by `tests/run.py`; it does not silently discover/import arbitrary Python classes from every file in `tests/suite`.
-- It uses the same normal interactive controller path as a user. It does not automatically click through screens or capture pixels. Screenshot capture remains an explicit human action, which is the intended independent visual judgement step.
-- Audio-dependent screens still depend on the configured audio source and any connected Roon service. A screen that launches successfully but has no meaningful signal should be reviewed again with an appropriate signal source.
+- This is a deterministic visual acceptance gallery, not an automated screenshot-diff system. A person still judges the rendered images.
+- It does not claim that Roon, live audio capture, AirPlay, ALSA or the Pi KMSDRM path are validated.
+- The runner intentionally does not import `tests/run.py`; it has its own screen catalog and therefore cannot inherit the lazy-cache assumptions that caused the previous `KeyError: 'H2'`.
+- All screen instances are built through `ScreenController._get_or_build_screen()`, which respects the controller's lazy compilation model.

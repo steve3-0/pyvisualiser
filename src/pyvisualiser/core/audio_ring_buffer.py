@@ -96,6 +96,12 @@ class AudioRingBuffer:
         Reads `count` sequential samples and advances the read pointer.
         Returns a zero-copy slice from the mirrored buffer, or None if insufficient samples.
         """
+        count = int(count)
+        if count < 0:
+            raise ValueError("count must be non-negative")
+        if count > self.capacity:
+            raise ValueError("count cannot exceed buffer capacity")
+
         if self.available_read < count:
             return None
 

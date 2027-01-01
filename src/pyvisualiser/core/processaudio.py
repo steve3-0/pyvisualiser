@@ -497,6 +497,12 @@ class AudioProcessor(AudioData):
             fcentre = fcentre * math.pow(2, float(1.0 / spacing))
             intervalUpper = fcentre * FFACTOR
 
+            # Do not append the first band edge beyond the requested limit.
+            # The loop condition checks the previous edge, so without this
+            # guard the final generated band can overshoot flast by one step.
+            if intervalUpper >= flast:
+                break
+
             if bincount * bw > intervalUpper:
                 continue
             else:
@@ -558,7 +564,10 @@ class AudioProcessor(AudioData):
                 buf = raw[-self.fft_size:]
             else:
                 buf = np.zeros(self.fft_size, dtype=np.float32)
-                buf[-len(raw):] = raw
+                # An empty input represents silence. Avoid raw[-0:], which is
+                # the entire destination buffer and cannot accept an empty array.
+                if raw.size:
+                    buf[-raw.size:] = raw
 
         # Fast float32 in-place windowing and rFFT
         windowed = buf * self.window

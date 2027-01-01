@@ -1,0 +1,133 @@
+{
+  "suite": "pyvisualiser-independent-visual-acceptance",
+  "profile": "VisualAcceptance",
+  "resolution": [
+    1280,
+    400
+  ],
+  "graphics_backend": "gl",
+  "inputs": "synthetic deterministic audio; fixed metadata; no Roon/network/audio capture",
+  "created_unix": 1798735114.608157,
+  "screens": [
+    {
+      "index": 1,
+      "class": "VA01GeometryScreen",
+      "module": "visual_acceptance.screens",
+      "title": "VA-01 | Geometry, alignment, spacing and clipping",
+      "caption": "Profile -> [ VisualAcceptance ] : VA-01 | Geometry, alignment, spacing and clipping > VA01GeometryScreen",
+      "suggested_screenshot": "01_VA01GeometryScreen.png"
+    },
+    {
+      "index": 2,
+      "class": "VA02TypographyScreen",
+      "module": "visual_acceptance.screens",
+      "title": "VA-02 | Typography, hierarchy, wrapping and long strings",
+      "caption": "Profile -> [ VisualAcceptance ] : VA-02 | Typography, hierarchy, wrapping and long strings > VA02TypographyScreen",
+      "suggested_screenshot": "02_VA02TypographyScreen.png"
+    },
+    {
+      "index": 3,
+      "class": "VA03ColourPaletteScreen",
+      "module": "visual_acceptance.screens",
+      "title": "VA-03 | Palette tokens, contrast and colour consistency",
+      "caption": "Profile -> [ VisualAcceptance ] : VA-03 | Palette tokens, contrast and colour consistency > VA03ColourPaletteScreen",
+      "suggested_screenshot": "03_VA03ColourPaletteScreen.png"
+    },
+    {
+      "index": 4,
+      "class": "VA04BackgroundsScreen",
+      "module": "visual_acceptance.screens",
+      "title": "VA-04 | Background layers, vignette, noise and ambient light",
+      "caption": "Profile -> [ VisualAcceptance ] : VA-04 | Background layers, vignette, noise and ambient light > VA04BackgroundsScreen",
+      "suggested_screenshot": "04_VA04BackgroundsScreen.png"
+    },
+    {
+      "index": 5,
+      "class": "VA05OutlineAndGlowScreen",
+      "module": "visual_acceptance.screens",
+      "title": "VA-05 | Outline radius, softness, glow and clipping",
+      "caption": "Profile -> [ VisualAcceptance ] : VA-05 | Outline radius, softness, glow and clipping > VA05OutlineAndGlowScreen",
+      "suggested_screenshot": "05_VA05OutlineAndGlowScreen.png"
+    },
+    {
+      "index": 6,
+      "class": "VA06AnalogueMetersScreen",
+      "module": "visual_acceptance.screens",
+      "title": "VA-06 | Analogue VU meter scales, needles and stereo symmetry",
+      "caption": "Profile -> [ VisualAcceptance ] : VA-06 | Analogue VU meter scales, needles and stereo symmetry > VA06AnalogueMetersScreen",
+      "suggested_screenshot": "06_VA06AnalogueMetersScreen.png"
+    },
+    {
+      "index": 7,
+      "class": "VA07DigitalMetersScreen",
+      "module": "visual_acceptance.screens",
+      "title": "VA-07 | Digital VU bars, stereo channels and peak hold",
+      "caption": "Profile -> [ VisualAcceptance ] : VA-07 | Digital VU bars, stereo channels and peak hold > VA07DigitalMetersScreen",
+      "suggested_screenshot": "07_VA07DigitalMetersScreen.png"
+    },
+    {
+      "index": 8,
+      "class": "VA08SpectrumScreen",
+      "module": "visual_acceptance.screens",
+      "title": "VA-08 | FFT spectrum, stereo separation and frequency distribution",
+      "caption": "Profile -> [ VisualAcceptance ] : VA-08 | FFT spectrum, stereo separation and frequency distribution > VA08SpectrumScreen",
+      "suggested_screenshot": "08_VA08SpectrumScreen.png"
+    },
+    {
+      "index": 9,
+      "class": "VA09WaveformScreen",
+      "module": "visual_acceptance.screens",
+      "title": "VA-09 | Time-domain waveform, channel alignment and decay",
+      "caption": "Profile -> [ VisualAcceptance ] : VA-09 | Time-domain waveform, channel alignment and decay > VA09WaveformScreen",
+      "suggested_screenshot": "09_VA09WaveformScreen.png"
+    },
+    {
+      "index": 10,
+      "class": "VA10MetadataLayoutScreen",
+      "module": "visual_acceptance.screens",
+      "title": "VA-10 | Metadata hierarchy, long names and missing artwork fallback",
+      "caption": "Profile -> [ VisualAcceptance ] : VA-10 | Metadata hierarchy, long names and missing artwork fallback > VA10MetadataLayoutScreen",
+      "suggested_screenshot": "10_VA10MetadataLayoutScreen.png"
+    },
+    {
+      "index": 11,
+      "class": "VA11CompositeScreen",
+      "module": "visual_acceptance.screens",
+      "title": "VA-11 | Composite layout: artwork zone, meters, spectrum and metadata",
+      "caption": "Profile -> [ VisualAcceptance ] : VA-11 | Composite layout: artwork zone, meters, spectrum and metadata > VA11CompositeScreen",
+      "suggested_screenshot": "11_VA11CompositeScreen.png"
+    },
+    {
+      "index": 12,
+      "class": "VA12StressAndBoundaryScreen",
+      "module": "visual_acceptance.screens",
+      "title": "VA-12 | Boundary conditions, long labels and edge-safe layout",
+      "caption": "Profile -> [ VisualAcceptance ] : VA-12 | Boundary conditions, long labels and edge-safe layout > VA12StressAndBoundaryScreen",
+      "suggested_screenshot": "12_VA12StressAndBoundaryScreen.png"
+    },
+    {
+      "index": 13,
+      "class": "VA13ProgressScreen",
+      "module": "visual_acceptance.screens",
+      "title": "VA-13 | Playback progress, elapsed and remaining time",
+      "caption": "Profile -> [ VisualAcceptance ] : VA-13 | Playback progress, elapsed and remaining time > VA13ProgressScreen",
+      "suggested_screenshot": "13_VA13ProgressScreen.png"
+    },
+    {
+      "index": 14,
+      "class": "VA14ArtworkFallbackScreen",
+      "module": "visual_acceptance.screens",
+      "title": "VA-14 | Artwork fallback, image scaling and crop behaviour",
+      "caption": "Profile -> [ VisualAcceptance ] : VA-14 | Artwork fallback, image scaling and crop behaviour > VA14ArtworkFallbackScreen",
+      "suggested_screenshot": "14_VA14ArtworkFallbackScreen.png"
+    },
+    {
+      "index": 15,
+      "class": "VA15ShaderScreen",
+      "module": "visual_acceptance.screens",
+      "title": "VA-15 | GLSL shader compilation, uniforms and compositing",
+      "caption": "Profile -> [ VisualAcceptance ] : VA-15 | GLSL shader compilation, uniforms and compositing > VA15ShaderScreen",
+      "suggested_screenshot": "15_VA15ShaderScreen.png"
+    }
+  ]
+}
