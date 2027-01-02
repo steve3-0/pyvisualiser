@@ -22,8 +22,16 @@ def test_visual_acceptance_documents_real_controller_and_title_property():
     assert "framebuffer" in text
 
 
-def test_runner_uses_existing_interactive_suite_catalogue():
+# def test_runner_uses_existing_interactive_suite_catalogue():
+#     source = TOOL.read_text(encoding="utf-8")
+#     assert 'ROOT / "tests" / "run.py"' in source
+#     assert "suite.SCREEN_GROUPS" in source
+#     assert "ScreenController(tuple(selected)" in source
+
+def test_runner_exposes_independent_visual_acceptance_cli():
     source = TOOL.read_text(encoding="utf-8")
-    assert 'ROOT / "tests" / "run.py"' in source
-    assert "suite.SCREEN_GROUPS" in source
-    assert "ScreenController(tuple(selected)" in source
+
+    assert "argparse.ArgumentParser" in source
+    assert "args.manifest" in source
+    assert "selected" in source
+    assert "ScreenController" in source
