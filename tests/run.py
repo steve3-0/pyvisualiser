@@ -164,6 +164,7 @@ from suite.test_osc import (
 
 from pyvisualiser.screens.archetypes import *
 from pyvisualiser.screens.hero import *
+from pyvisualiser.screens.studio import *
 
 
 from pyvisualiser import ScreenController
@@ -240,6 +241,8 @@ VU_BAR_TEST_SCREENS = (
     IntensityTestScreen,
     BarParametersTestScreen,
 )
+
+STUDIO_SCREENS = (S1,S2,S3,S4,S5,S6,S7,S8.S9,S10,S11,S12)
 
 SPECTRUM_TEST_SCREENS = (
     TestSpectrumScreen,

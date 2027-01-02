@@ -34,7 +34,7 @@ class VolumeSource(Frame):
         Frame.__init__(self, platform, **kwargs)
         config=FrameConfig(padding=10, align=('right', 'bottom'), scalers=(0.1, 1.0))
         rows = RowFramer(self, row_ratios=(1, 1, 1), padpc=0.05, config=config)
-        rows += PlayProgressFrame(rows, visuals=PlayProgressStyle(colour='mid', format='auto'))
+        rows += PlayProgressFrame(rows, visuals=PlayProgressStyle(bar_colour='mid', format='auto'))
         rows += MetaText(rows, key=MetadataKey.SOURCE, visuals=TextStyle(colour='mid'))
         rows += MetaText(rows, key=MetadataKey.VOLUME, visuals=TextStyle(colour='foreground'))
 
